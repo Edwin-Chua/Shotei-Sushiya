@@ -33,34 +33,29 @@ Each member has full ownership of one complete scene from start to finish:
 To eliminate Git merge conflicts and enforce shared mechanics across all 4 scenes, the project is organized into modular packages:
 
 ```text
-Shotei-Sushiya/
+Shotei-Sushiya/ 
 ├── main.py                     # Application entry point (initializes window & TitleScene)
 ├── .gitignore                  # Excludes .venv/, generated_assets/, __pycache__/
 │
-├── core/                       # SHARED MECHANICS & FOUNDATION
-│   ├── __init__.py
+├── core/                       # SHARED REUSABLE ENGINE FOUNDATION
 │   ├── constants.py            # Window dimensions, tile scales, color palettes, paths
-│   ├── controls.py             # PlayerControls (WASD movement, Space hop, action keys)
-│   ├── player.py               # Player sprite class & 8-direction walk/idle/action animations
+│   ├── render.py               # Canvas camera scaling (1920x1080 -> 1280x720) & mouse unproject
+│   ├── audio.py                # Background music & sound effect managers
+│   ├── voice.py                # Animalese speech synthesizer (NumPy PCM resampler & WAV cache)
+│   ├── controls.py             # PlayerControls (WASD movement, Space hop, Q rod, E hold-interact)
+│   ├── player.py               # DirectionalCharacter (8-way animation, physics, shadow, sheet pipeline)
+│   ├── npc.py                  # Pure generic NPC entity base class (feet, footprint, range, shadow)
 │   ├── state.py                # GameState (@dataclass: full inventory, quest flags, day tracker)
-│   └── art.py                  # Digital Image Processing: checkerboard keying, collision masks, fallbacks
+│   └── art.py                  # Digital Image Processing: collision masks, island backdrops
 │
-├── ui/                         # SHARED UI & DIALOGUE COMPONENTS
-│   ├── __init__.py
-│   ├── dialogue_box.py         # Typewriter text box with character avatar & choices
-│   ├── voice.py                # Animalese speech synthesizer (pitch-adjusted voice audio)
-│   └── hud.py                  # On-screen quest tracker (Ingredient Checklist & Map overlay)
+├── ui/                         # SHARED REUSABLE UI COMPONENTS
+│   ├── menu.py                 # Button column widget (Main menu, Back, in-game PauseOverlay)
+│   └── dialogue_box.py         # Typewriter dialogue box with choices, nameplate & HoldPrompt
 │
-├── effects/                    # SHARED AUDIO & VISUAL SPECIAL EFFECTS
-│   ├── __init__.py
-│   ├── particles.py            # Particle emitters (water splash, dust puffs, steam, leaves, slice sparks)
-│   ├── transitions.py          # Screen transitions (Iris circle wipes, fades in/out)
-│   └── audio.py                # Background music & sound effect managers
-│
-├── scenes/                     # INDIVIDUAL SCENES (1 dedicated file per team member)
-│   ├── __init__.py
-│   ├── base_scene.py           # Shared base view (manages transitions, HUD, pause)
-│   ├── title_scene.py          # Main start menu, character selection, settings, guide
+├── scenes/                     # GAME SCENES & TESTING SANDBOX
+│   ├── main_menu.py            # Complete start menu: Title ("Shōtei Sushiya"), Settings, Guide
+│   ├── character_select.py     # Protagonist picker: Female (Shōtei) / Male Fisherman
+│   ├── playground.py           # Reusable movement & interaction sandbox testbed
 │   ├── scene1_restaurant.py    # [Member 1] Intro restaurant, boat delivery, letter & parcel
 │   ├── scene2_fish_island.py   # [Member 2] Momoshima island, fishing & netting, Captain Hook
 │   ├── scene3_farm_island.py   # [Member 3] Farm island, rice station, coop & cattle quest
@@ -108,8 +103,10 @@ ITEMS_DIR = ASSETS_DIR / "items"
 # =============================================
 # 2. WINDOW & DISPLAY SETTINGS
 # =============================================
-SCREEN_WIDTH = 960
-SCREEN_HEIGHT = 620
+SCREEN_WIDTH = 1920
+SCREEN_HEIGHT = 1080  # Fixed virtual canvas (art, masks & coordinate space)
+WINDOW_WIDTH = 1280
+WINDOW_HEIGHT = 720   # Fixed window size (resizable=False, just like scene2)
 SCREEN_TITLE = "AuraTable: Shōtei Sushiya"
 FPS = 60
 TEX_SCALE = 6

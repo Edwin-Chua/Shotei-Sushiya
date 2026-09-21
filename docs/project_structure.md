@@ -1,4 +1,4 @@
-# AuraTable: Shōtei Sushiya — Project Structure & Architecture Guide
+# Shōtei Sushiya — Project Structure & Architecture Guide
 
 ## 1. Project Overview & Objectives
 
@@ -6,7 +6,7 @@
 * **Weightage:** 60% of total module grade
 * **Framework / Engine:** Python Arcade (Graphics & Engine) + Pillow (Image Processing)
 * **Team Structure:** 4 members (Each member is strictly responsible for 1 distinct interactive scene)
-* **Theme:** Interactive Digital Dining Experience (*AuraTable*)
+* **Theme:** Interactive Dining Experience (*Shōtei Sushiya*)
 
 ### Narrative Premise
 Far away on a tranquil island, **Shōtei** runs her beloved little restaurant, **"Shōtei Sushiya"**. One morning, a postman arrives by boat delivering a surprise letter from her family announcing an upcoming visit: *"Make sure you prepare plenty of delicious food for us!"* Accompanying the letter is a package containing an archipelago map and a culinary checklist of essential ingredients.

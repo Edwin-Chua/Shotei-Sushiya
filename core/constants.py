@@ -110,10 +110,10 @@ WOOD_DARK_PROTOTYPE = (85, 55, 33)  # prototype's own WOOD_DARK, kept apart
 # NOTE: character/fish art is not part of this migration (menu-only scope);
 # these constants are kept for when the fishing scene is migrated later.
 FISHERMEN = {
-    "male": ("Fisherman",
+    "male": ("Iketei",
              os.path.join(str(CHARACTERS_DIR), "male_fisher_man",
                           "male_fisher_man.jpeg")),
-    "female": ("Fisherwoman",
+    "female": ("Shōtei",
                os.path.join(str(CHARACTERS_DIR), "female_fisher_man",
                             "female_fisher_man.png")),
 }

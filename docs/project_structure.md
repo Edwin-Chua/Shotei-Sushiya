@@ -54,7 +54,7 @@ Shotei-Sushiya/
 │
 ├── scenes/                     # GAME SCENES & TESTING SANDBOX
 │   ├── main_menu.py            # Complete start menu: Title ("Shōtei Sushiya"), Settings, Guide
-│   ├── character_select.py     # Protagonist picker: Female (Shōtei) / Male Fisherman
+│   ├── character_select.py     # Protagonist picker: Female (Shōtei) / Male (Iketei)
 │   ├── playground.py           # Reusable movement & interaction sandbox testbed
 │   ├── scene1_restaurant.py    # [Member 1] Intro restaurant, boat delivery, letter & parcel
 │   ├── scene2_fish_island.py   # [Member 2] Momoshima island, fishing & netting, Captain Hook

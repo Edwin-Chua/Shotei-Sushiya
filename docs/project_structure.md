@@ -46,11 +46,16 @@ Shotei-Sushiya/
 │   ├── player.py               # DirectionalCharacter (8-way animation, physics, shadow, sheet pipeline)
 │   ├── npc.py                  # Pure generic NPC entity base class (feet, footprint, range, shadow)
 │   ├── state.py                # GameState (@dataclass: full inventory, quest flags, day tracker)
-│   └── art.py                  # Digital Image Processing: collision masks, island backdrops
+│   ├── art.py                  # Digital Image Processing: collision masks, island backdrops
+│   ├── colliders.py            # Object-type registry + JSON-backed static obstacle layer
+│   ├── overlays.py             # Foreground overlay art (full-map & cropped sprite modes)
+│   ├── animation.py            # Frame clips & per-action animation sets (time-based)
+│   └── animals.py              # Wandering livestock state machine (hens, rooster)
 │
 ├── ui/                         # SHARED REUSABLE UI COMPONENTS
 │   ├── menu.py                 # Button column widget (Main menu, Back, in-game PauseOverlay)
-│   └── dialogue_box.py         # Typewriter dialogue box with choices, nameplate & HoldPrompt
+│   ├── dialogue_box.py         # Typewriter dialogue box with choices, nameplate & HoldPrompt
+│   └── collider_editor.py      # In-game mouse editor for collision rectangles (F4)
 │
 ├── scenes/                     # GAME SCENES & TESTING SANDBOX
 │   ├── main_menu.py            # Complete start menu: Title ("Shōtei Sushiya"), Settings, Guide
@@ -58,13 +63,15 @@ Shotei-Sushiya/
 │   ├── playground.py           # Reusable movement & interaction sandbox testbed
 │   ├── scene1_restaurant.py    # [Member 1] Intro restaurant, boat delivery, letter & parcel
 │   ├── scene2_fish_island.py   # [Member 2] Momoshima island, fishing & netting, Captain Hook
-│   ├── scene3_farm_island.py   # [Member 3] Farm island, rice station, coop & cattle quest
+│   ├── farm_island.py          # [Member 3] Farm island, rice station, coop & cattle quest
+│   ├── farm_colliders.py       # [Member 3] Scene 3's hand-authored collision footprints (data only)
 │   └── scene4_kitchen.py       # [Member 4] Kitchen prep, Kama/Hangiri rice, 3-dish cooking & feast
 │
 ├── tools/                      # DEVELOPER ART & BUILD PIPELINE UTILITIES
 │   └── slice_fisherman_sheet.py # Offline sprite cutting & index generator tool
 │
 ├── assets/                     # MEDIA ASSETS
+│   ├── data/                   # Hand-authored level data (collision rectangles, as JSON)
 │   ├── audio/                  # BGM tracks, sound effects, animalese voice library
 │   ├── characters/             # Shōtei, Postman, Captain Hook, Barn Keeper, Parents, Cattle/Chickens
 │   ├── backgrounds/            # Restaurant, Momoshima Coast, Farm & Barn, Kitchen Counter
@@ -169,11 +176,44 @@ class GameState:
     sfx_volume: float = 0.8
 ```
 
+### 4.2a. Frame Animation (`core/animation.py`) & Livestock (`core/animals.py`)
+* `Clip`: a run of frames at a fixed seconds-per-frame, advanced by **elapsed time** (not frame count) so playback speed is independent of frame rate. Loops, or plays once and reports `finished`.
+* `ActionSet`: the clips one animal kind has, loaded from `<root>/<action>/<action>_<facing>_<n>.png`. An action drawn facing one way only is **mirrored** for the other; mirroring flips the whole frame canvas, which is why the slicer centres each frame's feet. Textures are cached per file and shared across every animal of a kind.
+* `WanderingAnimal`: state machine `IDLE → WALK → STOP → PECK/CROW → IDLE`, with every duration drawn from a range so a flock never synchronises. Stationary throughout `PECK`/`CROW`. Carries a footprint (`blocks`, `footprint_at`) so a scene can make it solid, and a contact shadow with **no vertical bob** so it sits flat on the ground. Subclasses `Hen` (pecks) and `Rooster` (crows).
+  * Behaviour state and animation clip are **separate**: `STOP` is a beat of behaviour with no artwork of its own and plays the idle clip.
+* Frames live in `assets/items/chicken/{white,rooster}/{idle,walk,peck|crow}/`, as `<action>_<facing>_<n>.png`. They were cut from a source animation sheet offline and are committed as art; each frame of an animal shares one canvas with its **feet centred**, which is what keeps a walk cycle from sliding and lets a mirrored pose line up exactly.
+
+### 4.3a. Static Obstacles & Object Types (`core/colliders.py`)
+The long tail of small collision shapes — tree trunks, fence sections, crates — as editable data rather than code, since a map has dozens of them:
+* **Object-type registry** (`OBJECT_TYPES`): each kind declares what it *does*, so scenes never branch on `kind == "tree"`.
+  * `tree` — trunk collision + optional overlay (canopy drawn over the player)
+  * `fence` — collision only (a rail is too thin to hide anyone behind)
+  * `building` — ground-level collision + optional overlay
+  * `prop` — collision only (crates, rocks)
+  * An unknown kind still collides but gets no overlay: losing collision is worse than losing art.
+* `Collider`: one solid rectangle (canvas pixels, y **downwards**, matching `Backdrop.OBSTACLES`), plus a stable unique `obj_id`, an `overlay` reference, and `overlay_mode`. `contains()` for collision, `lrbt` for drawing, `ground_y` / `behind()` for depth sorting off the player's **feet**.
+* `ColliderLayer`: `load()` / `save()` JSON, `blocks(x, y)` (registry-driven) for the `can_stand` contract, `pick()` / `add()` / `replace()` for editing, `by_id()`, and `with_overlays()` returning overlay-bearing objects back-to-front. Unique ids are assigned and de-duplicated on load, because overlay art is attached to an **id**, not to a kind — two objects sharing an id would share a canopy.
+* Data lives in `assets/data/`, e.g. `farm_obstacles.json` for Scene 3. Overlay references are stored as bare file names relative to `assets/items/overlays/`.
+* Edited in game via `ui/collider_editor.py` (`ColliderEditor`, F4) — draw, move, resize, retype (`T`/`F`/`B`/`P`), cycle overlay art (`O`), delete, undo and save with the mouse.
+
+### 4.3b. Foreground Overlays (`core/overlays.py`)
+`OverlayLibrary` turns an object's `overlay` reference into a `SpriteList`, caching textures per file. Two layouts:
+* `full_map` — a transparent copy of the whole 1672×941 map with one object at its own position; sized to the canvas it aligns by construction.
+* `sprite` — a cropped sprite carrying its own `overlay_x` / `overlay_y` (y downwards) and `overlay_scale`.
+
+A scene registers one depth layer per overlay-bearing object, each sorting against **its own** ground line, so a canopy hides the player only when he is behind that particular tree.
+
+Collision sources are kept separate and all must agree: the painted mask and `OBSTACLES` in `core/art.py`, a scene's own building `Footprint`s, and this layer.
+
 ### 4.3. Digital Image Processing Engine (`core/art.py`)
 Extracts the assignment's digital image processing techniques so all scenes can reuse them:
-* `key_checkerboard(path)`: Replaces baked checkerboard pixels with genuine transparent alpha.
-* `IslandBackdrop`: Analyzes background images to generate collision and water masks.
-* `procedural_fallbacks`: Creates pixel art textures with Pillow when art files are missing.
+* `key_checkerboard(path, native)`: Replaces baked checkerboard pixels with genuine transparent alpha.
+* `build_texture(name, grid, palette, scale)`: Creates pixel art textures with Pillow when art files are missing.
+* `Backdrop`: Analyzes a painted top-down map to generate collision and water masks. One shared mechanism per map — cover-crop onto the 1920x1080 canvas, flood-fill the border-connected water (so landlocked ponds never count as open sea), grow the cliff face out of that water (below), subtract the map's own `OBSTACLES` rectangles, then grow the walkable area out from `START`.
+* **Cliff stage** (`_cliff_mask`, opt-in via `CLIFF_REACH`): on a map whose shore is rock rather than sand, the water mask stops at the waterline and leaves the cliff face standable. This grows outward *from the detected sea* into rock-coloured pixels (`_rock_like`: low chroma, mid value), one ring at a time, bounded by `CLIFF_REACH`. Because it is seeded at the sea and advances only through rock, inland boulders, stone paths and grey roofs are never reached however rocky they look. `CLIFF_SEED_GAP` lets the seed step across a beach to find the cliff's foot; `CLIFF_KEEP` rectangles carve stairs back out, since a step cut into a cliff is the same colour as the cliff. `_water_mask()` and its border flood are untouched by this stage. Exposes `is_land(x, y)` / `is_sea(x, y)` (the `can_stand` contract scenes hand to `DirectionalCharacter.walk()`), `nearest_land` / `nearest_sea` for safe spawns, animated surf via `draw(elapsed)`, and `blocked_overlay()` for checking collision against the art in game.
+* Per-map subclasses, each supplying one picture plus its own obstacle rectangles:
+  * `IslandBackdrop` — Scene 2's fishing island (`get_island_backdrop()`)
+  * `FarmBackdrop` — Scene 3's farming island (`get_farm_backdrop()`)
 
 ### 4.4. Universal Player Controls (`core/controls.py`)
 Standardizes 8-way movement and input buffering across all top-down exploration scenes:

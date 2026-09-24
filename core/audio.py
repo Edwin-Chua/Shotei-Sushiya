@@ -25,6 +25,8 @@ from core.constants import (
     CATCHING_BGM_VOLUME,
     MYTHICAL_BGM,
     MYTHICAL_BGM_VOLUME,
+    FARM_BGM,
+    FARM_BGM_VOLUME,
     CLICK_SFX,
     CLICK_SFX_VOLUME,
 )
@@ -190,6 +192,10 @@ def get_catching_music():
 
 def get_mythical_music():
     return get_music(MYTHICAL_BGM, MYTHICAL_BGM_VOLUME)
+
+
+def get_farm_music():
+    return get_music(FARM_BGM, FARM_BGM_VOLUME)
 
 
 def encounter_music(mythical):

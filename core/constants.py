@@ -32,6 +32,14 @@ AUDIO_DIR = ASSETS_DIR / "audio"
 CHARACTERS_DIR = ASSETS_DIR / "characters"
 BACKGROUNDS_DIR = ASSETS_DIR / "backgrounds"
 ITEMS_DIR = ASSETS_DIR / "items"
+# Foreground overlay art: transparent copies of things already painted into a
+# map, laid back over it so the player can be drawn between the two. All in one
+# folder, so the data file stores a bare file name - see core/overlays.py.
+OVERLAYS_DIR = ITEMS_DIR / "overlays"
+# Hand-authored level data that is edited rather than drawn: collision
+# rectangles, and anything else a scene would otherwise hardcode by the
+# dozen. Kept under assets/ because it is content, not code.
+DATA_DIR = ASSETS_DIR / "data"
 SOUND_EFFECT_DIR = ASSETS_DIR / "sound_effect"
 
 # PROJECT_DIR kept as a plain str (not a Path) to match the prototype's
@@ -125,6 +133,34 @@ FISH_SHEET = os.path.join(str(ITEMS_DIR), "fish", "fish.jpeg")
 FISHING_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "island.jpeg")
 CATCHING_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "catching_scene.png")
 
+# Scene 3's farming island: the rice mill, the tilled plot, the barn, the
+# coop and the dock the boat ties up at, all in one painted top-down map.
+# Drawn at 1672x941 - exactly 16:9, so it covers the 1920x1080 canvas with
+# nothing trimmed off the sides.
+FARM_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "farm_island.png")
+
+# The barn on its own, on a transparent background, drawn to the same
+# 1672x941 layout as the map above so it lines up pixel for pixel. Used to
+# measure the barn's ground footprint for collision, and later to redraw the
+# barn over the player when he walks behind it.
+BARN_OVERLAY = os.path.join(str(OVERLAYS_DIR), "barn_overlay.png")
+
+# The rice mill, likewise on its own and drawn to the same 1672x941 layout,
+# so the player can pass behind its wheel and roof too.
+RICE_MILL_OVERLAY = os.path.join(str(OVERLAYS_DIR), "rice_mill_overlay.png")
+
+# The poultry animation frames, cut from a source sheet offline and kept as
+# art. One folder per action underneath, each holding <action>_<facing>_<n>.png.
+# Every frame of an animal shares one canvas with its feet centred, which is
+# what lets a mirrored pose line up - see core/animation.py.
+HEN_FRAMES = os.path.join(str(ITEMS_DIR), "chicken", "white")
+ROOSTER_FRAMES = os.path.join(str(ITEMS_DIR), "chicken", "rooster")
+
+# Scene 3's static obstacles - tree trunks, fence sections, loose props -
+# as editable data rather than a hardcoded list. Written by the in-game
+# collider editor (F4) and read at scene load. See core/colliders.py.
+FARM_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "farm_obstacles.json")
+
 # What plays under each of them, on a loop, for as long as the player is
 # there. A mythical fish brings its own track, which is most of what makes
 # meeting one feel different from meeting the tenth mackerel.
@@ -134,6 +170,22 @@ MYTHICAL_BGM = os.path.join(str(AUDIO_DIR), "mythical_fish_scene.mp3")
 ISLAND_BGM_VOLUME = 10       # 0-100, read the way a device volume slider does
 CATCHING_BGM_VOLUME = 10
 MYTHICAL_BGM_VOLUME = 10
+
+# Scene 3's farming island. Its own track rather than the fishing island's,
+# since the two islands are meant to feel like different places.
+#
+# Louder than the other three on purpose: this file is mastered quieter than
+# they are. Measured over the first 30 seconds of each track, RMS in dBFS:
+#
+#   island (fishing)  -13.85     mythical  -13.56
+#   catching          -18.56     farm      -22.71
+#
+# So it sits about 8.9 dB below the island track the player hears in the menu
+# immediately before arriving here. Matching that means multiplying the
+# amplitude by 10**(8.9/20) = 2.8, hence 28 rather than 10. It is still an
+# attenuation - Music.level is volume/100 - so there is no clipping risk.
+FARM_BGM = os.path.join(str(AUDIO_DIR), "farming_island.mp3")
+FARM_BGM_VOLUME = 40
 
 # The tick under every answer the player gives a message box. Louder than
 # the music on the same scale, because it is a fraction of a second long

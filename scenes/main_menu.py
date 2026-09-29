@@ -10,9 +10,19 @@ Self-contained module housing:
   - GuideScene: Keyboard & mouse controls tutorial.
 """
 
+import math
+import os
 import arcade
 
-from core.constants import SCREEN_WIDTH, SCREEN_HEIGHT, WOOD, WOOD_DARK_PROTOTYPE as WOOD_DARK
+from core.constants import (
+    SCREEN_WIDTH,
+    SCREEN_HEIGHT,
+    WOOD,
+    WOOD_DARK_PROTOTYPE as WOOD_DARK,
+    ASSETS_DIR,
+    GENERATED_DIR,
+)
+from tools.slice_settings_sheet import ensure_settings_slices
 from core.state import GameState
 from core.audio import (
     get_island_music,
@@ -136,25 +146,89 @@ MainMenuScene = TitleScene
 # =========================================================================
 
 class SettingsScene(FrontScene):
-    """Audio volume controls for Music and Sound effects."""
+    """High-fidelity Settings scene using hand-painted sprites:
+    - settings_board.png: Hanging ropes, timber frame, washi paper
+    - slider_bamboo.png: Bamboo slider tracks for Music and Sound
+    - knob_coin.png: Round gold coin slider thumb for Music
+    - knob_shell.png: Seashell slider thumb for Sound
+    - icon_lantern.png: Red paper lantern row indicator
+    - Display Mode: Clean toggle between Windowed (720p) and Fullscreen (F11)
+    - Stylized Amber Back Button (skipping the sprite sheet's back button per user request)
+    """
 
-    TITLE = "Settings"
-    FOOTER = ("W/S to pick a row, A/D to set it - or drag the bar - "
-              "ENTER or ESCAPE to go back")
+    TITLE = ""
+    FOOTER = "W/S to pick row - A/D or Click/Drag to adjust - ENTER/SPACE to toggle - ESCAPE to Back"
     BACK = "Back"
 
     STEP = 5                     # Level change per keypress
-    BAR = (680, 1300)            # Slider track left & right
-    ROW_TOP = 640
-    ROW_GAP = 110
-    PANEL = (320, 270, SCREEN_WIDTH - 320, 760)
+    TOTAL_ROWS = 4               # 0: Music, 1: Sound, 2: Display Mode, 3: Back Button
 
     def __init__(self, state: GameState, return_view=None):
         super().__init__(state)
         self.return_view = return_view
-        self.menu = Menu((self.BACK,), top=230, width=300)
+        self.menu = None         # We render our clean custom Back button directly
         self.row = 0
         self.dragging = False
+
+        # Auto-heal UI slices if missing from generated_assets/ui/
+        ensure_settings_slices()
+        ui_dir = os.path.join(GENERATED_DIR, "ui")
+        self.board_tex = arcade.load_texture(os.path.join(ui_dir, "settings_board.png"))
+        self.bamboo_tex = arcade.load_texture(os.path.join(ui_dir, "slider_bamboo.png"))
+        self.coin_tex = arcade.load_texture(os.path.join(ui_dir, "knob_coin.png"))
+        self.shell_tex = arcade.load_texture(os.path.join(ui_dir, "knob_shell.png"))
+        self.lantern_tex = arcade.load_texture(os.path.join(ui_dir, "icon_lantern.png"))
+
+        # Main Board Sprite (centered on 1920x1080 canvas)
+        self.board_sprite = arcade.Sprite(self.board_tex, scale=1.35)
+        self.board_sprite.center_x = SCREEN_WIDTH / 2
+        self.board_sprite.center_y = 560
+
+        # Bamboo tracks (Music & Sound)
+        self.bamboo_x = 1040
+        self.row_y = [585, 470, 355]
+        self.track_left = 720
+        self.track_right = 1360
+        self.track_width = self.track_right - self.track_left
+
+        self.bamboo_music = arcade.Sprite(self.bamboo_tex, scale=1.0)
+        self.bamboo_music.center_x = self.bamboo_x
+        self.bamboo_music.center_y = self.row_y[0]
+
+        self.bamboo_sound = arcade.Sprite(self.bamboo_tex, scale=1.0)
+        self.bamboo_sound.center_x = self.bamboo_x
+        self.bamboo_sound.center_y = self.row_y[1]
+
+        # Knobs & Indicator
+        self.coin_sprite = arcade.Sprite(self.coin_tex, scale=0.42)
+        self.shell_sprite = arcade.Sprite(self.shell_tex, scale=0.42)
+        self.lantern_sprite = arcade.Sprite(self.lantern_tex, scale=0.34)
+        self.lantern_x = 440
+
+        # SpriteLists for efficient GPU batch drawing (Arcade 3.x)
+        self.static_sprites = arcade.SpriteList()
+        self.static_sprites.append(self.board_sprite)
+        self.static_sprites.append(self.bamboo_music)
+        self.static_sprites.append(self.bamboo_sound)
+
+        self.dynamic_sprites = arcade.SpriteList()
+        self.dynamic_sprites.append(self.coin_sprite)
+        self.dynamic_sprites.append(self.shell_sprite)
+        self.dynamic_sprites.append(self.lantern_sprite)
+
+        # Display mode button rects
+        disp_y = self.row_y[2]
+        self.win_btn_rect = (720, disp_y - 25, 1020, disp_y + 25)
+        self.full_btn_rect = (1060, disp_y - 25, 1360, disp_y + 25)
+
+        # Clean Back button (centered below the board, custom stylized button)
+        self.back_btn_w = 260
+        self.back_btn_h = 56
+        self.back_btn_y = 195
+        self.back_btn_rect = (
+            SCREEN_WIDTH / 2 - self.back_btn_w / 2, self.back_btn_y - self.back_btn_h / 2,
+            SCREEN_WIDTH / 2 + self.back_btn_w / 2, self.back_btn_y + self.back_btn_h / 2,
+        )
 
     @property
     def levels(self):
@@ -171,88 +245,202 @@ class SettingsScene(FrontScene):
         get_click_sound().volume = level
         get_click_sound().play()
 
-    def _row_rect(self, index):
-        top = self.ROW_TOP - index * self.ROW_GAP
-        return (self.BAR[0], top - 32, self.BAR[1], top)
-
     def _set_from_x(self, index, x):
-        left, _, right, _ = self._row_rect(index)
-        share = (x - left) / (right - left)
+        if index >= len(self.levels):
+            return
+        share = (x - self.track_left) / self.track_width
         level = round(min(max(share, 0.0), 1.0) * 100 / self.STEP) * self.STEP
         name, was, apply = self.levels[index]
         if level != was:
             apply(level)
 
-    def draw_behind(self):
-        super().draw_behind()
-        left, bottom, right, top = self.PANEL
-        arcade.draw_lrbt_rectangle_filled(left - 6, right + 6, bottom - 6, top + 6, WOOD)
-        arcade.draw_lrbt_rectangle_outline(left - 6, right + 6, bottom - 6, top + 6,
-                                           WOOD_DARK, 3)
-        arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, DialogueBox.PAPER)
+    def toggle_display_mode(self):
+        if hasattr(self.window, "toggle_fullscreen"):
+            self.window.toggle_fullscreen()
+        else:
+            self.window.set_fullscreen(not self.window.fullscreen)
+        get_click_sound().play()
 
-        for index, (name, level, _) in enumerate(self.levels):
-            bar_left, bar_bottom, bar_right, bar_top = self._row_rect(index)
-            on_this = index == self.row
-            arcade.draw_text(name, left + 50, (bar_bottom + bar_top) / 2,
-                              DialogueBox.INK, font_size=24, anchor_y="center",
-                              bold=True)
-            if on_this:
-                arcade.draw_triangle_filled(left + 24, bar_top - 6, left + 24,
-                                            bar_bottom + 6,
-                                            left + 40, (bar_bottom + bar_top) / 2,
-                                            DialogueBox.INK)
-            arcade.draw_lrbt_rectangle_filled(bar_left, bar_right, bar_bottom, bar_top,
-                                              (222, 212, 190))
-            if level:
-                arcade.draw_lrbt_rectangle_filled(
-                    bar_left, bar_left + (bar_right - bar_left) * level / 100,
-                    bar_bottom, bar_top, DialogueBox.PICKED)
-            arcade.draw_lrbt_rectangle_outline(bar_left, bar_right, bar_bottom, bar_top,
-                                               WOOD_DARK, 2)
-            arcade.draw_text(f"{level:>3}", bar_right + 26,
-                              (bar_bottom + bar_top) / 2, DialogueBox.INK,
-                              font_size=22, anchor_y="center", bold=True)
+    def _draw_back_button(self):
+        b_left, b_bottom, b_right, b_top = self.back_btn_rect
+        picked = (self.row == 3)
+
+        # Soft drop shadow
+        arcade.draw_lrbt_rectangle_filled(b_left + 4, b_right + 4, b_bottom - 6, b_top - 6, (12, 18, 24, 140))
+
+        # Outer wooden border
+        frame_color = (255, 215, 140) if picked else (118, 64, 28)
+        border_thick = 4 if picked else 3
+        arcade.draw_lrbt_rectangle_outline(b_left, b_right, b_bottom, b_top, frame_color, border_thick)
+
+        # Warm amber gradient fill
+        fill_color = (248, 165, 62) if picked else (228, 134, 46)
+        arcade.draw_lrbt_rectangle_filled(b_left, b_right, b_bottom, b_top, fill_color)
+
+        # Top bevel highlight line
+        arcade.draw_line(b_left + 4, b_top - 3, b_right - 4, b_top - 3, (255, 215, 130), 2)
+
+        # Text
+        arcade.draw_text("Back", SCREEN_WIDTH / 2 + 2, self.back_btn_y - 9, (20, 12, 6, 200),
+                         font_size=23, anchor_x="center", bold=True)
+        arcade.draw_text("Back", SCREEN_WIDTH / 2, self.back_btn_y - 7, (255, 252, 240),
+                         font_size=23, anchor_x="center", bold=True)
+
+        if picked:
+            arcade.draw_triangle_filled(b_left + 22, self.back_btn_y + 8,
+                                        b_left + 22, self.back_btn_y - 8,
+                                        b_left + 35, self.back_btn_y, (255, 252, 240))
+
+    def draw_behind(self):
+        draw_menu_backdrop(self.elapsed)
+
+        # 1. Hand-painted Wooden Settings Board & Bamboo Tracks
+        self.static_sprites.draw()
+
+        # 2. Update and draw dynamic knobs & indicator
+        music_vol = self.levels[0][1]
+        self.coin_sprite.center_x = self.track_left + self.track_width * (music_vol / 100)
+        self.coin_sprite.center_y = self.row_y[0]
+
+        sound_vol = self.levels[1][1]
+        self.shell_sprite.center_x = self.track_left + self.track_width * (sound_vol / 100)
+        self.shell_sprite.center_y = self.row_y[1]
+
+        if self.row in (0, 1, 2):
+            self.lantern_sprite.visible = True
+            bob = math.sin(self.elapsed * 4.0) * 3.5
+            self.lantern_sprite.center_x = self.lantern_x
+            self.lantern_sprite.center_y = self.row_y[self.row] + bob
+        else:
+            self.lantern_sprite.visible = False
+
+        self.dynamic_sprites.draw()
+
+        # 3. Text Labels & Level Numbers
+        arcade.draw_text("Music", 520, self.row_y[0], (45, 30, 20),
+                         font_size=28, anchor_y="center", bold=True)
+        arcade.draw_text(f"{music_vol:>3}", 1410, self.row_y[0], (45, 30, 20),
+                         font_size=26, anchor_y="center", bold=True)
+
+        arcade.draw_text("Sound", 520, self.row_y[1], (45, 30, 20),
+                         font_size=28, anchor_y="center", bold=True)
+        arcade.draw_text(f"{sound_vol:>3}", 1410, self.row_y[1], (45, 30, 20),
+                         font_size=26, anchor_y="center", bold=True)
+
+        # 4. Display Mode (Row 2)
+        disp_y = self.row_y[2]
+        arcade.draw_text("Display", 520, disp_y, (45, 30, 20),
+                         font_size=28, anchor_y="center", bold=True)
+
+        is_full = bool(getattr(self.window, "fullscreen", False))
+        w1_left, w1_bottom, w1_right, w1_top = self.win_btn_rect
+        w2_left, w2_bottom, w2_right, w2_top = self.full_btn_rect
+
+        # Windowed Button
+        w1_bg = (247, 214, 138) if not is_full else (228, 218, 202)
+        w1_border = (140, 98, 55) if not is_full else (175, 160, 140)
+        arcade.draw_lrbt_rectangle_filled(w1_left, w1_right, w1_bottom, w1_top, w1_bg)
+        arcade.draw_lrbt_rectangle_outline(w1_left, w1_right, w1_bottom, w1_top, w1_border, 3 if not is_full else 1)
+        arcade.draw_text("Windowed (720p)", (w1_left + w1_right) / 2, disp_y,
+                         (45, 32, 22) if not is_full else (120, 105, 90),
+                         font_size=20, anchor_x="center", anchor_y="center", bold=True)
+
+        # Fullscreen Button
+        w2_bg = (247, 214, 138) if is_full else (228, 218, 202)
+        w2_border = (140, 98, 55) if is_full else (175, 160, 140)
+        arcade.draw_lrbt_rectangle_filled(w2_left, w2_right, w2_bottom, w2_top, w2_bg)
+        arcade.draw_lrbt_rectangle_outline(w2_left, w2_right, w2_bottom, w2_top, w2_border, 3 if is_full else 1)
+        arcade.draw_text("Fullscreen (F11)", (w2_left + w2_right) / 2, disp_y,
+                         (45, 32, 22) if is_full else (120, 105, 90),
+                         font_size=20, anchor_x="center", anchor_y="center", bold=True)
+
+        # 5. Stylized Amber Back Button
+        self._draw_back_button()
 
     def taken(self, chosen):
+        get_click_sound().play()
         if self.return_view is not None:
             self.window.show_view(self.return_view)
         else:
             self.window.show_view(TitleScene(self.state))
 
     def on_mouse_press(self, x, y, button, modifiers):
+        # 1. Back button
+        b_left, b_bottom, b_right, b_top = self.back_btn_rect
+        if b_left <= x <= b_right and b_bottom <= y <= b_top:
+            self.taken(self.BACK)
+            return
+
+        # 2. Display mode buttons
+        w1_left, w1_bottom, w1_right, w1_top = self.win_btn_rect
+        w2_left, w2_bottom, w2_right, w2_top = self.full_btn_rect
+        if w1_left <= x <= w1_right and w1_bottom <= y <= w1_top:
+            self.row = 2
+            if getattr(self.window, "fullscreen", False):
+                self.toggle_display_mode()
+            return
+        if w2_left <= x <= w2_right and w2_bottom <= y <= w2_top:
+            self.row = 2
+            if not getattr(self.window, "fullscreen", False):
+                self.toggle_display_mode()
+            return
+
+        # 3. Sliders (Music & Sound)
         for index in range(len(self.levels)):
-            left, bottom, right, top = self._row_rect(index)
-            if left - 8 <= x <= right + 8 and bottom - 10 <= y <= top + 10:
+            y_track = self.row_y[index]
+            if self.track_left - 25 <= x <= self.track_right + 25 and y_track - 25 <= y <= y_track + 25:
                 self.row = index
                 self.dragging = True
                 self._set_from_x(index, x)
                 return
-        super().on_mouse_press(x, y, button, modifiers)
 
     def on_mouse_motion(self, x, y, dx, dy):
-        if self.dragging:
+        b_left, b_bottom, b_right, b_top = self.back_btn_rect
+        if b_left <= x <= b_right and b_bottom <= y <= b_top:
+            self.row = 3
+            return
+
+        w1_left, w1_bottom, w1_right, w1_top = self.win_btn_rect
+        w2_left, w2_bottom, w2_right, w2_top = self.full_btn_rect
+        if (w1_left <= x <= w1_right and w1_bottom <= y <= w1_top) or \
+           (w2_left <= x <= w2_right and w2_bottom <= y <= w2_top):
+            self.row = 2
+            return
+
+        if self.dragging and self.row in (0, 1):
             self._set_from_x(self.row, x)
-        else:
-            super().on_mouse_motion(x, y, dx, dy)
+            return
+
+        for index in range(len(self.levels)):
+            y_track = self.row_y[index]
+            if self.track_left - 25 <= x <= self.track_right + 25 and y_track - 25 <= y <= y_track + 25:
+                self.row = index
+                return
 
     def on_mouse_release(self, x, y, button, modifiers):
         self.dragging = False
 
     def on_key_press(self, key, modifiers):
-        rows = len(self.levels)
         if key in (arcade.key.ESCAPE,):
             self.taken(self.BACK)
         elif key in (arcade.key.W, arcade.key.UP):
-            self.row = (self.row - 1) % rows
+            self.row = (self.row - 1) % self.TOTAL_ROWS
+            get_click_sound().play()
         elif key in (arcade.key.S, arcade.key.DOWN):
-            self.row = (self.row + 1) % rows
+            self.row = (self.row + 1) % self.TOTAL_ROWS
+            get_click_sound().play()
         elif key in (arcade.key.A, arcade.key.LEFT, arcade.key.D, arcade.key.RIGHT):
-            name, level, apply = self.levels[self.row]
-            step = self.STEP if key in (arcade.key.D, arcade.key.RIGHT) else -self.STEP
-            apply(min(max(level + step, 0), 100))
-        else:
-            super().on_key_press(key, modifiers)
+            if self.row in (0, 1):
+                name, level, apply = self.levels[self.row]
+                step = self.STEP if key in (arcade.key.D, arcade.key.RIGHT) else -self.STEP
+                apply(min(max(level + step, 0), 100))
+            elif self.row == 2:
+                self.toggle_display_mode()
+        elif key in (arcade.key.ENTER, arcade.key.RETURN, arcade.key.SPACE):
+            if self.row == 2:
+                self.toggle_display_mode()
+            elif self.row == 3:
+                self.taken(self.BACK)
 
 
 # =========================================================================

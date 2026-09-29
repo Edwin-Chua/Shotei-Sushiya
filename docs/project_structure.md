@@ -53,7 +53,7 @@ Shotei-Sushiya/
 │   └── dialogue_box.py         # Typewriter dialogue box with choices, nameplate & HoldPrompt
 │
 ├── scenes/                     # GAME SCENES & TESTING SANDBOX
-│   ├── main_menu.py            # Complete start menu: Title ("Shōtei Sushiya"), Settings, Guide
+│   ├── main_menu.py            # Complete start menu: Title ("Shōtei Sushiya"), Settings (Audio & Display), Guide
 │   ├── character_select.py     # Protagonist picker: Female (Shōtei) / Male (Iketei)
 │   ├── playground.py           # Reusable movement & interaction sandbox testbed
 │   ├── scene1_restaurant.py    # [Member 1] Intro restaurant, boat delivery, letter & parcel
@@ -62,13 +62,19 @@ Shotei-Sushiya/
 │   └── scene4_kitchen.py       # [Member 4] Kitchen prep, Kama/Hangiri rice, 3-dish cooking & feast
 │
 ├── tools/                      # DEVELOPER ART & BUILD PIPELINE UTILITIES
-│   └── slice_fisherman_sheet.py # Offline sprite cutting & index generator tool
+│   ├── slice_fisherman_sheet.py # Offline sprite cutting & index generator tool
+│   └── slice_settings_sheet.py  # Slicing pipeline for Settings UI into generated_assets/ui
 │
 ├── assets/                     # MEDIA ASSETS
 │   ├── audio/                  # BGM tracks, sound effects, animalese voice library
 │   ├── characters/             # Shōtei, Postman, Captain Hook, Barn Keeper, Parents, Cattle/Chickens
 │   ├── backgrounds/            # Restaurant, Momoshima Coast, Farm & Barn, Kitchen Counter
 │   └── items/                  # Ingredients (Fish, Mythical Fish, Rice, Egg, Veg, Beef), Dishes, Tools
+│
+├── generated_assets/           # RUNTIME PROCEDURAL & SLICED CACHE (.gitignore)
+│   ├── scaled/                 # Character animation cutouts (DirectionalCharacter)
+│   ├── voice/                  # Synthesized animalese WAV files
+│   └── ui/                     # Sliced Settings UI sprites (Board, bamboo sliders, coin/shell knobs, lantern)
 │
 └── docs/                       # COURSEWORK DOCUMENTATION
     ├── proposal.md             # Phase 1 Proposal

@@ -221,12 +221,19 @@ class SoundEffect:
     Missing file, no sound card, no codec: as with the music, the game runs
     quietly rather than not at all."""
 
-    def __init__(self, path, volume):
+    def __init__(self, path, volume, speed=1.0):
         self.path = path
         self._volume = 0
         self.sound = None
         self.silent = False
         self.volume = volume    # 0-100, the same scale the music is set in
+        # Playback rate arcade.Sound.play() takes directly - 1.0 is the
+        # clip's own recorded speed. Not a pitch control on its own terms,
+        # but pyglet's resampling moves pitch with it, the same trade a
+        # tape or record sped up makes; that is an acceptable price for a
+        # short, fire-and-forget clip that needs to feel snappier than the
+        # source file was recorded.
+        self.speed = speed
 
     @property
     def volume(self):
@@ -275,7 +282,7 @@ class SoundEffect:
         if sound is None:
             return
         try:
-            player = sound.play(volume=self.level)
+            player = sound.play(volume=self.level, speed=self.speed)
         except Exception:
             # A click that will not play is not worth interrupting the
             # game for, and it is one of many - so it is not worth a line
@@ -318,8 +325,14 @@ def get_water_sound():
 
 
 def get_rice_mill_sound():
-    """The grind under Hold E at the rice mill, loaded once."""
+    """The grind under Hold E at the rice mill, loaded once.
+
+    Played at 1.5x speed - the source clip's own grinding pace read as
+    sluggish next to MILL_RUN_DURATION's one-second shake, so it is sped up
+    to match the animation's energy rather than left to run at its
+    recorded tempo."""
     global _RICE_MILL
     if _RICE_MILL is None:
-        _RICE_MILL = SoundEffect(RICE_MILL_SFX, RICE_MILL_SFX_VOLUME)
+        _RICE_MILL = SoundEffect(RICE_MILL_SFX, RICE_MILL_SFX_VOLUME,
+                                 speed=1.5)
     return _RICE_MILL

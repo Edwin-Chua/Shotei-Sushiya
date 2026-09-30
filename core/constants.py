@@ -221,12 +221,13 @@ WATER_SFX_VOLUME = 45
 
 # The grinding sound under Hold E at the rice mill, played once when one
 # paddy_rice becomes one processed_rice (scenes/farm_island.py's
-# _use_rice_mill). Between the water splash and the collected chime on this
-# scale - louder than the everyday splash, since it marks a station doing
-# real work rather than a can being tipped, but not as loud as the
-# collected chime, which is the moment a reward is actually handed over.
+# _use_rice_mill), at 1.5x speed (core/audio.py's get_rice_mill_sound) to
+# match the one-second vibrate/dust animation's energy. Louder than the
+# collected chime on this scale - a grinding machine is a bigger, coarser
+# sound than a soft chime and needs to read clearly over open-air farm
+# ambience even sped up and cut short.
 RICE_MILL_SFX = os.path.join(str(SOUND_EFFECT_DIR), "grain_sieve_machine_sound.mp3")
-RICE_MILL_SFX_VOLUME = 45
+RICE_MILL_SFX_VOLUME = 70
 
 # The animalese voice library: one recording of every letter A-Z, each a
 # flat 0.15 seconds long, in one file. core/voice.py cuts letters out of it

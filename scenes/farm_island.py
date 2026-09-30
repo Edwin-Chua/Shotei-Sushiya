@@ -400,6 +400,14 @@ class FarmIslandScene(arcade.View):
         # timer for as long as the machine keeps shaking rather than just
         # once at the start.
         self._mill_next_dust_at = 0.0
+        # A second, finer layer over the big dust puffs above: tiny grit
+        # specks that fly outward and settle, like sand/husk being thrown
+        # off the grinding wheel rather than a soft cloud drifting up. Kept
+        # as its own list rather than folded into _mill_dust because the
+        # two move completely differently (an outward+falling arc here vs.
+        # a straight rise there) and drawing them the same way would lose
+        # that distinction.
+        self._mill_sand = []
         # Whether a grind is currently waiting on its own vibrate/dust
         # effect to finish before the "Rice Collected!" banner shows - see
         # _use_rice_mill. Unlike the harvest/egg banners (which celebrate
@@ -970,13 +978,16 @@ class FarmIslandScene(arcade.View):
         # stops with everything else gated by the pause/editor early return
         # above.
         self._update_mill_dust()
+        self._update_mill_sand()
         self._update_mill_vibrate()
-        # Keep seeding fresh dust bursts for as long as the machine is
-        # still shaking - one burst alone does not last MILL_RUN_DURATION,
-        # since each puff's own life is MILL_DUST_DURATION, much shorter.
+        # Keep seeding fresh dust bursts (and the grit specks alongside
+        # them) for as long as the machine is still shaking - one burst
+        # alone does not last MILL_RUN_DURATION, since each puff's own
+        # life is MILL_DUST_DURATION, much shorter.
         if (self.elapsed < self._milling_until
                 and self.elapsed >= self._mill_next_dust_at):
             self._spawn_mill_dust()
+            self._spawn_mill_sand()
             self._mill_next_dust_at = self.elapsed + self.MILL_DUST_DURATION
         # The "Rice Collected!" banner waits for the vibrate/dust animation
         # to finish (self.elapsed reaching _milling_until) before showing -
@@ -1117,6 +1128,7 @@ class FarmIslandScene(arcade.View):
         get_rice_mill_sound().play(stop_after=self.MILL_RUN_DURATION)
         self._milling_until = self.elapsed + self.MILL_RUN_DURATION
         self._spawn_mill_dust()
+        self._spawn_mill_sand()
         self._mill_next_dust_at = self.elapsed + self.MILL_DUST_DURATION
         # The banner is shown once _milling_until is reached - see the
         # on_update check right next to _update_mill_vibrate - not here.
@@ -1168,6 +1180,57 @@ class FarmIslandScene(arcade.View):
             arcade.draw_circle_filled(
                 puff["x"], y, radius,
                 (*self.MILL_DUST_COLOR[:3], alpha))
+
+    def _spawn_mill_sand(self):
+        """Seed MILL_SAND_COUNT grit specks over RICE_MILL_BODY, the same
+        footprint _spawn_mill_dust uses - each with its own random sideways
+        direction/distance (`dx`) rather than the dust puffs' straight-up
+        drift, so the grit reads as being thrown off the wheel rather than
+        billowing like smoke."""
+        left, right, bottom, top = farm_colliders.RICE_MILL_BODY.lrbt
+        for _ in range(self.MILL_SAND_COUNT):
+            x_frac = random.uniform(0.1, 0.9)
+            self._mill_sand.append({
+                "x": left + (right - left) * x_frac,
+                "y": bottom + (top - bottom) * random.uniform(0.2, 0.8),
+                "dx": random.uniform(-self.MILL_SAND_SPREAD,
+                                     self.MILL_SAND_SPREAD),
+                "born": self.elapsed,
+                "delay": random.uniform(0.0, 0.15),
+            })
+
+    def _update_mill_sand(self):
+        """Prune any speck that has run its full MILL_SAND_DURATION -
+        following the exact structure of _update_mill_dust."""
+        self._mill_sand = [
+            speck for speck in self._mill_sand
+            if self.elapsed - speck["born"] < self.MILL_SAND_DURATION]
+
+    def _draw_mill_sand(self):
+        """The grit specks themselves: a quick hop up to MILL_SAND_RISE and
+        sideways to `dx`, then falling back down past where they started as
+        `progress` runs past the hop's own peak (progress 0.5) - a small
+        parabola rather than the dust puffs' straight rise, which is what
+        makes this layer read as flung grit under gravity instead of more
+        smoke. Faded out the same way every other particle in this file is,
+        via alpha against MILL_SAND_DURATION."""
+        for speck in self._mill_sand:
+            age = self.elapsed - speck["born"] - speck["delay"]
+            if age <= 0:
+                continue
+            progress = min(age / self.MILL_SAND_DURATION, 1.0)
+            # A simple upside-down parabola in progress: 0 at both ends,
+            # peaking at 1.0 when progress is 0.5 - up on the way out,
+            # back down by the time the speck fades.
+            arc = 1.0 - (progress * 2 - 1) ** 2
+            x = speck["x"] + speck["dx"] * progress
+            y = speck["y"] + self.MILL_SAND_RISE * arc
+            alpha = int(self.MILL_SAND_COLOR[3] * (1.0 - progress))
+            if alpha <= 0:
+                continue
+            arcade.draw_circle_filled(
+                x, y, self.MILL_SAND_RADIUS,
+                (*self.MILL_SAND_COLOR[:3], alpha))
 
     def _update_mill_vibrate(self):
         """Shake the mill's overlay sprite while the "machine running"
@@ -1292,6 +1355,22 @@ class FarmIslandScene(arcade.View):
                                      # the mill's own art
     MILL_DUST_RISE = 34            # pixels a puff drifts upward over its life
     MILL_DUST_DURATION = 0.9       # seconds one dust puff lives
+
+    # The fine grit layer over the dust cloud above - little sand-like
+    # specks flung sideways off the grinding wheel rather than rising like
+    # the softer puffs. More of them, much smaller, and gone quickly - the
+    # combination is what sells "grit being thrown" instead of "smoke".
+    MILL_SAND_COUNT = 14           # specks spawned per burst
+    MILL_SAND_COLOR = (222, 202, 158, 255)   # pale sandy tan, lighter and
+                                              # more saturated than the
+                                              # dust cloud's own colour
+    MILL_SAND_RADIUS = 2           # pixel radius of one speck
+    MILL_SAND_SPREAD = 30          # max sideways distance a speck travels
+    MILL_SAND_RISE = 14            # pixels a speck hops upward before
+                                     # gravity takes back over
+    MILL_SAND_DURATION = 0.35      # seconds one speck lives - shorter than
+                                     # a dust puff, so it reads as a quick
+                                     # flick rather than a lingering drift
 
     def _draw_plot_crops(self):
         """Whatever core/farming.PlotTile.texture() says each bed should
@@ -1606,6 +1685,11 @@ class FarmIslandScene(arcade.View):
             # also the only way it can read as rising OFF the machine
             # rather than being cut off at its silhouette.
             self._draw_mill_dust()
+            # The grit layer draws over the dust cloud, same reasoning as
+            # the dust itself: it needs to sit over the mill's own overlay
+            # art to read as coming off the wheel rather than being
+            # painted over by it.
+            self._draw_mill_sand()
             if self.show_footprints:
                 self._draw_debug_collision()
             if self.show_objects:

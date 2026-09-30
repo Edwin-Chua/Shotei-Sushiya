@@ -48,11 +48,13 @@ What is here:
   - grinding rice: hold E at farm_colliders.RICE_MILL_ZONE, the mill's own
     paved forecourt (a fixed approach, the same shape as the barn door's
     zone), to turn one state.inventory.paddy_rice into one
-    state.inventory.processed_rice and play the "Rice Collected!" banner.
-    The banner shows the moment the hold completes; a vibrate-and-dust
-    "machine running" effect (_update_mill_vibrate/_spawn_mill_dust) plays
-    alongside it rather than gating it. Holding E with no paddy in hand
-    gets a one-line flavour message instead, and touches nothing.
+    state.inventory.processed_rice right away. A vibrate-and-dust "machine
+    running" effect (_update_mill_vibrate/_spawn_mill_dust) plays for
+    MILL_RUN_DURATION first, its SFX cut to match, and only once that has
+    finished does the "Rice Collected!" banner show - the grind is
+    guaranteed the moment the hold completes, but its celebration waits for
+    the animation. Holding E with no paddy in hand gets a one-line flavour
+    message instead, and touches nothing.
 
 Debug keys:
   F1  tint everywhere the painted mask forbids (the whole-island view)
@@ -391,6 +393,14 @@ class FarmIslandScene(arcade.View):
         # against self.elapsed.
         self._milling_until = 0.0
         self._mill_dust = []
+        # Whether a grind is currently waiting on its own vibrate/dust
+        # effect to finish before the "Rice Collected!" banner shows - see
+        # _use_rice_mill. Unlike the harvest/egg banners (which celebrate
+        # something that already happened), the mill's effect is the
+        # visible "machine working" beat and the banner is held back until
+        # it has played out, so the grind reads as animation-then-reward
+        # rather than reward-then-animation.
+        self._mill_pending_popup = False
 
     def on_show_view(self):
         arcade.set_background_color(self.SEA)
@@ -954,6 +964,13 @@ class FarmIslandScene(arcade.View):
         # above.
         self._update_mill_dust()
         self._update_mill_vibrate()
+        # The "Rice Collected!" banner waits for the vibrate/dust animation
+        # to finish (self.elapsed reaching _milling_until) before showing -
+        # see _use_rice_mill's own note on why this station celebrates
+        # AFTER its animation rather than immediately like the others.
+        if self._mill_pending_popup and self.elapsed >= self._milling_until:
+            self._mill_pending_popup = False
+            self.collection_popup.show(rice_texture(), "Rice")
         for waterfall in self.waterfalls:
             waterfall.update(dt)
         self.controls.update(dt)
@@ -1052,11 +1069,21 @@ class FarmIslandScene(arcade.View):
 
     def _use_rice_mill(self):
         """Hold E completed at the mill's forecourt: one paddy_rice becomes
-        one processed_rice. The inventory changes immediately and the
-        banner shows right away, the same take-then-celebrate order
-        _collect_egg and _harvest_tile already use - the vibrate/dust
-        effect set up at the end plays alongside/after that, it does not
-        gate the banner.
+        one processed_rice.
+
+        Unlike the harvest/egg banners - which celebrate something that
+        already happened, so the banner shows the instant the hold
+        completes - the mill's grind is a visible little performance: the
+        machine shakes and throws dust for MILL_RUN_DURATION, the grinding
+        SFX is cut short at exactly that length (SoundEffect.play's
+        stop_after, the same convention get_water_sound() uses in
+        _tile_menu_chosen) so it never outlasts or falls short of what is
+        on screen, and only once that has played out does the "Rice
+        Collected!" banner show - see the _mill_pending_popup check in
+        on_update. The inventory itself still changes right away, same as
+        every other station: the grind is guaranteed to have happened the
+        moment the hold completes, only the CELEBRATION of it is delayed
+        to line up with the animation.
 
         A hold completed with nothing to grind gets a flavour line instead
         - the same _say() convention _try_flavor_line uses for the rooster
@@ -1073,10 +1100,12 @@ class FarmIslandScene(arcade.View):
             return
         self.state.inventory.paddy_rice -= 1
         self.state.inventory.processed_rice += 1
-        get_rice_mill_sound().play()
-        self.collection_popup.show(rice_texture(), "Rice")
+        get_rice_mill_sound().play(stop_after=self.MILL_RUN_DURATION)
         self._milling_until = self.elapsed + self.MILL_RUN_DURATION
         self._spawn_mill_dust()
+        # The banner is shown once _milling_until is reached - see the
+        # on_update check right next to _update_mill_vibrate - not here.
+        self._mill_pending_popup = True
 
     def _spawn_mill_dust(self):
         """Seed MILL_DUST_COUNT dust puffs over the mill's own footprint

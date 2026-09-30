@@ -1618,8 +1618,16 @@ class FarmIslandScene(arcade.View):
             if not self.editor.active and not self.pause.active:
                 left, right, bottom, top = farm_colliders.BARN_DOOR_ZONE.lrbt
                 self.barn_door_prompt.draw((left + right) / 2, top + 20)
+                # Lifted well above RICE_MILL_ZONE's own top+20 (the
+                # barn door's own offset) - the mill's dust rises off
+                # RICE_MILL_BODY, a good deal further north than the
+                # forecourt the prompt is anchored over, and the player
+                # standing in that forecourt is tall enough that a +20
+                # offset put the prompt behind his own head. +130 clears
+                # both the tallest dust puff and the player's head with
+                # room to spare.
                 left, right, bottom, top = farm_colliders.RICE_MILL_ZONE.lrbt
-                self.mill_prompt.draw((left + right) / 2, top + 20)
+                self.mill_prompt.draw((left + right) / 2, top + 130)
                 if self._egg_target is not None:
                     # Above whichever hen is in range right now, not a fixed
                     # point - she moves, so the prompt follows her.

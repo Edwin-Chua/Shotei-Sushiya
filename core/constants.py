@@ -29,6 +29,7 @@ _possible_assets = ROOT_DIR / "assets"
 ASSETS_DIR = _possible_assets if _possible_assets.exists() else (ROOT_DIR / "asset")
 
 AUDIO_DIR = ASSETS_DIR / "audio"
+FONTS_DIR = ASSETS_DIR / "fonts"
 CHARACTERS_DIR = ASSETS_DIR / "characters"
 BACKGROUNDS_DIR = ASSETS_DIR / "backgrounds"
 ITEMS_DIR = ASSETS_DIR / "items"
@@ -125,6 +126,7 @@ FISHERMEN = {
                os.path.join(str(CHARACTERS_DIR), "female_fisher_man",
                             "female_fisher_man.png")),
 }
+
 DEFAULT_FISHERMAN = "male"
 FISH_SHEET = os.path.join(str(ITEMS_DIR), "fish", "fish.jpeg")
 
@@ -138,6 +140,14 @@ CATCHING_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "catching_scene.png")
 # Drawn at 1672x941 - exactly 16:9, so it covers the 1920x1080 canvas with
 # nothing trimmed off the sides.
 FARM_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "farm_island.png")
+
+# The waterfall cascade on the north-east rocks, as a canvas rectangle with y
+# measured DOWNWARDS - measured directly off the art's pixels (the cyan/white
+# cascade, not the pool it falls into), not off the coarse (1400,40,1800,350)
+# obstacle box those rocks also occupy. Inside that box either way, so the
+# player can never stand behind it - see core/scenery.py for why that is what
+# lets it be drawn as plain scenery rather than a depth-sorted overlay.
+FARM_WATERFALL_RECT = (1516, 103, 1562, 200)
 
 # The barn on its own, on a transparent background, drawn to the same
 # 1672x941 layout as the map above so it lines up pixel for pixel. Used to
@@ -193,9 +203,39 @@ FARM_BGM_VOLUME = 40
 CLICK_SFX = os.path.join(str(SOUND_EFFECT_DIR), "clicked.mp3")
 CLICK_SFX_VOLUME = 35
 
+# The chime under every "XXX Collected!" banner (ui/collection_popup.py).
+# Louder than the click - it plays over open-air farm ambience rather than a
+# menu's silence, and it is the whole point of the moment rather than a tick
+# under something else.
+COLLECTED_SFX = os.path.join(str(SOUND_EFFECT_DIR), "received_an_item.mp3")
+COLLECTED_SFX_VOLUME = 55
+
+# The splash under watering a tile (scenes/farm_island.py's _tile_menu_chosen).
+# Between the other two on this scale - it plays over open-air farm ambience
+# like the collected chime, but it is a quieter, everyday action rather than
+# the moment a reward is handed over. The source clip runs longer than the
+# splash itself sounds like it should - see core/audio.py's SoundEffect for
+# how playback is cut short at 0.5s rather than trimming the file.
+WATER_SFX = os.path.join(str(SOUND_EFFECT_DIR), "water_pouring.mp3")
+WATER_SFX_VOLUME = 45
+
 # The animalese voice library: one recording of every letter A-Z, each a
 # flat 0.15 seconds long, in one file. core/voice.py cuts letters out of it
 # and resamples them to give each character their own pitch. Lives in
 # assets/audio/ because project_structure.md ss(assets) names that folder as
 # holding the animalese voice library alongside the BGM tracks.
 ANIMALESE_WAV = os.path.join(str(AUDIO_DIR), "animalese.wav")
+
+# The pixel display face used for the "XXX Collected!" banner
+# (ui/collection_popup.py) - Google's Pixelify Sans, SIL Open Font License
+# (assets/fonts/PixelifySans-OFL.txt), free to bundle and ship. Shipped as
+# a static Bold instance (assets/fonts/PixelifySans-Bold.ttf) rather than
+# the variable font Google Fonts publishes it as - pyglet/Arcade's font
+# loader picks a single weight the way a normal TTF works, not a wght
+# axis, so the variable source was instantiated once with fontTools at
+# 700 and saved as its own file (see the family's OFL.txt for why this is
+# allowed - the OFL permits redistributing modified/instanced copies).
+# Not used for body text or dialogue: it is a display face, drawn best in
+# short, all-caps-reading bursts rather than a paragraph at a time.
+PIXEL_FONT = os.path.join(str(FONTS_DIR), "PixelifySans-Bold.ttf")
+PIXEL_FONT_NAME = "Pixelify Sans"

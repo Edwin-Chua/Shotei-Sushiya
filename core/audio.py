@@ -29,6 +29,10 @@ from core.constants import (
     FARM_BGM_VOLUME,
     CLICK_SFX,
     CLICK_SFX_VOLUME,
+    COLLECTED_SFX,
+    COLLECTED_SFX_VOLUME,
+    WATER_SFX,
+    WATER_SFX_VOLUME,
 )
 
 
@@ -254,22 +258,36 @@ class SoundEffect:
             self.silent = True
         return self.sound
 
-    def play(self):
+    def play(self, stop_after=None):
         """Fire and forget - nothing is kept, because there is nothing to
-        stop, pause or come back to."""
+        stop, pause or come back to.
+
+        stop_after is the exception: a clip whose source file runs longer
+        than the moment it is meant to mark (the water splash's source is
+        one such clip) needs cutting off rather than left to finish on its
+        own. Given a number of seconds, the player arcade.Sound.play()
+        hands back is kept just long enough to be told to stop, on the same
+        arcade.schedule_once the game's other timers use, rather than
+        trimming the file itself."""
         sound = self.load()
         if sound is None:
             return
         try:
-            sound.play(volume=self.level)
+            player = sound.play(volume=self.level)
         except Exception:
             # A click that will not play is not worth interrupting the
             # game for, and it is one of many - so it is not worth a line
             # of output every time either.
             self.silent = True
+            return
+        if stop_after is not None and player is not None:
+            arcade.schedule_once(
+                lambda dt: sound.stop(player), stop_after)
 
 
 _CLICK = None
+_COLLECTED = None
+_WATER = None
 
 
 def get_click_sound():
@@ -278,3 +296,19 @@ def get_click_sound():
     if _CLICK is None:
         _CLICK = SoundEffect(CLICK_SFX, CLICK_SFX_VOLUME)
     return _CLICK
+
+
+def get_collected_sound():
+    """The chime under every "XXX Collected!" banner, loaded once."""
+    global _COLLECTED
+    if _COLLECTED is None:
+        _COLLECTED = SoundEffect(COLLECTED_SFX, COLLECTED_SFX_VOLUME)
+    return _COLLECTED
+
+
+def get_water_sound():
+    """The splash under watering a tile, loaded once."""
+    global _WATER
+    if _WATER is None:
+        _WATER = SoundEffect(WATER_SFX, WATER_SFX_VOLUME)
+    return _WATER

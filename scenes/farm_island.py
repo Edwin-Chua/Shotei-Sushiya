@@ -35,6 +35,16 @@ What is here:
     building carrying overlay art gets its own depth layer sorting against its
     own ground line, so a canopy hides the player only when he is behind that
     particular tree. The art is attached to an object's id, never to its kind.
+  - entering the barn: hold E at farm_colliders.BARN_DOOR_ZONE, the paving
+    strip in front of its doors, to switch to scenes/barn_interior.py. Leaving
+    there returns here with the player stood back at the same doors, via
+    spawn_at, rather than back at his original spawn point.
+  - collecting eggs: walk up to a hen and hold E to add one to
+    state.inventory.eggs and play the "Egg Collected!" banner
+    (ui/collection_popup.py). Each Hen has her own ready/cooldown state
+    (core/animals.py, Hen.EGG_COOLDOWN_SECONDS) - collecting from one does
+    not affect the others, and the prompt tracks whichever hen the player is
+    currently in range of.
 
 Debug keys:
   F1  tint everywhere the painted mask forbids (the whole-island view)
@@ -59,17 +69,21 @@ Launched directly by run_farm.py, and constructed with the shared GameState
 so it can also be reached from the scene before it.
 """
 
+import math
 import os
 
 import arcade
 
 from core.animals import Hen, Rooster, WanderingAnimal, action_set
 from core.art import get_farm_backdrop, make_sprite
-from core.audio import get_click_sound, get_farm_music
+from core.audio import get_click_sound, get_farm_music, get_water_sound
 from core.colliders import ColliderLayer
 from core.overlays import OverlayLibrary
+from core.scenery import ScrollingWater
 from core.constants import (
     BARN_OVERLAY,
+    FARM_BACKGROUND,
+    FARM_WATERFALL_RECT,
     HEN_FRAMES,
     ROOSTER_FRAMES,
     FARM_OBSTACLES_JSON,
@@ -77,11 +91,17 @@ from core.constants import (
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
 )
-from core.controls import JUMP, ROD, PlayerControls
+from core.controls import INTERACT, JUMP, ROD, PlayerControls
+from core.farming import CROPS, PlotTile, harvested_texture, water_hint_texture
+from ui.sparkle import draw_sparkle
 from core.player import DirectionalCharacter, get_character_art
 from core.state import GameState
 from scenes import farm_colliders
+from core.art import egg_texture
+from core.voice import get_voice
+from ui.collection_popup import CollectionPopup
 from ui.collider_editor import ColliderEditor
+from ui.dialogue_box import DialogueBox, HoldPrompt
 from ui.menu import (
     PauseOverlay,
     draw_dithered_ground,
@@ -94,8 +114,8 @@ from ui.menu import (
 class FarmIslandScene(arcade.View):
     """Momoshima's neighbour: the farming island, walked end to end."""
 
-    FOOTER = ("WASD walk - SPACE hop - Q rod - F1 mask - F3 colliders - "
-              "F4 edit - F6 objects - ESCAPE pause")
+    FOOTER = ("WASD walk - Hold E at the barn/nest/plot - SPACE hop - Q rod - "
+              "F1 mask - F3 colliders - F4 edit - F6 objects - ESCAPE pause")
 
     # The sea the map is painted on, used as the clear colour so the edges
     # match if the picture ever fails to load.
@@ -160,11 +180,21 @@ class FarmIslandScene(arcade.View):
     CHICKEN_SPEED = 26.0
     ROOSTER_SPEED = 32.0
 
-    def __init__(self, state: GameState = None):
+    # Starting bounds for the lower cliff waterfall, in 1920x1080 canvas
+    # coordinates (left, top, right, bottom; y points down). Fine-tune these
+    # using your waterfall reference image if the animated pixels spill onto
+    # nearby rocks or miss part of the falling water.
+    LOWER_WATERFALL_RECT = (1652, 328, 1705, 401)
+
+    def __init__(self, state: GameState = None, spawn_at=None):
+        """`spawn_at` overrides START_AT with an Arcade (x, y) - used when
+        coming back out of the barn, so the player reappears at its doors
+        rather than back at his original spawn point."""
         super().__init__()
         self.state = state or GameState()
         self.controls = PlayerControls()
         self.elapsed = 0.0
+        self._spawn_override = spawn_at
 
         # One player per track for the whole run, so the music survives this
         # scene being rebuilt - which happens on every trip out and back.
@@ -174,6 +204,32 @@ class FarmIslandScene(arcade.View):
         # None if the picture is missing, which drops the scene back to the
         # painted backdrop and the rectangular bound above.
         self.island = get_farm_backdrop()
+        # The falls, animated out of the map's own pixels rather than from new
+        # art - see core/scenery.py. Not depth sorted: the rocks it stands in
+        # already block the player from ever getting behind it.
+        # Two independent, non-depth-sorted scenery animations. The upper
+        # bounds come from the project's existing constants; the lower bounds
+        # are adjustable above. Both use the original farm painting as input.
+        self.waterfalls = [
+            ScrollingWater(
+                source_path=FARM_BACKGROUND,
+                rect=FARM_WATERFALL_RECT,
+                name="farm_waterfall_upper",
+                frames=8,
+                seconds_per_frame=0.10,
+                shift=2,
+                flow_rect=(1536, 125, 1562, 189),
+            ),
+            ScrollingWater(
+                source_path=FARM_BACKGROUND,
+                rect=self.LOWER_WATERFALL_RECT,
+                name="farm_waterfall_lower",
+                frames=8,
+                seconds_per_frame=0.10,
+                shift=2,
+                flow_rect=(1654, 330, 1694, 390),
+            ),
+        ]
         self.mask_overlay = None    # built the first time F1 is pressed
         self.show_mask = False
         self.show_footprints = False
@@ -240,7 +296,7 @@ class FarmIslandScene(arcade.View):
         # Put the boots down somewhere they are actually allowed to be: the
         # spawn is snapped onto the mask rather than trusted, so a retuned
         # obstacle list can never strand the player inside a building.
-        start = self.START_AT
+        start = self._spawn_override or self.START_AT
         if self.island:
             start = self.island.nearest_land(*start)
         self.character = DirectionalCharacter(art, *start)
@@ -252,6 +308,44 @@ class FarmIslandScene(arcade.View):
         self.character.update_animation(0.0)
 
         self.pause = PauseOverlay(self)
+
+        # The barn's front door: a "Hold E" prompt over BARN_DOOR_ZONE, the
+        # paving strip that zone has been reserved for since the barn's
+        # collision was first measured (see scenes/farm_colliders.py).
+        self.barn_door_prompt = HoldPrompt(label="Hold E to enter the barn")
+
+        # Eggs come from the hens directly now: walk up to one and hold E.
+        # Each Hen tracks her own egg_ready/egg_cooldown (core/animals.py), so
+        # this is one prompt shared across however many hens are in the pen,
+        # aimed at whichever one the player is currently in range of - not a
+        # fixed nest with a single shared wait.
+        self.egg_prompt = HoldPrompt(label="Hold E to collect egg")
+        self._egg_target = None    # the Hen currently in range, if any
+        self.collection_popup = CollectionPopup()
+
+        # A tap of E at a bird that is not offering the hold prompt - a hen
+        # still on her cooldown, or a rooster, who never lays at all - gets a
+        # line of chatbox flavour instead of nothing. Modal like the barn
+        # keeper's own conversation in playground.py, but a single line with
+        # no choices, so it is a DialogueBox and not a full conversation:
+        # self.dialogue is None exactly when nobody is talking.
+        self.dialogue = None
+
+        # The tilled plot: four beds (core/farming.py's PlotTile), tended
+        # from a fixed standing spot rather than walked up to one at a time -
+        # see _try_flavor_line's counterpart below, plot_prompt. Hold E at
+        # the plot opens tending mode; walking is frozen and the movement
+        # keys become a cursor moving between the four PLOT_TILES instead.
+        self.plot_tiles = [PlotTile(tile.label)
+                           for tile in farm_colliders.PLOT_TILES]
+        self.plot_prompt = HoldPrompt(label="Hold E to tend the plot")
+        self.tending = False
+        self.tile_cursor = 0     # index into plot_tiles / PLOT_TILES
+        # What the open dialogue is FOR, since the same self.dialogue slot
+        # now serves three different conversations (cooldown/rooster
+        # flavour, a tile's action menu, and the crop picker) and each one's
+        # on_choose needs to know which tile it was opened for.
+        self._dialogue_tile = None
 
     def on_show_view(self):
         arcade.set_background_color(self.SEA)
@@ -451,7 +545,66 @@ class FarmIslandScene(arcade.View):
         return all(self._standable(px, py) for px, py in self._foot_box(x, y))
 
     # -- input ----------------------------------------------------------------
+    @property
+    def talking(self):
+        return self.dialogue is not None
+
+    def _say(self, speaker, voice, text):
+        """Open a single-line, no-choices DialogueBox - the chatbox flavour
+        line for a hen still on her cooldown or a rooster who has no egg to
+        give. controls.clear() for the same reason playground.py's own
+        _begin_conversation clears them: the E tap that opened this line is
+        still physically down, and left alone it would let the player walk
+        behind the box or re-trigger the moment it closes."""
+        self.controls.clear()
+        self.dialogue = DialogueBox(text, (), self._dismissed,
+                                    speaker=speaker, voice=get_voice(voice))
+
+    def _dismissed(self, _label):
+        self.dialogue = None
+
     def on_key_press(self, key, modifiers):
+        # Modal, ahead of everything else - even the editor and the pause
+        # overlay - the same precedence playground.py gives its own
+        # conversations: while a line is up, nothing else sees the key.
+        if self.talking:
+            if self.dialogue.options:
+                # A real menu - the tile's own actions, or the crop picker -
+                # so DialogueBox's own up/down/enter/escape navigation
+                # answers this, the same as it would for any other box with
+                # choices. E doubles as ENTER here (DialogueBox.TAKE_KEYS
+                # does not include it, since E is the walk-key hold
+                # elsewhere) - the plot is meant to be worked with one key.
+                if key == arcade.key.E:
+                    self.dialogue.choose(self.dialogue.picked)
+                else:
+                    self.dialogue.on_key_press(key)
+                return
+            # No options - the cooldown/rooster flavour line - where E is a
+            # tap that advances the typewriter or dismisses the line once it
+            # has finished, mirroring HoldPrompt's own E rather than
+            # DialogueBox's TAKE_KEYS.
+            if key == arcade.key.ESCAPE:
+                self._dismissed(None)
+            elif key in (arcade.key.E, arcade.key.ENTER, arcade.key.RETURN):
+                if self.dialogue.finished:
+                    self._dismissed(None)
+                else:
+                    self.dialogue.skip()
+            return
+        # Tending mode is the next layer down: no dialogue is open, but the
+        # plot has the keyboard instead of the walk keys. ESCAPE leaves it
+        # outright; the movement keys move the tile cursor instead of the
+        # player; E opens that tile's own menu, which is a DialogueBox and so
+        # drops into the branch above on the very next key press.
+        if self.tending:
+            if key == arcade.key.ESCAPE:
+                self._end_tending()
+            elif key in self.controls.walk_keys:
+                self._move_cursor(*self.controls.walk_keys[key])
+            elif key == arcade.key.E:
+                self._open_tile_menu()
+            return
         # The editor's own toggle comes first, before the editor is offered the
         # key at all. The editor swallows everything while it is open so that a
         # stray key cannot drive the player about behind it - which also means
@@ -485,6 +638,148 @@ class FarmIslandScene(arcade.View):
             self.character.jump()
         elif action == ROD:
             self.character.carry_rod(not self.character.rod_out)
+        elif action == INTERACT:
+            self._try_flavor_line()
+
+    def _try_flavor_line(self):
+        """A tap of E, checked against whichever bird is nearby but NOT
+        currently offering the hold-to-collect prompt: a hen on cooldown, or
+        a rooster, who never has an egg at all. Only fires when nothing else
+        already has the player's attention - the egg prompt itself is a
+        hold, tracked separately in on_update, so a tap next to a READY hen
+        starts that hold rather than landing here.
+
+        Checked on the press rather than in on_update like the egg hold is,
+        because a flavour line is a one-shot reaction to a key press, not a
+        state to track every frame the way "how long has E been down" is."""
+        if (self.collection_popup.active or self.pause.active
+                or self.editor.active or self._egg_target is not None):
+            return
+        feet = self.character.feet
+        rooster = next((animal for animal in self.animals
+                        if isinstance(animal, Rooster)
+                        and animal.in_range(*feet)), None)
+        if rooster is not None:
+            self._say("Rooster", "rooster",
+                     "Rooster is not going to lay you an egg.")
+            return
+        cooling_down = next((hen for hen in self.animals
+                             if isinstance(hen, Hen) and not hen.egg_ready
+                             and hen.in_range(*feet)), None)
+        if cooling_down is not None:
+            self._say("Hen", "hen",
+                     "She's still catching her breath. Try again in a "
+                     "little while.")
+
+    # -- the tilled plot --------------------------------------------------
+    def _begin_tending(self):
+        """Enter tending mode: stand still, hand the movement keys to the
+        tile cursor instead. controls.clear() for the usual reason - the
+        hold that got here is still physically down, and left alone it
+        would carry the player's last walking direction into a frame where
+        WASD means something else entirely."""
+        self.controls.clear()
+        self.tending = True
+        self.tile_cursor = 0
+        self.plot_prompt.reset()
+
+    def _end_tending(self):
+        self.tending = False
+        self.controls.clear()
+
+    def _move_cursor(self, dx, dy):
+        """Step the cursor to whichever tile is the nearest neighbour in the
+        direction pressed, in the 2x2 grid PLOT_TILES lays out. Wrapped as a
+        lookup rather than arithmetic on the index, because "the tile to the
+        right" is a fact about the grid's layout, not about the list's
+        order, and the two are only the same thing because PLOT_TILES
+        happens to be written nw/ne/sw/se."""
+        neighbours = {
+            0: {(1, 0): 1, (0, -1): 2},   # nw -> ne, sw
+            1: {(-1, 0): 0, (0, -1): 3},  # ne -> nw, se
+            2: {(1, 0): 3, (0, 1): 0},    # sw -> se, nw
+            3: {(-1, 0): 2, (0, 1): 1},   # se -> sw, ne
+        }
+        self.tile_cursor = neighbours[self.tile_cursor].get(
+            (dx, dy), self.tile_cursor)
+
+    def _open_tile_menu(self):
+        """E on the highlighted tile: what can be done to it depends on its
+        state - plant bare soil, water a seed that has not sprouted yet,
+        wait out one already watered and growing, or harvest a finished
+        one. Only the seed stage ever asks for water - see core/farming.py's
+        own note on why "growing and not watered" only ever means stage 1."""
+        tile = self.plot_tiles[self.tile_cursor]
+        self._dialogue_tile = tile
+        if tile.empty:
+            self.dialogue = DialogueBox(
+                "Bare soil. Plant something here?", ["Plant", "Cancel"],
+                self._tile_menu_chosen)
+        elif tile.growing and not tile.watered:
+            self.dialogue = DialogueBox(
+                f"{tile.crop_label()} needs water before it can sprout.",
+                ["Water", "Cancel"], self._tile_menu_chosen)
+        elif tile.growing:
+            self.dialogue = DialogueBox(
+                f"{tile.crop_label()} is growing. Give it time.",
+                ["Cancel"], self._tile_menu_chosen)
+        else:
+            self.dialogue = DialogueBox(
+                f"{tile.crop_label()} is ready to harvest.",
+                ["Harvest", "Cancel"], self._tile_menu_chosen)
+
+    def _tile_menu_chosen(self, label):
+        """on_choose for a tile's own menu. "Plant" opens the crop picker
+        next rather than closing; "Water" and "Harvest" act immediately -
+        everything else (Cancel, or the box being backed out of with a
+        right-click) drops straight back to tending."""
+        if label == "Plant":
+            self._open_crop_picker()
+            return
+        if label == "Water":
+            self._dialogue_tile.water()
+            get_water_sound().play(stop_after=0.5)
+        elif label == "Harvest":
+            self._harvest_tile(self._dialogue_tile)
+        self.dialogue = None
+        self._dialogue_tile = None
+
+    def _open_crop_picker(self):
+        """The second menu Plant opens: which crop to put in the ground.
+        core/farming.CROPS is the single list both this and PlotTile.plant
+        read, so a crop added there shows up here without another edit."""
+        options = [crop.label for crop in CROPS] + ["Cancel"]
+        self.dialogue = DialogueBox("Plant which crop?", options,
+                                    self._crop_chosen)
+
+    def _crop_chosen(self, label):
+        if label and label != "Cancel":
+            crop_key = next(crop.key for crop in CROPS if crop.label == label)
+            self._dialogue_tile.plant(crop_key)
+        self.dialogue = None
+        self._dialogue_tile = None
+
+    def _update_plot(self, dt):
+        """Tick every tile's own growth timer. Called both from the normal
+        walking frame and from tending mode's own early return - a tile
+        should keep growing while the player is standing at the plot
+        looking at it, not only while he is off doing something else."""
+        for tile in self.plot_tiles:
+            tile.update(dt)
+
+    def _harvest_tile(self, tile):
+        """Take a tile's finished crop: update the inventory, show the
+        banner, reset the bed to empty. The inventory changes immediately,
+        not when the banner finishes - the same take-then-celebrate order
+        _collect_egg uses for eggs. tile.harvest() returns the CropInfo
+        BEFORE resetting the tile, which is what makes reading its label and
+        inventory_field afterwards safe."""
+        crop = tile.harvest()
+        if crop is None:
+            return
+        current = getattr(self.state.inventory, crop.inventory_field)
+        setattr(self.state.inventory, crop.inventory_field, current + 1)
+        self.collection_popup.show(harvested_texture(crop.key), crop.label)
 
     def _toggle_mask(self):
         """Show or hide the painted-mask tint. Built on the first press rather
@@ -502,9 +797,21 @@ class FarmIslandScene(arcade.View):
         self.controls.on_key_release(key)
 
     def on_mouse_motion(self, x, y, dx, dy):
+        if self.talking:
+            self.dialogue.on_mouse_motion(x, y)
+            return
         self.pause.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_press(self, x, y, button, modifiers):
+        if self.talking:
+            if button == arcade.MOUSE_BUTTON_LEFT:
+                if self.dialogue.finished:
+                    self._dismissed(None)
+                else:
+                    self.dialogue.skip()
+            else:
+                self.dialogue.on_mouse_press(x, y, button)
+            return
         if self.editor.on_mouse_press(x, y, button, modifiers):
             return
         self.pause.on_mouse_press(x, y, button, modifiers)
@@ -521,13 +828,44 @@ class FarmIslandScene(arcade.View):
         # is paused or the editor is open, so its dead-stream watchdog has to
         # keep being fed in those frames too.
         self.music.keep_going(dt)
+        if self.talking:
+            # Same freeze playground.py gives its own conversations: the
+            # typewriter and its voice keep going, everything else stands
+            # still, and walk(0, 0) rather than skipping it so he settles
+            # onto his idle stance instead of being left mid-stride.
+            self.dialogue.update(dt)
+            self.character.walk(0, 0, dt)
+            self.character.update_animation(dt)
+            return
         # Frozen while the editor is up: a box being dragged should not also
         # be walked away from.
         if self.pause.active or self.editor.active:
             return
         self.elapsed += dt
+        for waterfall in self.waterfalls:
+            waterfall.update(dt)
         self.controls.update(dt)
-        dx, dy = self.controls.direction
+        # Tending mode stands the player still at the plot rather than
+        # walking him - the same walk(0, 0) idle-settle idea as the popup and
+        # a conversation, just for a different reason: there is nowhere to
+        # walk TO, the cursor is doing the moving instead.
+        if self.tending:
+            self.character.walk(0, 0, dt)
+            self.character.update_animation(dt)
+            self.plot_prompt.reset()
+            self._update_plot(dt)
+            # The collection banner has to animate here too - a harvest
+            # happens FROM a tile's own menu, which is to say from inside
+            # tending mode, so a popup that only ticked in the walking
+            # branch below would sit frozen on its very first frame for as
+            # long as the player stayed in tending mode.
+            self.collection_popup.update(dt)
+            return
+        # Frozen for the length of the collection banner - walk(0, 0) rather
+        # than skipping the call outright, so he settles onto his idle stance
+        # rather than being left mid-stride, the same idea PlaygroundScene
+        # uses while a conversation is open.
+        dx, dy = (0, 0) if self.collection_popup.active else self.controls.direction
         self.character.walk(dx, dy, dt, can_stand=self._can_stand)
         self.character.update_animation(dt)
 
@@ -536,6 +874,208 @@ class FarmIslandScene(arcade.View):
         # frame rather than where he was last.
         for animal in self.animals:
             animal.update(dt)
+        self._update_plot(dt)
+
+        # The barn's front door. farm_colliders.BARN_DOOR_ZONE is Arcade
+        # coordinates already (via .contains, which takes x, y with y UP), so
+        # the same feet point _can_stand was just given is reused here.
+        at_door = farm_colliders.BARN_DOOR_ZONE.contains(*self.character.feet)
+        if self.barn_door_prompt.update(dt, at_door,
+                                        self.controls.interact_seconds):
+            self._enter_barn()
+
+        # The tilled plot. Same Hold-E shape as the barn door - offered only
+        # when nothing else already has the player's attention, so a hold
+        # started while standing at the plot cannot also open a second mode
+        # underneath whatever it opens.
+        at_plot = farm_colliders.plot_in_range(*self.character.feet)
+        if self.plot_prompt.update(dt, at_plot, self.controls.interact_seconds):
+            self._begin_tending()
+
+        # Eggs, from whichever hen the player is standing next to. The popup
+        # is modal - see ui/collection_popup.py - so while it is up the hold
+        # is not even offered, the same way the barn door's prompt is
+        # withheld while the pause menu or editor has the keyboard: a player
+        # should not be able to start a second hold in the middle of the
+        # first one's banner. The popup's own return value is not needed
+        # here - the inventory already changed the moment the egg was
+        # collected, not when the banner finishes playing.
+        self.collection_popup.update(dt)
+        if not self.collection_popup.active:
+            feet = self.character.feet
+            # The nearest ready hen in range, not just the first one found -
+            # with more than one hen close together, the prompt should track
+            # whichever the player actually walked up to.
+            self._egg_target = min(
+                (hen for hen in self.animals
+                 if isinstance(hen, Hen) and hen.egg_ready
+                 and hen.in_range(*feet)),
+                key=lambda hen: hen.distance_to(*feet), default=None)
+            if self.egg_prompt.update(dt, self._egg_target is not None,
+                                      self.controls.interact_seconds):
+                self._collect_egg(self._egg_target)
+        else:
+            # Frozen while the banner plays: letting go of E and the walk keys
+            # so nothing carries over into the frame the banner ends on.
+            self.controls.clear()
+            self.egg_prompt.reset()
+            self._egg_target = None
+
+    def _enter_barn(self):
+        """Hand off to the barn's interior, remembering where to put the
+        player back when he leaves."""
+        get_click_sound().play()
+        from scenes.barn_interior import BarnInteriorScene
+        self.window.show_view(
+            BarnInteriorScene(self.state, return_to=self.character.feet))
+
+    def _collect_egg(self, hen):
+        """Take an egg from a particular hen: update the inventory, start
+        HER cooldown, and show the banner. The inventory changes
+        immediately, not when the banner finishes - the banner is a
+        celebration of something that already happened, not a delay before
+        it happens."""
+        self.state.inventory.eggs += 1
+        hen.collect_egg()
+        self.collection_popup.show(egg_texture(), "Egg")
+
+    TILE_CURSOR_INK = (255, 214, 92)
+    # A growing/ready sprite is drawn at this share of the tile's own
+    # height rather than the tile's own - a crop reads as something standing
+    # ON the bed, not squeezed to fit inside its quarter of it, so it is
+    # allowed to run taller than the tile and spill over its neighbours'
+    # space the way a real plant would. The seed (stage 1) gets its own,
+    # smaller scale: a seed just in the ground should read as the smallest
+    # thing on the bed, ahead of every leafier stage that follows it.
+    TILE_SPRITE_SCALE = 1.15
+    SEED_SPRITE_SCALE = 0.7
+    # How far above the tile's own bottom edge a sprite's base is lifted, as
+    # a share of the tile's own height - a plant standing exactly on the
+    # bottom edge reads as sunk into the row of soil in front of it; a small
+    # lift sits it visibly on top of the bed instead.
+    TILE_SPRITE_LIFT = 0.18
+
+    # A little sparkle over anything ready to harvest, the same "notice
+    # this" language the collection banner's own burst uses (ui/sparkle.py)
+    # - continuous rather than one-shot, since a ready tile stays ready
+    # until the player gets to it rather than for one frame.
+    READY_SPARKLE_COUNT = 3
+    READY_SPARKLE_COLOR = (255, 232, 140)
+    READY_SPARKLE_RADIUS = 0.55   # share of the sprite's own width
+
+    # A darker, damp patch of soil while a tile is watered - dry ground
+    # stays untinted, reading as the same bare dirt an empty bed already
+    # shows, which is the cue that it wants attention. A circle rather than
+    # the whole tile's own rectangle, the way a watering can's actual spread
+    # would land - round, not square, and smaller than the bed around it.
+    WATERED_SOIL_TINT = (40, 34, 26, 100)
+    WATERED_SOIL_RADIUS = 0.55   # share of the tile's own height
+
+    # The droplet icon for "needs water" - a dry, freshly planted seed.
+    # Sized against the tile the same way SEED_SPRITE_SCALE is (a share of
+    # tile_height, not a fixed pixel size, so it still reads right at any
+    # zoom) and lifted above the seed sprite rather than over it, since the
+    # two are two separate cues shown at once, not one replacing the other.
+    WATER_HINT_SCALE = 1
+    WATER_HINT_LIFT = 1.35   # share of the tile's own height, above bottom
+    # A quick little up-down bob, the same self.elapsed-driven idea
+    # _draw_ready_sparkle already uses for its own twinkle - a droplet that
+    # never moves at all is easy to miss sitting up above the seed, and a
+    # bob reads as "look here" the way a static icon does not.
+    WATER_HINT_BOB_SPEED = 4.5     # radians/second - snappy, not lazy
+    WATER_HINT_BOB_HEIGHT = 0.12   # share of the tile's own height
+
+    def _draw_plot_crops(self):
+        """Whatever core/farming.PlotTile.texture() says each bed should
+        show right now - empty ground drawn as nothing at all, since the
+        bed's own dirt art already reads as "empty" - plus a damp tint while
+        watered and a sparkle over anything ready to harvest. Drawn every
+        frame the plot is on screen, tending or not: a planted tile is part
+        of the world, not part of the tending UI, and it needs to still be
+        there after the player walks away and comes back."""
+        for index, (tile, footprint) in enumerate(
+                zip(self.plot_tiles, farm_colliders.PLOT_TILES)):
+            texture = tile.texture()
+            if texture is None:
+                continue
+            left, right, bottom, top = footprint.lrbt
+            cx = (left + right) / 2
+            tile_height = top - bottom
+
+            if tile.growing and tile.watered:
+                cy_soil = (bottom + top) / 2
+                radius = tile_height * self.WATERED_SOIL_RADIUS
+                arcade.draw_ellipse_filled(cx, cy_soil, radius * 2, radius * 1.5,
+                                          self.WATERED_SOIL_TINT)
+            elif tile.growing and not tile.watered:
+                hint_texture = water_hint_texture()
+                if hint_texture is not None:
+                    hint_scale = (tile_height * self.WATER_HINT_SCALE
+                                  / max(hint_texture.height, 1))
+                    hint_sprite = arcade.Sprite(scale=hint_scale)
+                    hint_sprite.texture = hint_texture
+                    hint_sprite.center_x = cx
+                    bob = (math.sin(self.elapsed * self.WATER_HINT_BOB_SPEED
+                                     + index * 1.3)
+                           * tile_height * self.WATER_HINT_BOB_HEIGHT)
+                    hint_sprite.center_y = (bottom
+                                             + tile_height * self.WATER_HINT_LIFT
+                                             + bob)
+                    hint_batch = arcade.SpriteList()
+                    hint_batch.append(hint_sprite)
+                    hint_batch.draw()
+            tile_scale = self.SEED_SPRITE_SCALE if tile.stage <= 1 \
+                else self.TILE_SPRITE_SCALE
+            scale = tile_height * tile_scale / max(texture.height, 1)
+            drawn_width = texture.width * scale
+            drawn_height = texture.height * scale
+
+            # The sprite's own base (not its centre) is what sits on the
+            # tile's bottom edge, lifted up a little from it - anchoring the
+            # CENTRE to the bottom edge put a short sprite (the seed, the
+            # shared sprout) floating mid-tile instead of standing on the
+            # ground the way a tall one (a full-grown carrot) happened to,
+            # by coincidence, still reach; the lift then sits every stage a
+            # bit clear of the soil rather than flush with it.
+            ground_y = bottom + tile_height * self.TILE_SPRITE_LIFT
+            cy = ground_y + drawn_height / 2
+
+            sprite = arcade.Sprite(scale=scale)
+            sprite.texture = texture
+            sprite.center_x, sprite.center_y = cx, cy
+            batch = arcade.SpriteList()
+            batch.append(sprite)
+            batch.draw()
+
+            if tile.ready:
+                self._draw_ready_sparkle(cx, cy, drawn_width, index)
+
+    def _draw_ready_sparkle(self, cx, cy, drawn_width, seed):
+        """A few small stars twinkling round a ready-to-harvest tile's own
+        sprite. `seed` offsets each tile's own pattern off self.elapsed by a
+        fixed amount (its index in plot_tiles) so four tiles ready at once
+        do not all twinkle in lockstep."""
+        radius = drawn_width * self.READY_SPARKLE_RADIUS
+        for i in range(self.READY_SPARKLE_COUNT):
+            angle = math.tau * i / self.READY_SPARKLE_COUNT + seed
+            twinkle = 0.5 + 0.5 * math.sin(self.elapsed * 3.0 + seed * 2.0
+                                           + i * 1.7)
+            if twinkle <= 0.05:
+                continue
+            x = cx + math.cos(angle + self.elapsed * 0.6) * radius
+            y = cy + math.sin(angle + self.elapsed * 0.6) * radius * 0.6
+            alpha = int(220 * twinkle)
+            draw_sparkle(x, y, 5 + 3 * twinkle,
+                        (*self.READY_SPARKLE_COLOR, alpha))
+
+    def _draw_tile_cursor(self):
+        """The single highlighted frame around whichever tile is selected -
+        tending-mode only, unlike the crops themselves. No divider lines
+        between the tiles otherwise, so the plot reads as one bed with a
+        cursor moving over it rather than four separately outlined boxes."""
+        left, right, bottom, top = farm_colliders.PLOT_TILES[self.tile_cursor].lrbt
+        arcade.draw_lrbt_rectangle_outline(
+            left, right, bottom, top, self.TILE_CURSOR_INK, 3)
 
     def _draw_player_and_overlays(self):
         """The player and every building overlay, in whichever order the
@@ -722,16 +1262,64 @@ class FarmIslandScene(arcade.View):
             if self.island:
                 # elapsed drives the surf rolling up the sand.
                 self.island.draw(self.elapsed)
+                for waterfall in self.waterfalls:
+                    waterfall.draw()
             else:
                 draw_gradient_sky()
                 draw_dithered_ground()
             if self.show_mask and self.mask_overlay:
                 self.mask_overlay.draw()
+            # The plot's own crops - always drawn, tending or not, since a
+            # planted tile is world state rather than tending-mode UI. Drawn
+            # with the rest of the ground layer, before the player and the
+            # building overlays, the same order the flock's shadows go down
+            # in relative to the player.
+            self._draw_plot_crops()
+            # The tending-mode cursor sits at the same ground level as the
+            # crops it highlights - drawn here, before the player and the
+            # building overlays, rather than over them, so it reads as a
+            # marking on the bed itself rather than a UI element floating
+            # in front of whatever happens to be standing near it.
+            if self.tending:
+                self._draw_tile_cursor()
             self._draw_player_and_overlays()
             if self.show_footprints:
                 self._draw_debug_collision()
             if self.show_objects:
                 self._draw_debug_objects()
+
+            # Drawn over the debug views (if any) but under the editor and the
+            # pause overlay, and only while nothing else has grabbed the
+            # keyboard - a prompt inviting a key press that would actually be
+            # eaten by the editor or the pause menu would be worse than none.
+            if not self.editor.active and not self.pause.active:
+                left, right, bottom, top = farm_colliders.BARN_DOOR_ZONE.lrbt
+                self.barn_door_prompt.draw((left + right) / 2, top + 20)
+                if self._egg_target is not None:
+                    # Above whichever hen is in range right now, not a fixed
+                    # point - she moves, so the prompt follows her.
+                    hen = self._egg_target
+                    self.egg_prompt.draw(hen.x, hen.y + hen.drawn_height + 20)
+                # Not while already tending - the prompt invites the E
+                # press that OPENS tending mode, and once it is open that
+                # same spot over the plot is busy with the tile cursor and
+                # its own menu instead; a "Hold E" prompt hanging there too
+                # would be inviting a press that does not do what it says
+                # anymore.
+                if not self.tending:
+                    left, right, bottom, top = farm_colliders.PLOT_BODY.lrbt
+                    self.plot_prompt.draw((left + right) / 2, top + 20)
+
+            # Last of all but for the pause menu: the collection banner sits
+            # over the debug views and the HUD, the same as PauseOverlay does,
+            # because it is telling the player something happened right now.
+            self.collection_popup.draw()
+
+            # The flavour line, over everything below it for the same reason
+            # playground.py's own conversation is: it is modal, so nothing
+            # under it should still read as available.
+            if self.talking:
+                self.dialogue.draw()
 
             if self.editor.active:
                 # The editor draws its own title and footer, so the scene's

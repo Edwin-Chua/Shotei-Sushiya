@@ -393,6 +393,13 @@ class FarmIslandScene(arcade.View):
         # against self.elapsed.
         self._milling_until = 0.0
         self._mill_dust = []
+        # When the next dust burst is due while a grind is running - see
+        # _spawn_mill_dust/on_update. A single burst faded out well before
+        # MILL_RUN_DURATION ended once that was stretched past a couple of
+        # dust puffs' own MILL_DUST_DURATION, so bursts are re-seeded on a
+        # timer for as long as the machine keeps shaking rather than just
+        # once at the start.
+        self._mill_next_dust_at = 0.0
         # Whether a grind is currently waiting on its own vibrate/dust
         # effect to finish before the "Rice Collected!" banner shows - see
         # _use_rice_mill. Unlike the harvest/egg banners (which celebrate
@@ -964,6 +971,13 @@ class FarmIslandScene(arcade.View):
         # above.
         self._update_mill_dust()
         self._update_mill_vibrate()
+        # Keep seeding fresh dust bursts for as long as the machine is
+        # still shaking - one burst alone does not last MILL_RUN_DURATION,
+        # since each puff's own life is MILL_DUST_DURATION, much shorter.
+        if (self.elapsed < self._milling_until
+                and self.elapsed >= self._mill_next_dust_at):
+            self._spawn_mill_dust()
+            self._mill_next_dust_at = self.elapsed + self.MILL_DUST_DURATION
         # The "Rice Collected!" banner waits for the vibrate/dust animation
         # to finish (self.elapsed reaching _milling_until) before showing -
         # see _use_rice_mill's own note on why this station celebrates
@@ -1103,6 +1117,7 @@ class FarmIslandScene(arcade.View):
         get_rice_mill_sound().play(stop_after=self.MILL_RUN_DURATION)
         self._milling_until = self.elapsed + self.MILL_RUN_DURATION
         self._spawn_mill_dust()
+        self._mill_next_dust_at = self.elapsed + self.MILL_DUST_DURATION
         # The banner is shown once _milling_until is reached - see the
         # on_update check right next to _update_mill_vibrate - not here.
         self._mill_pending_popup = True
@@ -1251,8 +1266,11 @@ class FarmIslandScene(arcade.View):
     # the whole overlay sprite jitters for MILL_RUN_DURATION while a few
     # dust puffs drift up off the grinding cluster - see _use_rice_mill,
     # _update_mill_vibrate and _spawn_mill_dust.
-    MILL_RUN_DURATION = 1.0        # seconds the vibrate/dust effect plays
-                                     # after a grind
+    MILL_RUN_DURATION = 2.2        # seconds the vibrate/dust effect plays
+                                     # after a grind - long enough to read
+                                     # as the machine actually doing work
+                                     # before the "Rice Collected!" banner
+                                     # celebrates it
     MILL_VIBRATE_AMOUNT = 3        # max pixels of jitter applied to the
                                      # mill overlay sprite while running
     MILL_DUST_COUNT = 5            # dust puffs spawned per grind

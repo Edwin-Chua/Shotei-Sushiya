@@ -45,6 +45,14 @@ What is here:
     (core/animals.py, Hen.EGG_COOLDOWN_SECONDS) - collecting from one does
     not affect the others, and the prompt tracks whichever hen the player is
     currently in range of.
+  - grinding rice: hold E at farm_colliders.RICE_MILL_ZONE, the mill's own
+    paved forecourt (a fixed approach, the same shape as the barn door's
+    zone), to turn one state.inventory.paddy_rice into one
+    state.inventory.processed_rice and play the "Rice Collected!" banner.
+    The banner shows the moment the hold completes; a vibrate-and-dust
+    "machine running" effect (_update_mill_vibrate/_spawn_mill_dust) plays
+    alongside it rather than gating it. Holding E with no paddy in hand
+    gets a one-line flavour message instead, and touches nothing.
 
 Debug keys:
   F1  tint everywhere the painted mask forbids (the whole-island view)
@@ -61,8 +69,9 @@ What is deliberately NOT here yet:
   - canopy art for the other trees. One test tree is wired up
     (tree_overlay.png); the rest are collision-only until their art exists.
     Attaching it is an F4 job, not a code change - select the tree, press O.
-  - the five stations (plot, rice mill, coop, barn, cattle) and their
-    minigames, and the scene's particle and audio effects.
+  - minigames for the stations (plot, rice mill, coop, barn, cattle) - the
+    rice mill's direct grind interaction above is done, but nothing here
+    is a minigame yet.
   - collision on the rocks and crates. Draw them in with F4.
 
 Launched directly by run_farm.py, and constructed with the shared GameState
@@ -71,12 +80,18 @@ so it can also be reached from the scene before it.
 
 import math
 import os
+import random
 
 import arcade
 
 from core.animals import Hen, Rooster, WanderingAnimal, action_set
 from core.art import get_farm_backdrop, make_sprite
-from core.audio import get_click_sound, get_farm_music, get_water_sound
+from core.audio import (
+    get_click_sound,
+    get_farm_music,
+    get_water_sound,
+    get_rice_mill_sound,
+)
 from core.colliders import ColliderLayer
 from core.overlays import OverlayLibrary
 from core.scenery import ScrollingWater
@@ -92,7 +107,13 @@ from core.constants import (
     SCREEN_WIDTH,
 )
 from core.controls import INTERACT, JUMP, ROD, PlayerControls
-from core.farming import CROPS, PlotTile, harvested_texture, water_hint_texture
+from core.farming import (
+    CROPS,
+    PlotTile,
+    harvested_texture,
+    rice_texture,
+    water_hint_texture,
+)
 from ui.sparkle import draw_sparkle
 from core.player import DirectionalCharacter, get_character_art
 from core.state import GameState
@@ -314,6 +335,12 @@ class FarmIslandScene(arcade.View):
         # collision was first measured (see scenes/farm_colliders.py).
         self.barn_door_prompt = HoldPrompt(label="Hold E to enter the barn")
 
+        # The rice mill's own forecourt: the same fixed Hold-E shape as the
+        # barn door, offered over farm_colliders.RICE_MILL_ZONE rather than
+        # the plot's any-side proximity check - like the barn, the mill only
+        # has one face a player would ever approach from.
+        self.mill_prompt = HoldPrompt(label="Hold E to grind paddy")
+
         # Eggs come from the hens directly now: walk up to one and hold E.
         # Each Hen tracks her own egg_ready/egg_cooldown (core/animals.py), so
         # this is one prompt shared across however many hens are in the pen,
@@ -346,6 +373,24 @@ class FarmIslandScene(arcade.View):
         # flavour, a tile's action menu, and the crop picker) and each one's
         # on_choose needs to know which tile it was opened for.
         self._dialogue_tile = None
+
+        # Droplets falling onto a tile just watered - one burst per Water
+        # choice, gone by the time WATER_SFX_DURATION has played out. Each
+        # entry is (cx, top_y, bottom_y, seed, born_at); position is only
+        # ever read at the moment the burst starts, so a tile is still shown
+        # being watered at the spot it was in even if the player has since
+        # moved the cursor off it.
+        self._water_splashes = []
+
+        # The rice mill's own "machine running" effect: an elapsed-time
+        # deadline rather than a bool, the same idea egg_ready's cooldown
+        # timers use, so the vibrate/dust play for exactly MILL_RUN_DURATION
+        # after a grind without a separate timer to tick down. _mill_dust
+        # holds the dust puffs themselves, same shape as _water_splashes -
+        # a list of dicts each carrying its own "born" timestamp read
+        # against self.elapsed.
+        self._milling_until = 0.0
+        self._mill_dust = []
 
     def on_show_view(self):
         arcade.set_background_color(self.SEA)
@@ -738,11 +783,69 @@ class FarmIslandScene(arcade.View):
             return
         if label == "Water":
             self._dialogue_tile.water()
-            get_water_sound().play(stop_after=0.5)
+            get_water_sound().play(stop_after=self.WATER_SPLASH_DURATION)
+            self._spawn_water_splash(self._dialogue_tile)
         elif label == "Harvest":
             self._harvest_tile(self._dialogue_tile)
         self.dialogue = None
         self._dialogue_tile = None
+
+    def _spawn_water_splash(self, tile):
+        """A burst of droplets over `tile`'s own footprint, right as it is
+        watered. Looked up by identity against farm_colliders.PLOT_TILES
+        rather than passed a position directly, so this stays in step with
+        _draw_plot_crops's own idea of where a tile sits - the same index
+        into both lists."""
+        index = self.plot_tiles.index(tile)
+        left, right, bottom, top = farm_colliders.PLOT_TILES[index].lrbt
+        tile_height = top - bottom
+        drop_top = bottom + tile_height * self.WATER_SPLASH_FALL_HEIGHT
+        self._water_splashes.append({
+            "left": left, "right": right,
+            "bottom": bottom, "drop_top": drop_top,
+            "tile_height": tile_height,
+            "born": self.elapsed,
+            # Each droplet's own x offset and fall delay, fixed at spawn so
+            # the burst reads as several distinct drops rather than one
+            # circle repeated in place.
+            "drops": [(random.uniform(0.15, 0.85), random.uniform(0.0, 0.4))
+                      for _ in range(self.WATER_SPLASH_COUNT)],
+        })
+
+    def _update_water_splashes(self):
+        """Drop any burst that has run its full WATER_SPLASH_DURATION -
+        called every frame the plot ticks, the same as _update_plot, so a
+        finished splash does not sit in the list forever."""
+        self._water_splashes = [
+            splash for splash in self._water_splashes
+            if self.elapsed - splash["born"] < self.WATER_SPLASH_DURATION]
+
+    def _draw_water_splashes(self):
+        """The droplets themselves: each one falls straight down from just
+        above the soil to the bed, fading out as it lands. `delay` staggers
+        a drop's start within the burst so they do not all fall in
+        lockstep; a droplet whose delay has not yet elapsed simply is not
+        drawn yet, rather than drawn sitting still at the top."""
+        for splash in self._water_splashes:
+            age = self.elapsed - splash["born"]
+            span = splash["drop_top"] - splash["bottom"]
+            for x_frac, delay in splash["drops"]:
+                fall_age = age - delay
+                if fall_age <= 0:
+                    continue
+                fall_duration = self.WATER_SPLASH_DURATION - delay
+                if fall_duration <= 0:
+                    continue
+                progress = min(fall_age / fall_duration, 1.0)
+                x = splash["left"] + (splash["right"] - splash["left"]) * x_frac
+                y = splash["drop_top"] - span * progress
+                alpha = int(self.WATER_SPLASH_COLOR[3] * (1.0 - progress))
+                if alpha <= 0:
+                    continue
+                radius = splash["tile_height"] * self.WATER_SPLASH_RADIUS
+                arcade.draw_circle_filled(
+                    x, y, max(radius, 2),
+                    (*self.WATER_SPLASH_COLOR[:3], alpha))
 
     def _open_crop_picker(self):
         """The second menu Plant opens: which crop to put in the ground.
@@ -766,6 +869,7 @@ class FarmIslandScene(arcade.View):
         looking at it, not only while he is off doing something else."""
         for tile in self.plot_tiles:
             tile.update(dt)
+        self._update_water_splashes()
 
     def _harvest_tile(self, tile):
         """Take a tile's finished crop: update the inventory, show the
@@ -842,6 +946,14 @@ class FarmIslandScene(arcade.View):
         if self.pause.active or self.editor.active:
             return
         self.elapsed += dt
+        # The mill's running effect only needs self.elapsed, not player
+        # movement, so it is ticked once here rather than duplicated in
+        # both the tending branch and the walking branch below - it keeps
+        # animating whether the player is walking or tending the plot, and
+        # stops with everything else gated by the pause/editor early return
+        # above.
+        self._update_mill_dust()
+        self._update_mill_vibrate()
         for waterfall in self.waterfalls:
             waterfall.update(dt)
         self.controls.update(dt)
@@ -883,6 +995,15 @@ class FarmIslandScene(arcade.View):
         if self.barn_door_prompt.update(dt, at_door,
                                         self.controls.interact_seconds):
             self._enter_barn()
+
+        # The rice mill's forecourt. Same Hold-E shape as the barn door -
+        # a fixed zone rather than the plot's any-side proximity check -
+        # and offered from the same guarded region of on_update, so it is
+        # never on offer while the player is tending, talking, or a popup
+        # or the pause/editor already has his attention.
+        at_mill = farm_colliders.RICE_MILL_ZONE.contains(*self.character.feet)
+        if self.mill_prompt.update(dt, at_mill, self.controls.interact_seconds):
+            self._use_rice_mill()
 
         # The tilled plot. Same Hold-E shape as the barn door - offered only
         # when nothing else already has the player's attention, so a hold
@@ -928,6 +1049,106 @@ class FarmIslandScene(arcade.View):
         from scenes.barn_interior import BarnInteriorScene
         self.window.show_view(
             BarnInteriorScene(self.state, return_to=self.character.feet))
+
+    def _use_rice_mill(self):
+        """Hold E completed at the mill's forecourt: one paddy_rice becomes
+        one processed_rice. The inventory changes immediately and the
+        banner shows right away, the same take-then-celebrate order
+        _collect_egg and _harvest_tile already use - the vibrate/dust
+        effect set up at the end plays alongside/after that, it does not
+        gate the banner.
+
+        A hold completed with nothing to grind gets a flavour line instead
+        - the same _say() convention _try_flavor_line uses for the rooster
+        and a cooling-down hen - and nothing else happens: no SFX, no
+        effect, no inventory change."""
+        if self.state.inventory.paddy_rice <= 0:
+            # "barn_keeper" rather than a new voice: the mill has no
+            # character of its own the way a hen or rooster does, and this
+            # warm/earthy pitch reads as a generic farm-station narrator
+            # line rather than a real chicken's reaction, the same
+            # "Rooster"/"Hen" nameplate convention _try_flavor_line uses.
+            self._say("Rice Mill", "barn_keeper",
+                     "Nothing to grind - bring paddy first.")
+            return
+        self.state.inventory.paddy_rice -= 1
+        self.state.inventory.processed_rice += 1
+        get_rice_mill_sound().play()
+        self.collection_popup.show(rice_texture(), "Rice")
+        self._milling_until = self.elapsed + self.MILL_RUN_DURATION
+        self._spawn_mill_dust()
+
+    def _spawn_mill_dust(self):
+        """Seed MILL_DUST_COUNT dust puffs over the mill's own footprint
+        (farm_colliders.RICE_MILL_BODY, not RICE_MILL_ZONE - the dust
+        should read as coming off the grinding cluster itself, not off the
+        paving the player is standing on), following the exact structure
+        _spawn_water_splash already uses for its own burst of droplets."""
+        left, right, bottom, top = farm_colliders.RICE_MILL_BODY.lrbt
+        for _ in range(self.MILL_DUST_COUNT):
+            x_frac = random.uniform(0.1, 0.9)
+            self._mill_dust.append({
+                "x": left + (right - left) * x_frac,
+                "y": bottom + (top - bottom) * random.uniform(0.2, 0.8),
+                "born": self.elapsed,
+                # A small per-puff delay, the same idea the water splash's
+                # own "drops" list uses to stop a burst reading as one
+                # puff repeated in place.
+                "delay": random.uniform(0.0, 0.3),
+            })
+
+    def _update_mill_dust(self):
+        """Prune any puff that has run its full MILL_DUST_DURATION -
+        following the exact structure of _update_water_splashes."""
+        self._mill_dust = [
+            puff for puff in self._mill_dust
+            if self.elapsed - puff["born"] < self.MILL_DUST_DURATION]
+
+    def _draw_mill_dust(self):
+        """The dust puffs themselves: each one rises MILL_DUST_RISE pixels
+        and fades out over its life, following the exact fade-alpha
+        structure _draw_water_splashes already uses for its droplets."""
+        for puff in self._mill_dust:
+            age = self.elapsed - puff["born"] - puff["delay"]
+            if age <= 0:
+                continue
+            progress = min(age / self.MILL_DUST_DURATION, 1.0)
+            y = puff["y"] + self.MILL_DUST_RISE * progress
+            alpha = int(self.MILL_DUST_COLOR[3] * (1.0 - progress))
+            if alpha <= 0:
+                continue
+            arcade.draw_circle_filled(
+                puff["x"], y, self.MILL_DUST_RADIUS,
+                (*self.MILL_DUST_COLOR[:3], alpha))
+
+    def _update_mill_vibrate(self):
+        """Shake the mill's overlay sprite while the "machine running"
+        effect is active.
+
+        self.rice_mill is sized to the full canvas (core/overlays.py's
+        FULL_MAP layout - "a second copy of a thing already painted into
+        the map") but transparent everywhere except the mill's own
+        footprint, so a few pixels of jitter on its center_x/center_y reads
+        as the mill shaking without visibly moving anything else on screen
+        - the same reasoning that lets the barn/mill overlays be laid
+        pixel-for-pixel over the background in the first place. Guarded
+        against the missing-file empty-list case the same way
+        _load_overlay's own docstring calls out: the caller can draw() and
+        iterate self.rice_mill unconditionally, but indexing [0] still
+        needs a non-empty list."""
+        if self.elapsed < self._milling_until:
+            if self.rice_mill:
+                self.rice_mill[0].center_x = (
+                    SCREEN_WIDTH / 2
+                    + random.uniform(-self.MILL_VIBRATE_AMOUNT,
+                                     self.MILL_VIBRATE_AMOUNT))
+                self.rice_mill[0].center_y = (
+                    SCREEN_HEIGHT / 2
+                    + random.uniform(-self.MILL_VIBRATE_AMOUNT,
+                                     self.MILL_VIBRATE_AMOUNT))
+        elif self.rice_mill:
+            self.rice_mill[0].center_x = SCREEN_WIDTH / 2
+            self.rice_mill[0].center_y = SCREEN_HEIGHT / 2
 
     def _collect_egg(self, hen):
         """Take an egg from a particular hen: update the inventory, start
@@ -984,6 +1205,33 @@ class FarmIslandScene(arcade.View):
     # bob reads as "look here" the way a static icon does not.
     WATER_HINT_BOB_SPEED = 4.5     # radians/second - snappy, not lazy
     WATER_HINT_BOB_HEIGHT = 0.12   # share of the tile's own height
+
+    # The falling-droplet burst played over a tile the instant "Water" is
+    # chosen (see _tile_menu_chosen) - a few small blue circles dropping from
+    # above the bed onto the soil, timed to run out exactly as WATER_SFX
+    # finishes rather than lingering after the splash has gone quiet.
+    WATER_SPLASH_DURATION = 0.5     # seconds - matches get_water_sound()'s
+                                     # stop_after in _tile_menu_chosen
+    WATER_SPLASH_COUNT = 6
+    WATER_SPLASH_COLOR = (160, 215, 255, 255)
+    WATER_SPLASH_RADIUS = 0.05      # share of the tile's own height
+    WATER_SPLASH_FALL_HEIGHT = 0.9  # share of tile_height above the soil
+                                     # each droplet starts its fall from
+
+    # The rice mill's own "machine running" effect, played after a grind:
+    # the whole overlay sprite jitters for MILL_RUN_DURATION while a few
+    # dust puffs drift up off the grinding cluster - see _use_rice_mill,
+    # _update_mill_vibrate and _spawn_mill_dust.
+    MILL_RUN_DURATION = 1.0        # seconds the vibrate/dust effect plays
+                                     # after a grind
+    MILL_VIBRATE_AMOUNT = 3        # max pixels of jitter applied to the
+                                     # mill overlay sprite while running
+    MILL_DUST_COUNT = 5            # dust puffs spawned per grind
+    MILL_DUST_COLOR = (188, 162, 120, 200)   # tan/brown, lighter than
+                                              # WATERED_SOIL_TINT
+    MILL_DUST_RADIUS = 6           # base pixel radius of a dust puff
+    MILL_DUST_RISE = 22            # pixels a puff drifts upward over its life
+    MILL_DUST_DURATION = 0.6       # seconds one dust puff lives
 
     def _draw_plot_crops(self):
         """Whatever core/farming.PlotTile.texture() says each bed should
@@ -1275,6 +1523,17 @@ class FarmIslandScene(arcade.View):
             # building overlays, the same order the flock's shadows go down
             # in relative to the player.
             self._draw_plot_crops()
+            # The watering-can splash: drawn right after the crops it lands
+            # on, same as the ready-to-harvest sparkle, so a droplet reads
+            # as landing on the bed rather than floating over the player or
+            # the building overlays drawn later.
+            self._draw_water_splashes()
+            # The mill's dust puffs, same layering reason as the water
+            # splash right above: drawn on the ground near the mill,
+            # before the player and the building overlays, so a puff reads
+            # as rising off the grinding cluster rather than floating over
+            # whatever is standing near it.
+            self._draw_mill_dust()
             # The tending-mode cursor sits at the same ground level as the
             # crops it highlights - drawn here, before the player and the
             # building overlays, rather than over them, so it reads as a
@@ -1295,6 +1554,8 @@ class FarmIslandScene(arcade.View):
             if not self.editor.active and not self.pause.active:
                 left, right, bottom, top = farm_colliders.BARN_DOOR_ZONE.lrbt
                 self.barn_door_prompt.draw((left + right) / 2, top + 20)
+                left, right, bottom, top = farm_colliders.RICE_MILL_ZONE.lrbt
+                self.mill_prompt.draw((left + right) / 2, top + 20)
                 if self._egg_target is not None:
                     # Above whichever hen is in range right now, not a fixed
                     # point - she moves, so the prompt follows her.

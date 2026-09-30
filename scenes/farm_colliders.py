@@ -40,6 +40,7 @@ Edit the numbers below, run the scene, press F3 and look. Nothing else needs
 to change - the scene reads this module at construction.
 """
 
+import math
 from typing import NamedTuple
 
 from core.constants import SCREEN_HEIGHT
@@ -137,7 +138,78 @@ FARM_FOOTPRINTS = BARN + RICE_MILL
 # ---------------------------------------------------------------------------
 BARN_DOOR_ZONE = Footprint("barn doors", 1195, 578, 1330, 645)
 
-FARM_ZONES = (BARN_DOOR_ZONE,)
+# The paved forecourt in front of the rice mill's grinding cluster - the
+# same reasoning as BARN_DOOR_ZONE's own comment: RICE_MILL_BODY's collision
+# stops at y_down 578, the ground line its barrel-and-wheel cluster sits on,
+# and the paving south of that line (matching RICE_MILL_BODY's own x-span) is
+# where a "Hold E to grind paddy" prompt is offered, a fixed approach rather
+# than the plot's any-side proximity check, since the mill (like the barn
+# doors) only has one face a player would ever stand in front of.
+RICE_MILL_ZONE = Footprint("rice mill forecourt", 718, 578, 888, 645)
+
+# The egg nest at the coop, just outside FarmIslandScene.COOP_YARD (x 400-686,
+# y 216-340) so the interaction point is not also inside the rectangle the
+# flock wanders in - a hen standing on the exact spot would otherwise block
+# the player from ever reaching it. Sat against the south fence rail, by the
+# gate gap, so it reads as a basket left just inside the pen entrance.
+EGG_NEST_ZONE = Footprint("egg nest", 478, 300, 570, 340)
+
+# The tilled plot, drawn in with the F4 collider editor as its own obstacle
+# ("tree-06" in assets/data/farm_obstacles.json, kind "tree" only because
+# that is the nearest existing OBJECT_TYPES entry - it blocks like any other
+# bed or fence). PLOT_BODY is that same rectangle, read back out of the
+# editor's own numbers rather than measured independently, so retuning the
+# collider in game and re-reading it here can never disagree.
+#
+# The bed is SOLID, the same as the barn's walls or a tree trunk - nobody
+# stands inside it. Unlike the barn door, though, there is no single paved
+# approach: the plot has open grass on every side, so a one-sided
+# "BARN_DOOR_ZONE"-style strip would only let the player tend it by walking
+# up from that one direction. Proximity is asked instead - the same shape
+# core/animals.py's Hen.in_range uses - measured against the REVISED
+# rectangle's nearest edge rather than its centre, so standing next to any
+# side (or corner) of the bed counts, not just being close to its middle.
+PLOT_BODY = Footprint("tilled plot", 482, 449, 626, 557)
+
+PLOT_APPROACH_RADIUS = 45
+
+# The four tiles the tending-mode cursor moves between - PLOT_BODY split
+# evenly into a 2x2 grid, the same layout the art itself rows into.
+_plot_mid_x = (PLOT_BODY.left + PLOT_BODY.right) / 2
+_plot_mid_y = (PLOT_BODY.top + PLOT_BODY.bottom) / 2
+PLOT_TILES = (
+    Footprint("plot tile nw", PLOT_BODY.left, PLOT_BODY.top, _plot_mid_x, _plot_mid_y),
+    Footprint("plot tile ne", _plot_mid_x, PLOT_BODY.top, PLOT_BODY.right, _plot_mid_y),
+    Footprint("plot tile sw", PLOT_BODY.left, _plot_mid_y, _plot_mid_x, PLOT_BODY.bottom),
+    Footprint("plot tile se", _plot_mid_x, _plot_mid_y, PLOT_BODY.right, PLOT_BODY.bottom),
+)
+
+
+def plot_tile_center(tile):
+    """A Footprint's middle, in Arcade coordinates - where the tending-mode
+    cursor and its highlight are drawn for that tile."""
+    left, right, bottom, top = tile.lrbt
+    return ((left + right) / 2, (bottom + top) / 2)
+
+
+def plot_in_range(x, y):
+    """Whether an Arcade point (the player's feet) is close enough to the
+    plot to tend it - from any side, not just one paved approach.
+
+    Distance is to the NEAREST point on PLOT_BODY's own rectangle, not to
+    its centre: clamping x and y into the rectangle's own span before
+    measuring is what makes a player standing level with one edge read as
+    close even though the centre is much further off across the bed's
+    width. A point already inside the rectangle (which should not happen,
+    since the bed is solid, but costs nothing to handle) measures as
+    distance zero either way."""
+    left, right, bottom, top = PLOT_BODY.lrbt
+    nearest_x = min(max(x, left), right)
+    nearest_y = min(max(y, bottom), top)
+    return math.hypot(x - nearest_x, y - nearest_y) <= PLOT_APPROACH_RADIUS
+
+
+FARM_ZONES = (BARN_DOOR_ZONE, EGG_NEST_ZONE, PLOT_BODY, RICE_MILL_ZONE)
 
 
 # ---------------------------------------------------------------------------

@@ -33,6 +33,8 @@ from core.constants import (
     COLLECTED_SFX_VOLUME,
     WATER_SFX,
     WATER_SFX_VOLUME,
+    RICE_MILL_SFX,
+    RICE_MILL_SFX_VOLUME,
 )
 
 
@@ -288,6 +290,7 @@ class SoundEffect:
 _CLICK = None
 _COLLECTED = None
 _WATER = None
+_RICE_MILL = None
 
 
 def get_click_sound():
@@ -312,3 +315,11 @@ def get_water_sound():
     if _WATER is None:
         _WATER = SoundEffect(WATER_SFX, WATER_SFX_VOLUME)
     return _WATER
+
+
+def get_rice_mill_sound():
+    """The grind under Hold E at the rice mill, loaded once."""
+    global _RICE_MILL
+    if _RICE_MILL is None:
+        _RICE_MILL = SoundEffect(RICE_MILL_SFX, RICE_MILL_SFX_VOLUME)
+    return _RICE_MILL

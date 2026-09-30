@@ -1149,9 +1149,12 @@ class FarmIslandScene(arcade.View):
             if self.elapsed - puff["born"] < self.MILL_DUST_DURATION]
 
     def _draw_mill_dust(self):
-        """The dust puffs themselves: each one rises MILL_DUST_RISE pixels
-        and fades out over its life, following the exact fade-alpha
-        structure _draw_water_splashes already uses for its droplets."""
+        """The dust puffs themselves: each one rises MILL_DUST_RISE pixels,
+        fading out over its life the same way _draw_water_splashes' own
+        droplets do - but also GROWING as it rises, unlike a water droplet,
+        since a real dust puff spreads out as it disperses rather than
+        staying a fixed size; that growth is a big part of what makes the
+        effect read as a cloud instead of a few solid dots floating up."""
         for puff in self._mill_dust:
             age = self.elapsed - puff["born"] - puff["delay"]
             if age <= 0:
@@ -1161,8 +1164,9 @@ class FarmIslandScene(arcade.View):
             alpha = int(self.MILL_DUST_COLOR[3] * (1.0 - progress))
             if alpha <= 0:
                 continue
+            radius = self.MILL_DUST_RADIUS * (1.0 + progress)
             arcade.draw_circle_filled(
-                puff["x"], y, self.MILL_DUST_RADIUS,
+                puff["x"], y, radius,
                 (*self.MILL_DUST_COLOR[:3], alpha))
 
     def _update_mill_vibrate(self):
@@ -1273,12 +1277,21 @@ class FarmIslandScene(arcade.View):
                                      # celebrates it
     MILL_VIBRATE_AMOUNT = 3        # max pixels of jitter applied to the
                                      # mill overlay sprite while running
-    MILL_DUST_COUNT = 5            # dust puffs spawned per grind
-    MILL_DUST_COLOR = (188, 162, 120, 200)   # tan/brown, lighter than
-                                              # WATERED_SOIL_TINT
-    MILL_DUST_RADIUS = 6           # base pixel radius of a dust puff
-    MILL_DUST_RISE = 22            # pixels a puff drifts upward over its life
-    MILL_DUST_DURATION = 0.6       # seconds one dust puff lives
+    MILL_DUST_COUNT = 10           # dust puffs spawned per burst - doubled
+                                     # from the original 5 so a burst reads
+                                     # as a cloud rather than a couple of
+                                     # stray specks
+    MILL_DUST_COLOR = (214, 190, 140, 235)   # tan/brown, lighter than
+                                              # WATERED_SOIL_TINT and more
+                                              # opaque than the first pass -
+                                              # 200 alpha over grass read as
+                                              # barely-there
+    MILL_DUST_RADIUS = 11          # base pixel radius of a dust puff -
+                                     # roughly double the original 6, big
+                                     # enough to read at a glance next to
+                                     # the mill's own art
+    MILL_DUST_RISE = 34            # pixels a puff drifts upward over its life
+    MILL_DUST_DURATION = 0.9       # seconds one dust puff lives
 
     def _draw_plot_crops(self):
         """Whatever core/farming.PlotTile.texture() says each bed should
@@ -1575,12 +1588,6 @@ class FarmIslandScene(arcade.View):
             # as landing on the bed rather than floating over the player or
             # the building overlays drawn later.
             self._draw_water_splashes()
-            # The mill's dust puffs, same layering reason as the water
-            # splash right above: drawn on the ground near the mill,
-            # before the player and the building overlays, so a puff reads
-            # as rising off the grinding cluster rather than floating over
-            # whatever is standing near it.
-            self._draw_mill_dust()
             # The tending-mode cursor sits at the same ground level as the
             # crops it highlights - drawn here, before the player and the
             # building overlays, rather than over them, so it reads as a
@@ -1589,6 +1596,16 @@ class FarmIslandScene(arcade.View):
             if self.tending:
                 self._draw_tile_cursor()
             self._draw_player_and_overlays()
+            # The mill's dust puffs: drawn AFTER the building overlays
+            # rather than alongside the water splash above, unlike a
+            # watering droplet. RICE_MILL_BODY's own footprint is exactly
+            # where rice_mill_overlay.png is opaque, so a puff drawn any
+            # earlier than the overlay was being painted straight over by
+            # it every frame - invisible despite being "there". Drawing it
+            # last instead puts the dust over the mill's own art, which is
+            # also the only way it can read as rising OFF the machine
+            # rather than being cut off at its silhouette.
+            self._draw_mill_dust()
             if self.show_footprints:
                 self._draw_debug_collision()
             if self.show_objects:

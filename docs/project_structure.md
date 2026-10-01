@@ -58,7 +58,7 @@ Shotei-Sushiya/
 │   └── collider_editor.py      # In-game mouse editor for collision rectangles (F4)
 │
 ├── scenes/                     # GAME SCENES & TESTING SANDBOX
-│   ├── main_menu.py            # Complete start menu: Title ("Shōtei Sushiya"), Settings, Guide
+│   ├── main_menu.py            # Complete start menu: Title ("Shōtei Sushiya"), Settings (Audio & Display), Guide
 │   ├── character_select.py     # Protagonist picker: Female (Shōtei) / Male (Iketei)
 │   ├── playground.py           # Reusable movement & interaction sandbox testbed
 │   ├── scene1_restaurant.py    # [Member 1] Intro restaurant, boat delivery, letter & parcel
@@ -68,7 +68,8 @@ Shotei-Sushiya/
 │   └── scene4_kitchen.py       # [Member 4] Kitchen prep, Kama/Hangiri rice, 3-dish cooking & feast
 │
 ├── tools/                      # DEVELOPER ART & BUILD PIPELINE UTILITIES
-│   └── slice_fisherman_sheet.py # Offline sprite cutting & index generator tool
+│   ├── slice_fisherman_sheet.py # Offline sprite cutting & index generator tool
+│   └── slice_settings_sheet.py  # Slicing pipeline for Settings UI into generated_assets/ui
 │
 ├── assets/                     # MEDIA ASSETS
 │   ├── data/                   # Hand-authored level data (collision rectangles, as JSON)
@@ -77,6 +78,11 @@ Shotei-Sushiya/
 │   ├── backgrounds/            # Restaurant, Momoshima Coast, Farm & Barn, Kitchen Counter
 │   ├── items/                  # Ingredients (Fish, Mythical Fish, Rice, Egg, Veg, Beef), Dishes, Tools
 │   └── fonts/                  # Display faces bundled with the game (e.g. Press Start 2P, SIL OFL)
+│
+├── generated_assets/           # RUNTIME PROCEDURAL & SLICED CACHE (.gitignore)
+│   ├── scaled/                 # Character animation cutouts (DirectionalCharacter)
+│   ├── voice/                  # Synthesized animalese WAV files
+│   └── ui/                     # Sliced Settings UI sprites (Board, bamboo sliders, coin/shell knobs, lantern)
 │
 └── docs/                       # COURSEWORK DOCUMENTATION
     ├── proposal.md             # Phase 1 Proposal

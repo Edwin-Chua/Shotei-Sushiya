@@ -166,10 +166,10 @@ FARM_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "farm_obstacles.json")
 # What plays under each of them, on a loop, for as long as the player is
 # there. A mythical fish brings its own track, which is most of what makes
 # meeting one feel different from meeting the tenth mackerel.
-ISLAND_BGM = os.path.join(str(AUDIO_DIR), "island_scene.mp3")
+ISLAND_BGM = os.path.join(str(AUDIO_DIR), "main_menu.mp3")
 CATCHING_BGM = os.path.join(str(AUDIO_DIR), "catching_fish_scene.mp3")
 MYTHICAL_BGM = os.path.join(str(AUDIO_DIR), "mythical_fish_scene.mp3")
-ISLAND_BGM_VOLUME = 10       # 0-100, read the way a device volume slider does
+ISLAND_BGM_VOLUME = 20       # 0-100, read the way a device volume slider does
 CATCHING_BGM_VOLUME = 10
 MYTHICAL_BGM_VOLUME = 10
 

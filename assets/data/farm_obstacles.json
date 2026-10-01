@@ -29,13 +29,13 @@
       "bottom": 360
     },
     {
-      "id": "fence-05",
+      "id": "fence-01",
       "kind": "fence",
       "label": "coop fence east",
-      "left": 686,
+      "left": 678,
       "top": 200,
       "right": 702,
-      "bottom": 342
+      "bottom": 343
     },
     {
       "id": "tree-18",
@@ -131,19 +131,21 @@
       "left": 464,
       "top": 541,
       "right": 502,
-      "bottom": 574
+      "bottom": 574,
+      "overlay": "fence_overlay_3.png",
+      "overlay_mode": "full_map"
     },
     {
       "id": "tree-06",
       "kind": "tree",
-      "label": "tree 15",
-      "left": 476,
-      "top": 446,
-      "right": 628,
-      "bottom": 559
+      "label": "tree 37",
+      "left": 482,
+      "top": 449,
+      "right": 626,
+      "bottom": 557
     },
     {
-      "id": "tree-07",
+      "id": "tree-08",
       "kind": "tree",
       "label": "pine south of plot",
       "left": 518,
@@ -165,16 +167,18 @@
       "overlay_mode": "full_map"
     },
     {
-      "id": "tree-08",
+      "id": "tree-09",
       "kind": "tree",
       "label": "tree 7",
       "left": 574,
       "top": 541,
       "right": 639,
-      "bottom": 577
+      "bottom": 577,
+      "overlay": "fence_overlay_2.png",
+      "overlay_mode": "full_map"
     },
     {
-      "id": "tree-09",
+      "id": "tree-10",
       "kind": "tree",
       "label": "tree 27",
       "left": 632,
@@ -183,7 +187,7 @@
       "bottom": 319
     },
     {
-      "id": "tree-10",
+      "id": "tree-11",
       "kind": "tree",
       "label": "pine south-west path",
       "left": 658,
@@ -239,7 +243,7 @@
       "bottom": 223
     },
     {
-      "id": "tree-11",
+      "id": "tree-12",
       "kind": "tree",
       "label": "tree 14",
       "left": 809,
@@ -248,18 +252,18 @@
       "bottom": 719
     },
     {
-      "id": "tree-37",
+      "id": "tree-13",
       "kind": "tree",
       "label": "tree 37",
-      "left": 909.6,
-      "top": 582.0,
-      "right": 934.8000000000001,
-      "bottom": 619.2,
+      "left": 909,
+      "top": 602,
+      "right": 936,
+      "bottom": 618,
       "overlay": "tree_overlay_11.png",
       "overlay_mode": "full_map"
     },
     {
-      "id": "tree-12",
+      "id": "tree-14",
       "kind": "tree",
       "label": "pine south of mill",
       "left": 912,
@@ -270,7 +274,7 @@
       "overlay_mode": "full_map"
     },
     {
-      "id": "tree-13",
+      "id": "tree-15",
       "kind": "tree",
       "label": "tree 25",
       "left": 949,
@@ -279,7 +283,7 @@
       "bottom": 300
     },
     {
-      "id": "tree-14",
+      "id": "tree-20",
       "kind": "tree",
       "label": "pine south-east",
       "left": 973,
@@ -290,7 +294,7 @@
       "overlay_mode": "full_map"
     },
     {
-      "id": "tree-15",
+      "id": "tree-21",
       "kind": "tree",
       "label": "tree 11",
       "left": 1025,
@@ -301,7 +305,7 @@
       "overlay_mode": "full_map"
     },
     {
-      "id": "tree-20",
+      "id": "tree-22",
       "kind": "tree",
       "label": "tree 16",
       "left": 1040,
@@ -310,7 +314,7 @@
       "bottom": 546
     },
     {
-      "id": "tree-21",
+      "id": "tree-27",
       "kind": "tree",
       "label": "tree 26",
       "left": 1062,
@@ -361,7 +365,7 @@
       "overlay_mode": "full_map"
     },
     {
-      "id": "tree-22",
+      "id": "tree-28",
       "kind": "tree",
       "label": "tree 25",
       "left": 1156,
@@ -370,7 +374,7 @@
       "bottom": 542
     },
     {
-      "id": "tree-27",
+      "id": "tree-35",
       "kind": "tree",
       "label": "tree 22",
       "left": 1348,
@@ -381,7 +385,7 @@
       "overlay_mode": "full_map"
     },
     {
-      "id": "tree-28",
+      "id": "tree-37",
       "kind": "tree",
       "label": "tree 20",
       "left": 1488,
@@ -390,7 +394,7 @@
       "bottom": 471
     },
     {
-      "id": "tree-35",
+      "id": "tree-38",
       "kind": "tree",
       "label": "tree 21",
       "left": 1671,

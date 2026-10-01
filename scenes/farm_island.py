@@ -96,11 +96,8 @@ from core.audio import (
 )
 from core.colliders import ColliderLayer
 from core.overlays import OverlayLibrary
-from core.scenery import ScrollingWater
 from core.constants import (
     BARN_OVERLAY,
-    FARM_BACKGROUND,
-    FARM_WATERFALL_RECT,
     HEN_FRAMES,
     ROOSTER_FRAMES,
     FARM_OBSTACLES_JSON,
@@ -203,12 +200,6 @@ class FarmIslandScene(arcade.View):
     CHICKEN_SPEED = 26.0
     ROOSTER_SPEED = 32.0
 
-    # Starting bounds for the lower cliff waterfall, in 1920x1080 canvas
-    # coordinates (left, top, right, bottom; y points down). Fine-tune these
-    # using your waterfall reference image if the animated pixels spill onto
-    # nearby rocks or miss part of the falling water.
-    LOWER_WATERFALL_RECT = (1652, 328, 1705, 401)
-
     def __init__(self, state: GameState = None, spawn_at=None):
         """`spawn_at` overrides START_AT with an Arcade (x, y) - used when
         coming back out of the barn, so the player reappears at its doors
@@ -228,31 +219,6 @@ class FarmIslandScene(arcade.View):
         # painted backdrop and the rectangular bound above.
         self.island = get_farm_backdrop()
         # The falls, animated out of the map's own pixels rather than from new
-        # art - see core/scenery.py. Not depth sorted: the rocks it stands in
-        # already block the player from ever getting behind it.
-        # Two independent, non-depth-sorted scenery animations. The upper
-        # bounds come from the project's existing constants; the lower bounds
-        # are adjustable above. Both use the original farm painting as input.
-        self.waterfalls = [
-            ScrollingWater(
-                source_path=FARM_BACKGROUND,
-                rect=FARM_WATERFALL_RECT,
-                name="farm_waterfall_upper",
-                frames=8,
-                seconds_per_frame=0.10,
-                shift=2,
-                flow_rect=(1536, 125, 1562, 189),
-            ),
-            ScrollingWater(
-                source_path=FARM_BACKGROUND,
-                rect=self.LOWER_WATERFALL_RECT,
-                name="farm_waterfall_lower",
-                frames=8,
-                seconds_per_frame=0.10,
-                shift=2,
-                flow_rect=(1654, 330, 1694, 390),
-            ),
-        ]
         self.mask_overlay = None    # built the first time F1 is pressed
         self.show_mask = False
         self.show_footprints = False
@@ -738,8 +704,7 @@ class FarmIslandScene(arcade.View):
                              and hen.in_range(*feet)), None)
         if cooling_down is not None:
             self._say("Hen", "hen",
-                     "She's still catching her breath. Try again in a "
-                     "little while.")
+                     "Not just yet! Give it a little time and try again soon.")
 
     # -- the tilled plot --------------------------------------------------
     def _begin_tending(self):
@@ -996,8 +961,6 @@ class FarmIslandScene(arcade.View):
         if self._mill_pending_popup and self.elapsed >= self._milling_until:
             self._mill_pending_popup = False
             self.collection_popup.show(rice_texture(), "Rice")
-        for waterfall in self.waterfalls:
-            waterfall.update(dt)
         self.controls.update(dt)
         # Tending mode stands the player still at the plot rather than
         # walking him - the same walk(0, 0) idle-settle idea as the popup and
@@ -1121,7 +1084,7 @@ class FarmIslandScene(arcade.View):
             # line rather than a real chicken's reaction, the same
             # "Rooster"/"Hen" nameplate convention _try_flavor_line uses.
             self._say("Rice Mill", "barn_keeper",
-                     "Nothing to grind - bring paddy first.")
+                     "Nothing to grind yet! Bring some paddy first.")
             return
         self.state.inventory.paddy_rice -= 1
         self.state.inventory.processed_rice += 1
@@ -1649,8 +1612,6 @@ class FarmIslandScene(arcade.View):
             if self.island:
                 # elapsed drives the surf rolling up the sand.
                 self.island.draw(self.elapsed)
-                for waterfall in self.waterfalls:
-                    waterfall.draw()
             else:
                 draw_gradient_sky()
                 draw_dithered_ground()

@@ -141,14 +141,6 @@ CATCHING_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "catching_scene.png")
 # nothing trimmed off the sides.
 FARM_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "farm_island.png")
 
-# The waterfall cascade on the north-east rocks, as a canvas rectangle with y
-# measured DOWNWARDS - measured directly off the art's pixels (the cyan/white
-# cascade, not the pool it falls into), not off the coarse (1400,40,1800,350)
-# obstacle box those rocks also occupy. Inside that box either way, so the
-# player can never stand behind it - see core/scenery.py for why that is what
-# lets it be drawn as plain scenery rather than a depth-sorted overlay.
-FARM_WATERFALL_RECT = (1516, 103, 1562, 200)
-
 # The barn on its own, on a transparent background, drawn to the same
 # 1672x941 layout as the map above so it lines up pixel for pixel. Used to
 # measure the barn's ground footprint for collision, and later to redraw the

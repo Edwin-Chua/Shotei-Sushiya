@@ -83,6 +83,8 @@ VOICES = {
     "barn_keeper": 0.90,   # warm, earthy
     "parent": 1.05,        # gentle, mature (doc: 0.95-1.15)
     "player_male": 1.00,   # neutral, for the male fisherman
+    "hen": 1.55,           # quick, high - a startled cluck of a voice
+    "rooster": 0.55,       # low and gruff; distinct from Captain Hook's 0.70
 }
 
 LETTERS = [chr(code) for code in range(ord("A"), ord("Z") + 1)]

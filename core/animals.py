@@ -141,6 +141,23 @@ class WanderingAnimal:
         left, bottom, right, top = self.footprint
         return left <= x <= right and bottom <= y <= top
 
+    # -- interaction range ----------------------------------------------------
+    # Lifted up from Hen so a Rooster can be talked to as well as a Hen can
+    # be collected from - the rooster has nothing to give, but the player
+    # still needs a way to walk up and get told so (see farm_island.py's
+    # cooldown/rooster dialogue). Mirrors NPC.in_range's shape, not its
+    # implementation: an NPC's range is read off a fixed stand point, an
+    # animal's off wherever it currently is.
+    INTERACT_RADIUS = 70
+
+    def distance_to(self, x, y):
+        return math.hypot(x - self.x, y - self.y)
+
+    def in_range(self, x, y):
+        """Whether a point (the player's feet) is close enough to interact
+        with this particular animal."""
+        return self.distance_to(x, y) <= self.INTERACT_RADIUS
+
     @staticmethod
     def boxes_overlap(a, b):
         """Whether two (left, bottom, right, top) rectangles meet."""
@@ -310,9 +327,40 @@ class WanderingAnimal:
 
 
 class Hen(WanderingAnimal):
-    """A hen: wanders, and pecks at the ground when she stops."""
+    """A hen: wanders, pecks at the ground when she stops, and lays an egg the
+    player can collect by walking up and holding E.
+
+    Each hen keeps her OWN cooldown (egg_ready / egg_cooldown), the same shape
+    NPC.in_range uses for interaction range - distance_to, in_range(x, y) - so
+    a scene with several hens can offer the prompt at whichever one the player
+    is actually standing next to, and the others keep laying independently."""
 
     PECK_CHANCE = 0.6
+
+    # How long after being collected before she has another egg ready. Short
+    # on purpose: this replaces a single shared nest with a 45s wait, and the
+    # point of walking hen to hen is that it should not feel like the same
+    # wait moved somewhere else.
+    EGG_COOLDOWN_SECONDS = 8.0
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.egg_ready = True
+        self.egg_cooldown = 0.0
+
+    def collect_egg(self):
+        """Take her egg and start her cooldown. Callers should check
+        egg_ready first; this does not check it itself, the same way
+        WanderingAnimal's other state changes trust their own caller."""
+        self.egg_ready = False
+        self.egg_cooldown = self.EGG_COOLDOWN_SECONDS
+
+    def update(self, dt):
+        super().update(dt)
+        if not self.egg_ready:
+            self.egg_cooldown -= dt
+            if self.egg_cooldown <= 0.0:
+                self.egg_ready = True
 
 
 class Rooster(WanderingAnimal):

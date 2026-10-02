@@ -1,0 +1,406 @@
+{
+  "note": "Static obstacles for the farming island. Canvas pixels (1920x1080), y measured DOWNWARDS. Each object has a stable id; overlay art is attached to that id. Edited in game with F4 - see core/colliders.py.",
+  "colliders": [
+    {
+      "id": "fence-02",
+      "kind": "fence",
+      "label": "coop fence west",
+      "left": 385,
+      "top": 196,
+      "right": 400,
+      "bottom": 342
+    },
+    {
+      "id": "fence-03",
+      "kind": "fence",
+      "label": "coop fence north",
+      "left": 528,
+      "top": 196,
+      "right": 710,
+      "bottom": 216
+    },
+    {
+      "id": "fence-04",
+      "kind": "fence",
+      "label": "coop fence south-east",
+      "left": 577,
+      "top": 347,
+      "right": 698,
+      "bottom": 360
+    },
+    {
+      "id": "fence-01",
+      "kind": "fence",
+      "label": "coop fence east",
+      "left": 678,
+      "top": 200,
+      "right": 702,
+      "bottom": 343
+    },
+    {
+      "id": "tree-18",
+      "kind": "tree",
+      "label": "tree 18",
+      "left": 235,
+      "top": 320,
+      "right": 253,
+      "bottom": 365
+    },
+    {
+      "id": "tree-17",
+      "kind": "tree",
+      "label": "tree 17",
+      "left": 246,
+      "top": 568,
+      "right": 274,
+      "bottom": 606,
+      "overlay": "tree_overlay_5.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-01",
+      "kind": "tree",
+      "label": "tree 6",
+      "left": 293,
+      "top": 444,
+      "right": 326,
+      "bottom": 497,
+      "overlay": "tree_overlay_4.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-19",
+      "kind": "tree",
+      "label": "tree 19",
+      "left": 310,
+      "top": 162,
+      "right": 342,
+      "bottom": 230
+    },
+    {
+      "id": "tree-29",
+      "kind": "tree",
+      "label": "tree 29",
+      "left": 362,
+      "top": 650,
+      "right": 392,
+      "bottom": 699
+    },
+    {
+      "id": "tree-02",
+      "kind": "tree",
+      "label": "tree 37",
+      "left": 386,
+      "top": 344,
+      "right": 474,
+      "bottom": 361,
+      "overlay": "fence_overlay_1.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-33",
+      "kind": "tree",
+      "label": "tree 33",
+      "left": 397,
+      "top": 697,
+      "right": 432,
+      "bottom": 726
+    },
+    {
+      "id": "tree-03",
+      "kind": "tree",
+      "label": "tree 28",
+      "left": 416,
+      "top": 288,
+      "right": 452,
+      "bottom": 317
+    },
+    {
+      "id": "tree-04",
+      "kind": "tree",
+      "label": "tree 8",
+      "left": 453,
+      "top": 465,
+      "right": 471,
+      "bottom": 544
+    },
+    {
+      "id": "tree-05",
+      "kind": "tree",
+      "label": "tree 9",
+      "left": 464,
+      "top": 541,
+      "right": 502,
+      "bottom": 574,
+      "overlay": "fence_overlay_3.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-06",
+      "kind": "tree",
+      "label": "tree 37",
+      "left": 482,
+      "top": 449,
+      "right": 626,
+      "bottom": 557
+    },
+    {
+      "id": "tree-08",
+      "kind": "tree",
+      "label": "pine south of plot",
+      "left": 518,
+      "top": 706,
+      "right": 542,
+      "bottom": 738,
+      "overlay": "tree_overlay_3.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-36",
+      "kind": "tree",
+      "label": "tree 35",
+      "left": 571,
+      "top": 347,
+      "right": 701,
+      "bottom": 360,
+      "overlay": "fence_overlay.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-09",
+      "kind": "tree",
+      "label": "tree 7",
+      "left": 574,
+      "top": 541,
+      "right": 639,
+      "bottom": 577,
+      "overlay": "fence_overlay_2.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-10",
+      "kind": "tree",
+      "label": "tree 27",
+      "left": 632,
+      "top": 236,
+      "right": 681,
+      "bottom": 319
+    },
+    {
+      "id": "tree-11",
+      "kind": "tree",
+      "label": "pine south-west path",
+      "left": 658,
+      "top": 758,
+      "right": 686,
+      "bottom": 806,
+      "overlay": "tree_overlay_2.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-24",
+      "kind": "tree",
+      "label": "tree 24",
+      "left": 704,
+      "top": 192,
+      "right": 748,
+      "bottom": 243
+    },
+    {
+      "id": "tree-25",
+      "kind": "tree",
+      "label": "tree 25",
+      "left": 707,
+      "top": 791,
+      "right": 755,
+      "bottom": 827
+    },
+    {
+      "id": "tree-26",
+      "kind": "tree",
+      "label": "tree 26",
+      "left": 745,
+      "top": 437,
+      "right": 899,
+      "bottom": 516
+    },
+    {
+      "id": "tree-16",
+      "kind": "tree",
+      "label": "tree 16",
+      "left": 752,
+      "top": 307,
+      "right": 775,
+      "bottom": 348
+    },
+    {
+      "id": "tree-23",
+      "kind": "tree",
+      "label": "tree 23",
+      "left": 765,
+      "top": 172,
+      "right": 790,
+      "bottom": 223
+    },
+    {
+      "id": "tree-12",
+      "kind": "tree",
+      "label": "tree 14",
+      "left": 809,
+      "top": 670,
+      "right": 884,
+      "bottom": 719
+    },
+    {
+      "id": "tree-13",
+      "kind": "tree",
+      "label": "tree 37",
+      "left": 909,
+      "top": 602,
+      "right": 936,
+      "bottom": 618,
+      "overlay": "tree_overlay_11.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-14",
+      "kind": "tree",
+      "label": "pine south of mill",
+      "left": 912,
+      "top": 742,
+      "right": 941,
+      "bottom": 802,
+      "overlay": "tree_overlay.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-15",
+      "kind": "tree",
+      "label": "tree 25",
+      "left": 949,
+      "top": 232,
+      "right": 1084,
+      "bottom": 300
+    },
+    {
+      "id": "tree-20",
+      "kind": "tree",
+      "label": "pine south-east",
+      "left": 973,
+      "top": 745,
+      "right": 999,
+      "bottom": 775,
+      "overlay": "tree_overlay_6.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-21",
+      "kind": "tree",
+      "label": "tree 11",
+      "left": 1025,
+      "top": 455,
+      "right": 1037,
+      "bottom": 504,
+      "overlay": "lamp_overlay.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-22",
+      "kind": "tree",
+      "label": "tree 16",
+      "left": 1040,
+      "top": 510,
+      "right": 1096,
+      "bottom": 546
+    },
+    {
+      "id": "tree-27",
+      "kind": "tree",
+      "label": "tree 26",
+      "left": 1062,
+      "top": 321,
+      "right": 1078,
+      "bottom": 367
+    },
+    {
+      "id": "tree-32",
+      "kind": "tree",
+      "label": "tree 32",
+      "left": 1065,
+      "top": 685,
+      "right": 1086,
+      "bottom": 722,
+      "overlay": "tree_overlay_9.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-30",
+      "kind": "tree",
+      "label": "tree 30",
+      "left": 1068,
+      "top": 461,
+      "right": 1105,
+      "bottom": 502
+    },
+    {
+      "id": "tree-31",
+      "kind": "tree",
+      "label": "tree 30",
+      "left": 1068,
+      "top": 461,
+      "right": 1105,
+      "bottom": 502,
+      "overlay": "tree_overlay_8.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-34",
+      "kind": "tree",
+      "label": "tree 34",
+      "left": 1069,
+      "top": 600,
+      "right": 1087,
+      "bottom": 628,
+      "overlay": "tree_overlay_10.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-28",
+      "kind": "tree",
+      "label": "tree 25",
+      "left": 1156,
+      "top": 449,
+      "right": 1438,
+      "bottom": 542
+    },
+    {
+      "id": "tree-35",
+      "kind": "tree",
+      "label": "tree 22",
+      "left": 1348,
+      "top": 308,
+      "right": 1377,
+      "bottom": 360,
+      "overlay": "tree_overlay_7.png",
+      "overlay_mode": "full_map"
+    },
+    {
+      "id": "tree-37",
+      "kind": "tree",
+      "label": "tree 20",
+      "left": 1488,
+      "top": 429,
+      "right": 1509,
+      "bottom": 471
+    },
+    {
+      "id": "tree-38",
+      "kind": "tree",
+      "label": "tree 21",
+      "left": 1671,
+      "top": 484,
+      "right": 1693,
+      "bottom": 524
+    }
+  ]
+}

@@ -29,11 +29,20 @@ _possible_assets = ROOT_DIR / "assets"
 ASSETS_DIR = _possible_assets if _possible_assets.exists() else (ROOT_DIR / "asset")
 
 AUDIO_DIR = ASSETS_DIR / "audio"
+FONTS_DIR = ASSETS_DIR / "fonts"
 CHARACTERS_DIR = ASSETS_DIR / "characters"
 TEAM_CHARACTERS_DIR = CHARACTERS_DIR / "team"
 BACKGROUNDS_DIR = ASSETS_DIR / "backgrounds"
 ABOUT_RESTAURANT_BG = BACKGROUNDS_DIR / "about-restaurant.png"
 ITEMS_DIR = ASSETS_DIR / "items"
+# Foreground overlay art: transparent copies of things already painted into a
+# map, laid back over it so the player can be drawn between the two. All in one
+# folder, so the data file stores a bare file name - see core/overlays.py.
+OVERLAYS_DIR = ITEMS_DIR / "overlays"
+# Hand-authored level data that is edited rather than drawn: collision
+# rectangles, and anything else a scene would otherwise hardcode by the
+# dozen. Kept under assets/ because it is content, not code.
+DATA_DIR = ASSETS_DIR / "data"
 SOUND_EFFECT_DIR = ASSETS_DIR / "sound_effect"
 
 # PROJECT_DIR kept as a plain str (not a Path) to match the prototype's
@@ -126,6 +135,7 @@ FISHERMEN = {
                os.path.join(str(CHARACTERS_DIR), "female_fisher_man",
                             "female_fisher_man.png")),
 }
+
 DEFAULT_FISHERMAN = "male"
 FISH_SHEET = os.path.join(str(ITEMS_DIR), "fish", "fish.jpeg")
 
@@ -133,6 +143,34 @@ FISH_SHEET = os.path.join(str(ITEMS_DIR), "fish", "fish.jpeg")
 # to face once it is on the line.
 FISHING_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "island.jpeg")
 CATCHING_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "catching_scene.png")
+
+# Scene 3's farming island: the rice mill, the tilled plot, the barn, the
+# coop and the dock the boat ties up at, all in one painted top-down map.
+# Drawn at 1672x941 - exactly 16:9, so it covers the 1920x1080 canvas with
+# nothing trimmed off the sides.
+FARM_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "farm_island.png")
+
+# The barn on its own, on a transparent background, drawn to the same
+# 1672x941 layout as the map above so it lines up pixel for pixel. Used to
+# measure the barn's ground footprint for collision, and later to redraw the
+# barn over the player when he walks behind it.
+BARN_OVERLAY = os.path.join(str(OVERLAYS_DIR), "barn_overlay.png")
+
+# The rice mill, likewise on its own and drawn to the same 1672x941 layout,
+# so the player can pass behind its wheel and roof too.
+RICE_MILL_OVERLAY = os.path.join(str(OVERLAYS_DIR), "rice_mill_overlay.png")
+
+# The poultry animation frames, cut from a source sheet offline and kept as
+# art. One folder per action underneath, each holding <action>_<facing>_<n>.png.
+# Every frame of an animal shares one canvas with its feet centred, which is
+# what lets a mirrored pose line up - see core/animation.py.
+HEN_FRAMES = os.path.join(str(ITEMS_DIR), "chicken", "white")
+ROOSTER_FRAMES = os.path.join(str(ITEMS_DIR), "chicken", "rooster")
+
+# Scene 3's static obstacles - tree trunks, fence sections, loose props -
+# as editable data rather than a hardcoded list. Written by the in-game
+# collider editor (F4) and read at scene load. See core/colliders.py.
+FARM_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "farm_obstacles.json")
 
 # What plays under each of them, on a loop, for as long as the player is
 # there. A mythical fish brings its own track, which is most of what makes
@@ -144,11 +182,53 @@ ISLAND_BGM_VOLUME = 20       # 0-100, read the way a device volume slider does
 CATCHING_BGM_VOLUME = 10
 MYTHICAL_BGM_VOLUME = 10
 
+# Scene 3's farming island. Its own track rather than the fishing island's,
+# since the two islands are meant to feel like different places.
+#
+# Louder than the other three on purpose: this file is mastered quieter than
+# they are. Measured over the first 30 seconds of each track, RMS in dBFS:
+#
+#   island (fishing)  -13.85     mythical  -13.56
+#   catching          -18.56     farm      -22.71
+#
+# So it sits about 8.9 dB below the island track the player hears in the menu
+# immediately before arriving here. Matching that means multiplying the
+# amplitude by 10**(8.9/20) = 2.8, hence 28 rather than 10. It is still an
+# attenuation - Music.level is volume/100 - so there is no clipping risk.
+FARM_BGM = os.path.join(str(AUDIO_DIR), "farming_island.mp3")
+FARM_BGM_VOLUME = 40
+
 # The tick under every answer the player gives a message box. Louder than
 # the music on the same scale, because it is a fraction of a second long
 # and has to be heard over a track that is playing continuously.
 CLICK_SFX = os.path.join(str(SOUND_EFFECT_DIR), "clicked.mp3")
 CLICK_SFX_VOLUME = 35
+
+# The chime under every "XXX Collected!" banner (ui/collection_popup.py).
+# Louder than the click - it plays over open-air farm ambience rather than a
+# menu's silence, and it is the whole point of the moment rather than a tick
+# under something else.
+COLLECTED_SFX = os.path.join(str(SOUND_EFFECT_DIR), "received_an_item.mp3")
+COLLECTED_SFX_VOLUME = 55
+
+# The splash under watering a tile (scenes/farm_island.py's _tile_menu_chosen).
+# Between the other two on this scale - it plays over open-air farm ambience
+# like the collected chime, but it is a quieter, everyday action rather than
+# the moment a reward is handed over. The source clip runs longer than the
+# splash itself sounds like it should - see core/audio.py's SoundEffect for
+# how playback is cut short at 0.5s rather than trimming the file.
+WATER_SFX = os.path.join(str(SOUND_EFFECT_DIR), "water_pouring.mp3")
+WATER_SFX_VOLUME = 45
+
+# The grinding sound under Hold E at the rice mill, played once when one
+# paddy_rice becomes one processed_rice (scenes/farm_island.py's
+# _use_rice_mill), at 1.5x speed (core/audio.py's get_rice_mill_sound) to
+# match the one-second vibrate/dust animation's energy. Louder than the
+# collected chime on this scale - a grinding machine is a bigger, coarser
+# sound than a soft chime and needs to read clearly over open-air farm
+# ambience even sped up and cut short.
+RICE_MILL_SFX = os.path.join(str(SOUND_EFFECT_DIR), "grain_sieve_machine_sound.mp3")
+RICE_MILL_SFX_VOLUME = 70
 
 # The animalese voice library: one recording of every letter A-Z, each a
 # flat 0.15 seconds long, in one file. core/voice.py cuts letters out of it
@@ -156,3 +236,17 @@ CLICK_SFX_VOLUME = 35
 # assets/audio/ because project_structure.md ss(assets) names that folder as
 # holding the animalese voice library alongside the BGM tracks.
 ANIMALESE_WAV = os.path.join(str(AUDIO_DIR), "animalese.wav")
+
+# The pixel display face used for the "XXX Collected!" banner
+# (ui/collection_popup.py) - Google's Pixelify Sans, SIL Open Font License
+# (assets/fonts/PixelifySans-OFL.txt), free to bundle and ship. Shipped as
+# a static Bold instance (assets/fonts/PixelifySans-Bold.ttf) rather than
+# the variable font Google Fonts publishes it as - pyglet/Arcade's font
+# loader picks a single weight the way a normal TTF works, not a wght
+# axis, so the variable source was instantiated once with fontTools at
+# 700 and saved as its own file (see the family's OFL.txt for why this is
+# allowed - the OFL permits redistributing modified/instanced copies).
+# Not used for body text or dialogue: it is a display face, drawn best in
+# short, all-caps-reading bursts rather than a paragraph at a time.
+PIXEL_FONT = os.path.join(str(FONTS_DIR), "PixelifySans-Bold.ttf")
+PIXEL_FONT_NAME = "Pixelify Sans"

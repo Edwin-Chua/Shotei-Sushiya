@@ -25,8 +25,16 @@ from core.constants import (
     CATCHING_BGM_VOLUME,
     MYTHICAL_BGM,
     MYTHICAL_BGM_VOLUME,
+    FARM_BGM,
+    FARM_BGM_VOLUME,
     CLICK_SFX,
     CLICK_SFX_VOLUME,
+    COLLECTED_SFX,
+    COLLECTED_SFX_VOLUME,
+    WATER_SFX,
+    WATER_SFX_VOLUME,
+    RICE_MILL_SFX,
+    RICE_MILL_SFX_VOLUME,
 )
 
 
@@ -192,6 +200,10 @@ def get_mythical_music():
     return get_music(MYTHICAL_BGM, MYTHICAL_BGM_VOLUME)
 
 
+def get_farm_music():
+    return get_music(FARM_BGM, FARM_BGM_VOLUME)
+
+
 def encounter_music(mythical):
     """Which track belongs to the fish about to be met."""
     return get_mythical_music() if mythical else get_catching_music()
@@ -209,12 +221,19 @@ class SoundEffect:
     Missing file, no sound card, no codec: as with the music, the game runs
     quietly rather than not at all."""
 
-    def __init__(self, path, volume):
+    def __init__(self, path, volume, speed=1.0):
         self.path = path
         self._volume = 0
         self.sound = None
         self.silent = False
         self.volume = volume    # 0-100, the same scale the music is set in
+        # Playback rate arcade.Sound.play() takes directly - 1.0 is the
+        # clip's own recorded speed. Not a pitch control on its own terms,
+        # but pyglet's resampling moves pitch with it, the same trade a
+        # tape or record sped up makes; that is an acceptable price for a
+        # short, fire-and-forget clip that needs to feel snappier than the
+        # source file was recorded.
+        self.speed = speed
 
     @property
     def volume(self):
@@ -248,22 +267,37 @@ class SoundEffect:
             self.silent = True
         return self.sound
 
-    def play(self):
+    def play(self, stop_after=None):
         """Fire and forget - nothing is kept, because there is nothing to
-        stop, pause or come back to."""
+        stop, pause or come back to.
+
+        stop_after is the exception: a clip whose source file runs longer
+        than the moment it is meant to mark (the water splash's source is
+        one such clip) needs cutting off rather than left to finish on its
+        own. Given a number of seconds, the player arcade.Sound.play()
+        hands back is kept just long enough to be told to stop, on the same
+        arcade.schedule_once the game's other timers use, rather than
+        trimming the file itself."""
         sound = self.load()
         if sound is None:
             return
         try:
-            sound.play(volume=self.level)
+            player = sound.play(volume=self.level, speed=self.speed)
         except Exception:
             # A click that will not play is not worth interrupting the
             # game for, and it is one of many - so it is not worth a line
             # of output every time either.
             self.silent = True
+            return
+        if stop_after is not None and player is not None:
+            arcade.schedule_once(
+                lambda dt: sound.stop(player), stop_after)
 
 
 _CLICK = None
+_COLLECTED = None
+_WATER = None
+_RICE_MILL = None
 
 
 def get_click_sound():
@@ -272,3 +306,33 @@ def get_click_sound():
     if _CLICK is None:
         _CLICK = SoundEffect(CLICK_SFX, CLICK_SFX_VOLUME)
     return _CLICK
+
+
+def get_collected_sound():
+    """The chime under every "XXX Collected!" banner, loaded once."""
+    global _COLLECTED
+    if _COLLECTED is None:
+        _COLLECTED = SoundEffect(COLLECTED_SFX, COLLECTED_SFX_VOLUME)
+    return _COLLECTED
+
+
+def get_water_sound():
+    """The splash under watering a tile, loaded once."""
+    global _WATER
+    if _WATER is None:
+        _WATER = SoundEffect(WATER_SFX, WATER_SFX_VOLUME)
+    return _WATER
+
+
+def get_rice_mill_sound():
+    """The grind under Hold E at the rice mill, loaded once.
+
+    Played at 1.5x speed - the source clip's own grinding pace read as
+    sluggish next to MILL_RUN_DURATION's one-second shake, so it is sped up
+    to match the animation's energy rather than left to run at its
+    recorded tempo."""
+    global _RICE_MILL
+    if _RICE_MILL is None:
+        _RICE_MILL = SoundEffect(RICE_MILL_SFX, RICE_MILL_SFX_VOLUME,
+                                 speed=1.5)
+    return _RICE_MILL

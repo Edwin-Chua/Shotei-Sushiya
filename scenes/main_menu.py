@@ -26,6 +26,7 @@ from tools.slice_settings_sheet import ensure_settings_slices
 from core.state import GameState
 from core.audio import (
     get_island_music,
+    get_farm_music,
     get_click_sound,
     get_catching_music,
     get_mythical_music,
@@ -241,7 +242,8 @@ class SettingsScene(FrontScene):
 
     @staticmethod
     def _set_music(level):
-        for track in (get_island_music(), get_catching_music(), get_mythical_music()):
+        for track in (get_island_music(), get_catching_music(),
+                      get_mythical_music(), get_farm_music()):
             track.volume = level
 
     @staticmethod

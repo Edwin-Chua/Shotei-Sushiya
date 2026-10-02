@@ -46,11 +46,16 @@ Shotei-Sushiya/
 │   ├── player.py               # DirectionalCharacter (8-way animation, physics, shadow, sheet pipeline)
 │   ├── npc.py                  # Pure generic NPC entity base class (feet, footprint, range, shadow)
 │   ├── state.py                # GameState (@dataclass: full inventory, quest flags, day tracker)
-│   └── art.py                  # Digital Image Processing: collision masks, island backdrops
+│   ├── art.py                  # Digital Image Processing: collision masks, island backdrops
+│   ├── colliders.py            # Object-type registry + JSON-backed static obstacle layer
+│   ├── overlays.py             # Foreground overlay art (full-map & cropped sprite modes)
+│   ├── animation.py            # Frame clips & per-action animation sets (time-based)
+│   └── animals.py              # Wandering livestock state machine (hens, rooster)
 │
 ├── ui/                         # SHARED REUSABLE UI COMPONENTS
 │   ├── menu.py                 # Button column widget (Main menu, Back, in-game PauseOverlay)
 │   ├── dialogue_box.py         # Typewriter dialogue box with choices, nameplate & HoldPrompt
+│   ├── collider_editor.py      # In-game mouse editor for collision rectangles (F4)
 │   └── showcase.py             # Wood frames, brass corners, and developer banner cards
 │
 ├── scenes/                     # GAME SCENES & TESTING SANDBOX
@@ -60,7 +65,8 @@ Shotei-Sushiya/
 │   ├── playground.py           # Reusable movement & interaction sandbox testbed
 │   ├── scene1_restaurant.py    # [Member 1] Intro restaurant, boat delivery, letter & parcel
 │   ├── scene2_fish_island.py   # [Member 2] Momoshima island, fishing & netting, Captain Hook
-│   ├── scene3_farm_island.py   # [Member 3] Farm island, rice station, coop & cattle quest
+│   ├── farm_island.py          # [Member 3] Farm island, rice station, coop & cattle quest
+│   ├── farm_colliders.py       # [Member 3] Scene 3's hand-authored collision footprints (data only)
 │   └── scene4_kitchen.py       # [Member 4] Kitchen prep, Kama/Hangiri rice, 3-dish cooking & feast
 │
 ├── tools/                      # DEVELOPER ART & BUILD PIPELINE UTILITIES
@@ -69,10 +75,12 @@ Shotei-Sushiya/
 │   └── check_about.py           # Verification harness & visual previews for About screen
 │
 ├── assets/                     # MEDIA ASSETS
+│   ├── data/                   # Hand-authored level data (collision rectangles, as JSON)
 │   ├── audio/                  # BGM tracks, sound effects, animalese voice library
-│   ├── characters/             # Shōtei, Postman, Captain Hook, Barn Keeper, Parents, team/ developer portraits
+│   ├── characters/             # Shōtei, Postman, Captain Hook, Barn Keeper, Parents, Cattle/Chickens, team/ developer portraits
 │   ├── backgrounds/            # Restaurant, Momoshima Coast, Farm & Barn, Kitchen Counter, about-restaurant
-│   └── items/                  # Ingredients (Fish, Mythical Fish, Rice, Egg, Veg, Beef), Dishes, Tools
+│   ├── items/                  # Ingredients (Fish, Mythical Fish, Rice, Egg, Veg, Beef), Dishes, Tools
+│   └── fonts/                  # Display faces bundled with the game (e.g. PixelifySans, SIL OFL)
 │
 ├── generated_assets/           # RUNTIME PROCEDURAL & SLICED CACHE (.gitignore)
 │   ├── scaled/                 # Character animation cutouts (DirectionalCharacter)
@@ -109,6 +117,7 @@ AUDIO_DIR = ASSETS_DIR / "audio"
 CHARACTERS_DIR = ASSETS_DIR / "characters"
 BACKGROUNDS_DIR = ASSETS_DIR / "backgrounds"
 ITEMS_DIR = ASSETS_DIR / "items"
+FONTS_DIR = ASSETS_DIR / "fonts"
 
 # =============================================
 # 2. WINDOW & DISPLAY SETTINGS
@@ -179,11 +188,52 @@ class GameState:
     sfx_volume: float = 0.8
 ```
 
+### 4.2a. Frame Animation (`core/animation.py`) & Livestock (`core/animals.py`)
+* `Clip`: a run of frames at a fixed seconds-per-frame, advanced by **elapsed time** (not frame count) so playback speed is independent of frame rate. Loops, or plays once and reports `finished`.
+* `ActionSet`: the clips one animal kind has, loaded from `<root>/<action>/<action>_<facing>_<n>.png`. An action drawn facing one way only is **mirrored** for the other; mirroring flips the whole frame canvas, which is why the slicer centres each frame's feet. Textures are cached per file and shared across every animal of a kind.
+* `WanderingAnimal`: state machine `IDLE → WALK → STOP → PECK/CROW → IDLE`, with every duration drawn from a range so a flock never synchronises. Stationary throughout `PECK`/`CROW`. Carries a footprint (`blocks`, `footprint_at`) so a scene can make it solid, and a contact shadow with **no vertical bob** so it sits flat on the ground. Subclasses `Hen` (pecks) and `Rooster` (crows).
+  * Behaviour state and animation clip are **separate**: `STOP` is a beat of behaviour with no artwork of its own and plays the idle clip.
+* Frames live in `assets/items/chicken/{white,rooster}/{idle,walk,peck|crow}/`, as `<action>_<facing>_<n>.png`. They were cut from a source animation sheet offline and are committed as art; each frame of an animal shares one canvas with its **feet centred**, which is what keeps a walk cycle from sliding and lets a mirrored pose line up exactly.
+
+### 4.2b. The Tilled Plot (`core/farming.py`)
+* `PlotTile`: one bed's state - `EMPTY → GROWING → READY`, plus its own growth timer (`STAGE_SECONDS` per stage, mirroring `core/animals.py`'s `Hen.egg_cooldown`), a 1-4 `stage`, and its own `watered` flag. `plant(crop)` takes a key from `CROPS` (a list of `CropInfo(key, label, inventory_field)`, not an enum, since the crop picker `DialogueBox` wants label strings directly and a harvest needs to know which `Inventory` field to add to) and starts the bed dry. `water()` wets it - only the seed stage (stage 1) ever needs this, since `watered` is never cleared again until `harvest()`, so one watering carries a tile all the way to `READY`. `update(dt)` only counts the stage timer while `watered` is True; a planted, never-watered tile simply waits at stage 1 indefinitely. `harvest()` returns the tile's `CropInfo`, resets the bed to `EMPTY` **and dry** - taken **before** the reset, the same take-then-celebrate order `FarmIslandScene._collect_egg` uses for eggs.
+* Four growth stages, from two art sources. Stage 1 is `assets/items/plant/seed.png` - a real, hand-drawn seed icon, shared by every crop since a seed does not look different per crop before it has sprouted. Stages 2-4 are sliced from `assets/items/plant/plant_stage.png` (a 4-crop x 3-column sheet) by `tools/slice_plant_stages.py` into `assets/items/plant/stages/`: one shared `plant_stage1.png` for stage 2 (the sheet's own sprout column, also nearly identical per crop), then each crop's own `<crop>_stage2.png`/`<crop>_stage3.png` for stages 3 and 4 (`READY` is stage 4). `PlotTile.texture()` returns the right one for the tile's current state. The finished, harvested icon per crop (`assets/items/plant/<crop>.png`) is separate art, already drawn - `harvested_texture()` loads it for the collection banner.
+* Four crops (`onion`, `paddy`, `corn`, `carrot`) but only two `Inventory` fields (`vegetables`, `paddy_rice`) - the schema was never grown for one counter per vegetable, so each `CropInfo.inventory_field` says which bucket a harvest adds to: paddy → `paddy_rice`, the other three → `vegetables`. The crop picker still offers all four by name.
+* Scene 3's plot bed is drawn in with the F4 collider editor as its own solid obstacle (`assets/data/farm_obstacles.json`, id `tree-06`) rather than a hand-measured `Footprint` - `scenes/farm_colliders.PLOT_BODY` reads that same rectangle back out so retuning it in game and reading it here can never disagree. `PLOT_TILES` splits `PLOT_BODY` into a 2x2 grid for the tending-mode cursor. Because the bed has open grass on every side rather than one paved approach like the barn door, the `Hold E` prompt is offered by proximity - `plot_in_range()` measures the player's feet against `PLOT_BODY`'s nearest edge, the same shape `core/animals.py`'s `Hen.in_range` uses for a point - so tending works from any side of the bed, not just one fixed strip.
+* **Tending mode** (`FarmIslandScene`): holding `E` at the plot freezes the player and hands the movement keys to a cursor moving between the four tiles instead of walking him - there is nowhere to walk to, the cursor does the moving. `E` on the highlighted tile opens that tile's own action menu as a `DialogueBox`: `Plant`/`Cancel` when empty, `Water`/`Cancel` while at the unwatered seed stage, `Cancel` only while growing and already watered, `Harvest`/`Cancel` once `READY`. Choosing `Plant` opens a second menu to pick a crop from `CROPS`; `Water` wets the seed and starts the whole run to `READY`; `Harvest` adds to the inventory and shows the collection banner immediately. `ESCAPE` backs out one layer at a time - out of a menu back to the cursor, out of the cursor back to walking - mirroring how a conversation and the collider editor already give the keyboard back in layers rather than all at once. Tiles keep ticking (or waiting, if never watered) whether tending mode is open or not, checked once per frame from `on_update` either way. A watered tile gets a small dark, damp circle (`FarmIslandScene.WATERED_SOIL_TINT`/`WATERED_SOIL_RADIUS`) drawn over its own soil, round rather than covering the whole tile, until `harvest()` dries it back out.
+* **The rice mill's grind station** (`FarmIslandScene._use_rice_mill`): holding `E` at `scenes/farm_colliders.RICE_MILL_ZONE` - a fixed paved forecourt in front of the mill, the same one-sided shape as `BARN_DOOR_ZONE` rather than the plot's any-side proximity check - turns one `state.inventory.paddy_rice` into one `state.inventory.processed_rice` right away. Unlike the harvest/egg banners, which celebrate something that already happened, the mill's "Rice Collected!" banner (`core/farming.rice_texture()`) is held back until its own "machine running" animation finishes: the mill's overlay sprite jitters a few pixels for `MILL_RUN_DURATION` seconds (`_update_mill_vibrate`) while a handful of tan dust puffs rise and fade off the grinding cluster (`_spawn_mill_dust`/`_update_mill_dust`/`_draw_mill_dust`, the same list-of-dicts-with-a-`born`-timestamp shape the watering splash already uses), the grinding SFX is cut short to that same length via `SoundEffect.play`'s `stop_after`, and only once `self.elapsed` reaches `_milling_until` does `_mill_pending_popup` in `on_update` fire the banner - so the SFX, the shake/dust and the banner all read as one beat rather than three independent ones. Holding `E` with no paddy on hand gets a one-line flavour message instead (the same `_say()` chatbox convention the rooster/cooldown-hen lines use) and changes nothing - no SFX, no effect, no inventory change.
+
+### 4.3a. Static Obstacles & Object Types (`core/colliders.py`)
+The long tail of small collision shapes — tree trunks, fence sections, crates — as editable data rather than code, since a map has dozens of them:
+* **Object-type registry** (`OBJECT_TYPES`): each kind declares what it *does*, so scenes never branch on `kind == "tree"`.
+  * `tree` — trunk collision + optional overlay (canopy drawn over the player)
+  * `fence` — collision only (a rail is too thin to hide anyone behind)
+  * `building` — ground-level collision + optional overlay
+  * `prop` — collision only (crates, rocks)
+  * An unknown kind still collides but gets no overlay: losing collision is worse than losing art.
+* `Collider`: one solid rectangle (canvas pixels, y **downwards**, matching `Backdrop.OBSTACLES`), plus a stable unique `obj_id`, an `overlay` reference, and `overlay_mode`. `contains()` for collision, `lrbt` for drawing, `ground_y` / `behind()` for depth sorting off the player's **feet**.
+* `ColliderLayer`: `load()` / `save()` JSON, `blocks(x, y)` (registry-driven) for the `can_stand` contract, `pick()` / `add()` / `replace()` for editing, `by_id()`, and `with_overlays()` returning overlay-bearing objects back-to-front. Unique ids are assigned and de-duplicated on load, because overlay art is attached to an **id**, not to a kind — two objects sharing an id would share a canopy.
+* Data lives in `assets/data/`, e.g. `farm_obstacles.json` for Scene 3. Overlay references are stored as bare file names relative to `assets/items/overlays/`.
+* Edited in game via `ui/collider_editor.py` (`ColliderEditor`, F4) — draw, move, resize, retype (`T`/`F`/`B`/`P`), cycle overlay art (`O`), delete, undo and save with the mouse.
+
+### 4.3b. Foreground Overlays (`core/overlays.py`)
+`OverlayLibrary` turns an object's `overlay` reference into a `SpriteList`, caching textures per file. Two layouts:
+* `full_map` — a transparent copy of the whole 1672×941 map with one object at its own position; sized to the canvas it aligns by construction.
+* `sprite` — a cropped sprite carrying its own `overlay_x` / `overlay_y` (y downwards) and `overlay_scale`.
+
+A scene registers one depth layer per overlay-bearing object, each sorting against **its own** ground line, so a canopy hides the player only when he is behind that particular tree.
+
+Collision sources are kept separate and all must agree: the painted mask and `OBSTACLES` in `core/art.py`, a scene's own building `Footprint`s, and this layer.
+
 ### 4.3. Digital Image Processing Engine (`core/art.py`)
 Extracts the assignment's digital image processing techniques so all scenes can reuse them:
-* `key_checkerboard(path)`: Replaces baked checkerboard pixels with genuine transparent alpha.
-* `IslandBackdrop`: Analyzes background images to generate collision and water masks.
-* `procedural_fallbacks`: Creates pixel art textures with Pillow when art files are missing.
+* `key_checkerboard(path, native)`: Replaces baked checkerboard pixels with genuine transparent alpha.
+* `build_texture(name, grid, palette, scale)`: Creates pixel art textures with Pillow when art files are missing.
+* `Backdrop`: Analyzes a painted top-down map to generate collision and water masks. One shared mechanism per map — cover-crop onto the 1920x1080 canvas, flood-fill the border-connected water (so landlocked ponds never count as open sea), grow the cliff face out of that water (below), subtract the map's own `OBSTACLES` rectangles, then grow the walkable area out from `START`.
+* **Cliff stage** (`_cliff_mask`, opt-in via `CLIFF_REACH`): on a map whose shore is rock rather than sand, the water mask stops at the waterline and leaves the cliff face standable. This grows outward *from the detected sea* into rock-coloured pixels (`_rock_like`: low chroma, mid value), one ring at a time, bounded by `CLIFF_REACH`. Because it is seeded at the sea and advances only through rock, inland boulders, stone paths and grey roofs are never reached however rocky they look. `CLIFF_SEED_GAP` lets the seed step across a beach to find the cliff's foot; `CLIFF_KEEP` rectangles carve stairs back out, since a step cut into a cliff is the same colour as the cliff. `_water_mask()` and its border flood are untouched by this stage. Exposes `is_land(x, y)` / `is_sea(x, y)` (the `can_stand` contract scenes hand to `DirectionalCharacter.walk()`), `nearest_land` / `nearest_sea` for safe spawns, animated surf via `draw(elapsed)`, and `blocked_overlay()` for checking collision against the art in game.
+* Per-map subclasses, each supplying one picture plus its own obstacle rectangles:
+  * `IslandBackdrop` — Scene 2's fishing island (`get_island_backdrop()`)
+  * `FarmBackdrop` — Scene 3's farming island (`get_farm_backdrop()`)
 
 ### 4.4. Universal Player Controls (`core/controls.py`)
 Standardizes 8-way movement and input buffering across all top-down exploration scenes:

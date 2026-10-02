@@ -50,11 +50,13 @@ Shotei-Sushiya/
 │
 ├── ui/                         # SHARED REUSABLE UI COMPONENTS
 │   ├── menu.py                 # Button column widget (Main menu, Back, in-game PauseOverlay)
-│   └── dialogue_box.py         # Typewriter dialogue box with choices, nameplate & HoldPrompt
+│   ├── dialogue_box.py         # Typewriter dialogue box with choices, nameplate & HoldPrompt
+│   └── showcase.py             # Wood frames, brass corners, and developer banner cards
 │
 ├── scenes/                     # GAME SCENES & TESTING SANDBOX
 │   ├── main_menu.py            # Complete start menu: Title ("Shōtei Sushiya"), Settings (Audio & Display), Guide
 │   ├── character_select.py     # Protagonist picker: Female (Shōtei) / Male (Iketei)
+│   ├── about.py                # About tabs: game introduction and four-developer hover showcase
 │   ├── playground.py           # Reusable movement & interaction sandbox testbed
 │   ├── scene1_restaurant.py    # [Member 1] Intro restaurant, boat delivery, letter & parcel
 │   ├── scene2_fish_island.py   # [Member 2] Momoshima island, fishing & netting, Captain Hook
@@ -63,18 +65,20 @@ Shotei-Sushiya/
 │
 ├── tools/                      # DEVELOPER ART & BUILD PIPELINE UTILITIES
 │   ├── slice_fisherman_sheet.py # Offline sprite cutting & index generator tool
-│   └── slice_settings_sheet.py  # Slicing pipeline for Settings UI into generated_assets/ui
+│   ├── slice_settings_sheet.py  # Slicing pipeline for Settings UI into generated_assets/ui
+│   └── check_about.py           # Verification harness & visual previews for About screen
 │
 ├── assets/                     # MEDIA ASSETS
 │   ├── audio/                  # BGM tracks, sound effects, animalese voice library
-│   ├── characters/             # Shōtei, Postman, Captain Hook, Barn Keeper, Parents, Cattle/Chickens
-│   ├── backgrounds/            # Restaurant, Momoshima Coast, Farm & Barn, Kitchen Counter
+│   ├── characters/             # Shōtei, Postman, Captain Hook, Barn Keeper, Parents, team/ developer portraits
+│   ├── backgrounds/            # Restaurant, Momoshima Coast, Farm & Barn, Kitchen Counter, about-restaurant
 │   └── items/                  # Ingredients (Fish, Mythical Fish, Rice, Egg, Veg, Beef), Dishes, Tools
 │
 ├── generated_assets/           # RUNTIME PROCEDURAL & SLICED CACHE (.gitignore)
 │   ├── scaled/                 # Character animation cutouts (DirectionalCharacter)
 │   ├── voice/                  # Synthesized animalese WAV files
-│   └── ui/                     # Sliced Settings UI sprites (Board, bamboo sliders, coin/shell knobs, lantern)
+│   ├── ui/                     # Sliced Settings UI sprites (Board, bamboo sliders, coin/shell knobs, lantern)
+│   └── about-preview/          # Test render snapshots from check_about.py
 │
 └── docs/                       # COURSEWORK DOCUMENTATION
     ├── proposal.md             # Phase 1 Proposal
@@ -213,6 +217,32 @@ class BaseScene(arcade.View):
         """Executes an Iris wipe transition to the next stage."""
         self.window.show_view(next_scene_class(self.state))
 ```
+
+### 4.7. About Showcase & Developer Cards (`scenes/about.py` & `ui/showcase.py`)
+
+The title menu includes an **About** button. `scenes/about.py` extends the shared
+`FrontScene`, preserving its GameState, music, and 1920x1080 canvas. It opens on
+Meet the Team; The Game tab introduces the planned four-stage adventure.
+Developer cards support mouse hover and A/D or arrow selection, smooth scaling
+and pose crossfades; Tab switches pages and Escape/Back returns to the title.
+Slanted hit areas stay fixed while card artwork animates. Characters are aligned
+by their feet so expressive gestures do not shift their bodies sideways.
+`ui/showcase.py` draws the wooden frames, parchment, brass corners and angled
+banners, reusing texture regions from the Settings board. The supplied restaurant
+illustration is stored in `assets/backgrounds/about-restaurant.png` and shown on
+The Game tab.
+
+Permanent reference sheets live in `assets/characters/team/*-clean.png`.
+Transparent `<name>-poses.png` atlases contain two equal cells: idle on the left,
+expressive hover on the right (names: edwin, joanne, hongyi, jack). They are sliced
+and alpha-bounds-trimmed in memory. Optional `<name>-idle.png` / `<name>-hover.png`
+files override the atlas cells; the original references remain as a fallback.
+Generation prompts are documented in `assets/characters/team/README.md`.
+Developer roles and individual biographies are pending; the screen displays
+names and a shared team introduction.
+`tools/check_about.py` exercises navigation, stable hover state, transparency,
+keyboard wrap, fullscreen and Back, and renders all four selected cards plus
+idle and game previews into `generated_assets/about-preview/` for visual checks.
 
 ---
 

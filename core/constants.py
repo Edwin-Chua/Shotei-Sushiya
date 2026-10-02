@@ -30,7 +30,9 @@ ASSETS_DIR = _possible_assets if _possible_assets.exists() else (ROOT_DIR / "ass
 
 AUDIO_DIR = ASSETS_DIR / "audio"
 CHARACTERS_DIR = ASSETS_DIR / "characters"
+TEAM_CHARACTERS_DIR = CHARACTERS_DIR / "team"
 BACKGROUNDS_DIR = ASSETS_DIR / "backgrounds"
+ABOUT_RESTAURANT_BG = BACKGROUNDS_DIR / "about-restaurant.png"
 ITEMS_DIR = ASSETS_DIR / "items"
 SOUND_EFFECT_DIR = ASSETS_DIR / "sound_effect"
 
@@ -96,6 +98,13 @@ WOOD_DARK_PROTOTYPE = (85, 55, 33)  # prototype's own WOOD_DARK, kept apart
                                     # the two disagree on the exact shade -
                                     # code moved verbatim from run.py uses
                                     # this name (see ui/menu.py, etc.)
+
+# =============================================
+# 5. COLOR PALETTE TOKENS - UI Showcase & About screen (RGB Tuples)
+# =============================================
+INK_WARM = (64, 39, 27)
+CREAM = (255, 237, 192)
+BRASS = (214, 164, 83)
 
 # ---------------------------------------------------------------------------
 # The drawn art, rewired to this project's assets/ layout. One constant per

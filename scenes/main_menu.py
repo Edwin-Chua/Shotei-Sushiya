@@ -109,12 +109,12 @@ class FrontScene(arcade.View):
 class TitleScene(FrontScene):
     """The main start screen: centered title, subtitle, and menu buttons."""
 
-    START, SETTINGS, GUIDE = "Start Game", "Settings", "Guide"
+    START, ABOUT, SETTINGS, GUIDE = "Start Game", "About", "Settings", "Guide"
 
     def __init__(self, state: GameState = None):
         super().__init__(state)
-        # Centered vertically in 1920x1080 canvas: buttons span y = 299 to 530
-        self.menu = Menu((self.START, self.SETTINGS, self.GUIDE), top=530, width=460)
+        # Four buttons on the shared 1920x1080 canvas, below the subtitle.
+        self.menu = Menu((self.START, self.ABOUT, self.SETTINGS, self.GUIDE), top=530, width=460)
 
     def draw_behind(self):
         draw_menu_backdrop(self.elapsed)
@@ -135,6 +135,10 @@ class TitleScene(FrontScene):
             self.window.show_view(SettingsScene(self.state))
         elif chosen == self.GUIDE:
             self.window.show_view(GuideScene(self.state))
+        elif chosen == self.ABOUT:
+            from scenes.about import AboutScene
+
+            self.window.show_view(AboutScene(self.state))
 
 
 # Alias for intuitive naming

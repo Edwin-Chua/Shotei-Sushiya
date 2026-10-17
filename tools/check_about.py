@@ -4,14 +4,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import arcade
-from main import AuraTableWindow
+from main import GameWindow
 from core.state import GameState
 from scenes.main_menu import TitleScene
 from scenes.about import AboutScene
 
 
 def main():
-    window = AuraTableWindow()
+    window = GameWindow()
     try:
         state = GameState()
         title = TitleScene(state)

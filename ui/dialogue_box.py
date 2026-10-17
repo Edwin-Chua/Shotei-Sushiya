@@ -9,7 +9,7 @@ panel above its right-hand end, picked with the mouse or the keyboard.
 The typewriter itself is new here. The prototype's box was named for one
 but drew the whole string the moment it opened, which project_structure.md
 ss4.5 asks for the other way round: the words arrive a letter at a time, and
-each letter is a blip of the speaker's animalese voice (see ui/voice.py).
+each letter is a blip of the speaker's animalese voice (see core/voice.py).
 Revealing text is not decoration - it is what gives a voice something to
 speak, and it is what makes a character's pitch readable as that
 character's rather than as a noise the interface makes.
@@ -36,6 +36,7 @@ put regardless of what else changes in here.
 """
 
 import math
+import re
 import arcade
 
 from core.constants import SCREEN_WIDTH, WOOD, WOOD_DARK_PROTOTYPE as WOOD_DARK
@@ -62,10 +63,13 @@ class DialogueBox:
     box has finished with itself, so an answer is free to ask the next
     question."""
 
-    LEFT, RIGHT = 34, SCREEN_WIDTH - 34
-    BOTTOM, TOP = 44, 152        # clear of the footer strip at the very bottom
-    OPTION_WIDTH = 210
-    OPTION_HEIGHT = 34
+    LEFT, RIGHT = 240, SCREEN_WIDTH - 240
+    BOTTOM, TOP = 115, 305
+    FONT_SIZE = 24
+    LINE_HEIGHT = 44
+    TEXT_PAD = 38
+    OPTION_WIDTH = 300
+    OPTION_HEIGHT = 48
     PAPER = (250, 246, 232)
     SHADE = (214, 202, 176)      # the paper's own shadow, under the top edge
     INK = (52, 40, 32)
@@ -73,7 +77,7 @@ class DialogueBox:
 
     # The nameplate over the left end of the panel, and the letters on it -
     # pale, because it is wood rather than paper.
-    PLATE_HEIGHT = 34
+    PLATE_HEIGHT = 44
     PLATE_PAD = 22               # slack either side of the name
     PLATE_INK = (255, 248, 228)
 
@@ -106,6 +110,57 @@ class DialogueBox:
         self.elapsed = 0.0       # only used to blink the "more" arrow
         self._spoken_to = 0      # how far along the text the voice has got
         self._letters = 0        # letters revealed so far, for BLIP_EVERY
+        self._visible_count = -1
+        self._line_ranges = self._wrap_lines()
+        self.TOP = max(self.TOP, self.BOTTOM + 90 + len(self._line_ranges) * self.LINE_HEIGHT)
+        self._body_lines = [arcade.Text("", self.LEFT + self.TEXT_PAD,
+                                      self.TOP - 32 - i * self.LINE_HEIGHT,
+                                      self.INK, self.FONT_SIZE, anchor_y="top")
+                            for i in range(len(self._line_ranges))]
+        self._speaker_text = arcade.Text(self.speaker or "", 0, 0,
+                                         self.PLATE_INK, 21, bold=True,
+                                         anchor_x="center", anchor_y="center")
+        self._more_text = arcade.Text("ENTER  /  Continue", self.RIGHT - 62,
+                                      self.BOTTOM + 24, self.INK, 17,
+                                      anchor_x="right", anchor_y="center")
+        self._option_texts = [arcade.Text(label, 0, 0, self.INK, 21,
+                                         anchor_y="center") for label in self.options]
+        if self._option_texts:
+            self.OPTION_WIDTH = max(self.OPTION_WIDTH,
+                                    max(t.content_width for t in self._option_texts) + 72)
+
+    def _wrap_lines(self):
+        """Wrap the COMPLETE sentence once using font metrics.
+
+        Each line owns a Text object, avoiding draw_text's changing-string
+        cache and keeping word positions fixed during typewriter reveal.
+        Ranges retain original character offsets for speech/reveal timing.
+        """
+        probe = arcade.Text("", 0, 0, self.INK, self.FONT_SIZE)
+        width = self.RIGHT - self.LEFT - self.TEXT_PAD * 2
+        lines = []
+        offset = 0
+        for paragraph in self.text.split("\n"):
+            start = end = None
+            for word in re.finditer(r"\S+", paragraph):
+                word_start, word_end = offset + word.start(), offset + word.end()
+                if start is not None:
+                    probe.text = self.text[start:word_end]
+                    if probe.content_width > width:
+                        lines.append((start, end))
+                        start = None
+                if start is None:
+                    start = word_start
+                # Also split an unusually long token to prevent overflow.
+                for stop in range(word_start + 1, word_end + 1):
+                    probe.text = self.text[start:stop]
+                    if probe.content_width > width and stop - 1 > start:
+                        lines.append((start, stop - 1))
+                        start = stop - 1
+                end = word_end
+            lines.append((start, end) if start is not None else (offset, offset))
+            offset += len(paragraph) + 1
+        return lines
 
     # -- where everything sits ------------------------------------------------
     def _row(self, index):
@@ -165,12 +220,22 @@ class DialogueBox:
     # -- drawing --------------------------------------------------------------
     @staticmethod
     def _panel(left, bottom, right, top):
-        """Paper with a wooden frame round it, matching the signage."""
-        arcade.draw_lrbt_rectangle_filled(left - 6, right + 6, bottom - 6, top + 6, WOOD)
-        arcade.draw_lrbt_rectangle_outline(left - 6, right + 6, bottom - 6, top + 6,
-                                           WOOD_DARK, 3)
+        """Layered timber, brass accents, and softly shaded parchment."""
+        arcade.draw_lrbt_rectangle_filled(left - 8, right + 14, bottom - 18, top + 2,
+                                          (12, 18, 20, 115))
+        arcade.draw_lrbt_rectangle_filled(left - 12, right + 12, bottom - 12, top + 12,
+                                          (69, 43, 29))
+        arcade.draw_lrbt_rectangle_outline(left - 8, right + 8, bottom - 8, top + 8,
+                                           (175, 127, 73), 2)
         arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, DialogueBox.PAPER)
-        arcade.draw_lrbt_rectangle_filled(left, right, top - 4, top, DialogueBox.SHADE)
+        for index in range(6):
+            arcade.draw_lrbt_rectangle_filled(left, right, top - 3 * (index + 1),
+                                              top - 3 * index, (160, 129, 85, 24 - index * 4))
+        arcade.draw_lrbt_rectangle_outline(left + 7, right - 7, bottom + 7, top - 7,
+                                           (210, 191, 154), 1)
+        for x in (left - 5, right + 5):
+            for y in (bottom - 5, top + 5):
+                arcade.draw_circle_filled(x, y, 3, (229, 184, 109))
 
     def _draw_nameplate(self):
         """Who is talking, on a small board over the left end of the panel.
@@ -178,15 +243,16 @@ class DialogueBox:
         Wood rather than paper, and over the corner rather than inside the
         text area: a name set in the same ink on the same paper as the words
         reads as the first line of them."""
-        width = len(self.speaker) * 13 + self.PLATE_PAD * 2
-        left = self.LEFT + 10
-        bottom = self.TOP + 10
+        width = max(150, self._speaker_text.content_width + self.PLATE_PAD * 2)
+        left = self.LEFT + 24
+        bottom = self.TOP + 8
         right, top = left + width, bottom + self.PLATE_HEIGHT
         arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, WOOD)
         arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, WOOD_DARK, 3)
-        arcade.draw_text(self.speaker, (left + right) / 2, (bottom + top) / 2,
-                          self.PLATE_INK, font_size=18, anchor_x="center",
-                          anchor_y="center", bold=True)
+        arcade.draw_lrbt_rectangle_outline(left + 4, right - 4, bottom + 4, top - 4,
+                                           (200, 156, 91), 1)
+        self._speaker_text.x, self._speaker_text.y = (left + right) / 2, (bottom + top) / 2
+        self._speaker_text.draw()
 
     def _draw_more(self):
         """The nudge that says the line is done and the player is holding
@@ -198,16 +264,19 @@ class DialogueBox:
         arcade.draw_triangle_filled(self.RIGHT - 44, middle + 6,
                                     self.RIGHT - 28, middle + 6,
                                     self.RIGHT - 36, middle - 5, self.INK)
-        arcade.draw_text("more", self.RIGHT - 52, middle, self.INK,
-                          font_size=13, anchor_x="right", anchor_y="center")
+        self._more_text.draw()
 
     def draw(self):
         self._panel(self.LEFT, self.BOTTOM, self.RIGHT, self.TOP)
         if self.speaker:
             self._draw_nameplate()
-        arcade.draw_text(self.shown, self.LEFT + 26, self.TOP - 44, self.INK,
-                          font_size=17, width=self.RIGHT - self.LEFT - 52,
-                          multiline=True)
+        count = int(self.revealed)
+        if count != self._visible_count:
+            for line, (start, end) in zip(self._body_lines, self._line_ranges):
+                line.text = self.text[start:min(end, count)] if count > start else ""
+            self._visible_count = count
+        for line in self._body_lines:
+            line.draw()
 
         if not self.options:
             if self.finished:
@@ -225,8 +294,9 @@ class DialogueBox:
                 # highlight alone is easy to lose against the paper.
                 arcade.draw_triangle_filled(left + 14, middle + 7, left + 14, middle - 7,
                                             left + 25, middle, self.INK)
-            arcade.draw_text(label, left + 34, middle, self.INK, font_size=16,
-                              anchor_y="center")
+            text = self._option_texts[index]
+            text.x, text.y = left + 40, middle
+            text.draw()
 
     # -- answering it ---------------------------------------------------------
     def choose(self, index):

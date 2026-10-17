@@ -11,7 +11,7 @@ when Scene 3 is wired into the full program.
     python run_farm.py
 
 The window, the 1920x1080 canvas scaling and the F11 / Alt+Enter fullscreen
-toggle all come from main.AuraTableWindow, so this launcher and the game
+toggle all come from main.GameWindow, so this launcher and the game
 proper are looking at exactly the same display setup.
 
 The scene is handed a fresh GameState, since nothing has run before it to
@@ -24,12 +24,12 @@ call below to launch as Iketei instead, or to arrive carrying something:
 import arcade
 
 from core.state import GameState
-from main import AuraTableWindow
+from main import GameWindow
 from scenes.farm_island import FarmIslandScene
 
 
 def main():
-    window = AuraTableWindow()
+    window = GameWindow()
     window.show_view(FarmIslandScene(GameState()))
     arcade.run()
 

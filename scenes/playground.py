@@ -24,7 +24,7 @@ Three details that are not decoration:
     scenes are built out of: a thing on the ground with a footprint, a
     held-key prompt over it, and a typewriter dialogue with animalese
     voices behind the letters. Everything it uses - core/npc.py,
-    ui/interaction.py, ui/voice.py, the typewriter in ui/dialogue_box.py -
+    ui/dialogue_box.py (HoldPrompt), core/voice.py, the typewriter in ui/dialogue_box.py -
     is general, and nothing about it is specific to this room.
 """
 

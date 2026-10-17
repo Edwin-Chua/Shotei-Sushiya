@@ -2,15 +2,12 @@
 Player movement controls - WASD to walk, SPACE to hop, Q to toggle the rod,
 E to interact with whatever is in front of him.
 
-Moved verbatim from the scene2 prototype (player_controls.py). Kept as
-its own module so this input scheme can be dropped into any scene that
+Kept as its own module so this input scheme can be dropped into any scene that
 needs player movement, without dragging the rest of a scene's own logic
 along with it. Anything that can walk(dx, dy, dt), jump() and carry a rod
 can be driven by a PlayerControls.
 
-Not used by the menu screens migrated in this task (Title/Settings/Guide
-have no player movement) - created now as a dedicated, reusable home for
-the movement-input mechanism ahead of the scenes that will need it.
+Shared by exploration scenes; menu views use their own navigation input.
 
 E is the odd one out, and the reason this class has an update(dt) at all.
 The other two action keys are instants - SPACE hops, Q swaps what is in his
@@ -48,6 +45,11 @@ WALK_KEYS = {
     arcade.key.A: (-1, 0),
     arcade.key.D: (1, 0),
 }
+# Tab or I opens the ingredient checklist, M the archipelago map (the map
+# binding was pending in the Scene 1 requirements; M is advertised in the
+# scene footers). Both are instants, like the hop.
+CHECKLIST_KEYS = (arcade.key.TAB, arcade.key.I)
+MAP_KEY = arcade.key.M
 JUMP_KEY = arcade.key.SPACE
 ROD_KEY = arcade.key.Q       # take the rod out, or put it away again
 INTERACT_KEY = arcade.key.E  # held down to talk to whatever is in reach
@@ -56,6 +58,8 @@ INTERACT_KEY = arcade.key.E  # held down to talk to whatever is in reach
 JUMP = "jump"
 ROD = "rod"
 INTERACT = "interact"
+CHECKLIST = "checklist"
+MAP = "map"
 
 
 class PlayerControls:
@@ -91,6 +95,10 @@ class PlayerControls:
         if key in self.walk_keys:
             self.held_keys.add(key)
             return None
+        if key in CHECKLIST_KEYS:
+            return CHECKLIST
+        if key == MAP_KEY:
+            return MAP
         if key == self.jump_key:
             return JUMP
         if key == self.rod_key:
@@ -136,7 +144,7 @@ class PlayerControls:
         self.interact_seconds = 0.0
 
     @property
-    def direction(self):
+    def direction(self) -> tuple[int, int]:
         """Sum of the directions currently held down, so W+D reads as one
         north-east input instead of the last key pressed winning."""
         dx = dy = 0

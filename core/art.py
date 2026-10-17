@@ -2,10 +2,8 @@
 Digital Image Processing: procedural texture building, checkerboard-alpha
 recovery, and the painted backdrops' sea/land collision masks.
 
-Moved verbatim from the scene2 prototype (run.py). Two drawn assets in
-this project arrive as flat JPEGs with no real alpha channel, and this
-module is what gets usable transparency and collision masks back out of
-them - see Backdrop below for the mask recovery mechanism.
+Shared texture generation, transparency cleanup, backdrop rendering, and
+colour-derived or authored-polygon collision masks.
 
 Every drawn asset is optional: get_island_backdrop() and
 get_farm_backdrop() return None if the painting is missing, and the caller
@@ -14,12 +12,13 @@ asset.
 """
 
 import math
+import json
 import os
 import random
 
 import arcade
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from core.constants import (
     GENERATED_DIR,
@@ -29,6 +28,7 @@ from core.constants import (
     SCREEN_HEIGHT,
     FISHING_BACKGROUND,
     FARM_BACKGROUND,
+    RESTAURANT_BACKGROUND,
     TEX_SCALE,
 )
 
@@ -267,6 +267,7 @@ class Backdrop:
     SURF_CACHE = None      # defaults to f"{CACHE}_surf"
     OBSTACLES = ()
     START = None
+    LAND_OUTLINE = None    # Optional JSON perimeter; interior collision stays separate.
 
     # What counts as water. The sea is blue-dominant; the surf breaking along
     # the shore is blue nowhere but is certainly not beach, so near-white
@@ -317,6 +318,11 @@ class Backdrop:
     # here. Applied after the growth, so it never changes what the growth can
     # reach THROUGH, only what ends up blocked.
     CLIFF_KEEP = ()
+    # When True the KEEP rectangles also stop the growth entering them, rather
+    # than being cut out afterwards. For a map whose stair leads onto a path
+    # of the same grey as the rock. Off by default: the farm island's tuning
+    # depends on growth travelling through its stair.
+    CLIFF_KEEP_SHIELDS = False
     # How far inland the search may START from, to cross a beach.
     #
     # On a map where sand lies between the water and the rock, the cliff is not
@@ -327,6 +333,18 @@ class Backdrop:
     # take grass, but widening it far enough would let it seed a boulder
     # sitting just inland.
     CLIFF_SEED_GAP = 1
+
+    # -- landlocked water -----------------------------------------------------
+    #
+    # Ponds, streams and pools the sea flood does not reach stay standable by
+    # default (the farm island blocks its pond with an OBSTACLES rectangle).
+    # A map crossed by a winding stream has no sensible rectangle for it, so
+    # it can opt in to having every leftover water-coloured pixel blocked.
+    POND_BLOCK = False
+    POND_MARGIN = 2
+    # Rectangles (canvas pixels, y DOWNWARDS) handed back as walkable after
+    # the ponds are blocked: a bridge deck painted over the water.
+    POND_KEEP = ()
 
     # Sea waves, half two: foam rolling up onto the sand. Three soft bands
     # of foam sitting at three depths in the shallows, brought up and down
@@ -362,19 +380,42 @@ class Backdrop:
         # sea itself. Empty unless the subclass asks for it.
         self.cliff = self._cliff_mask(view, wet)
 
-        # Everything the boots may not land on: the water, then the cliff face,
-        # then the rectangles the picture cannot be asked about.
-        blocked = wet | self.cliff
-        standing = ~blocked
-        for x0, y0, x1, y1 in obstacles:
-            standing[y0:y1, x0:x1] = False
-        if start is None:
-            self.land = standing
+        self.ponds = self._pond_mask(view, wet)
+
+        if self.LAND_OUTLINE is not None:
+            self.land = self._outline_mask()
         else:
-            seed = np.zeros(standing.shape, dtype=bool)
-            seed[self._row(start[1]), self._col(start[0])] = True
-            self.land = flood_from(standing, seed)
+            # Colour-derived collision is used by maps without an outline.
+            standing = ~(wet | self.cliff | self.ponds)
+            for x0, y0, x1, y1 in obstacles:
+                standing[y0:y1, x0:x1] = False
+            if start is None:
+                self.land = standing
+            else:
+                seed = np.zeros(standing.shape, dtype=bool)
+                seed[self._row(start[1]), self._col(start[0])] = True
+                self.land = flood_from(standing, seed)
         self._warn_if_unwalkable(start)
+
+    def _outline_mask(self):
+        """Rasterize authored terrain using the backdrop's cover/crop transform."""
+        with open(self.LAND_OUTLINE, encoding="utf-8") as source:
+            outline = json.load(source)
+        ref_width, ref_height = outline["reference_size"]
+        zoom = max(SCREEN_WIDTH / ref_width, SCREEN_HEIGHT / ref_height)
+        offset_x = (round(ref_width * zoom) - SCREEN_WIDTH) // 2
+        offset_y = (round(ref_height * zoom) - SCREEN_HEIGHT) // 2
+
+        def transform(points):
+            return [(round(x * zoom) - offset_x, round(y * zoom) - offset_y)
+                    for x, y in points]
+
+        mask = Image.new("L", (SCREEN_WIDTH, SCREEN_HEIGHT), 0)
+        painter = ImageDraw.Draw(mask)
+        painter.polygon(transform(outline["points"]), fill=255)
+        for region in outline.get("blocked_regions", []):
+            painter.polygon(transform(region["points"]), fill=0)
+        return np.asarray(mask) > 0
 
     def _warn_if_unwalkable(self, start):
         """Say so when the flood fill came back with next to nothing.
@@ -406,16 +447,39 @@ class Backdrop:
         return image.crop((left, top, left + SCREEN_WIDTH, top + SCREEN_HEIGHT))
 
     @classmethod
+    def _wet_pixels(cls, view):
+        """Every pixel that is water-coloured, connected to the sea or not."""
+        pixels = np.asarray(view).astype(np.int16)
+        red, _, blue = pixels[..., 0], pixels[..., 1], pixels[..., 2]
+        return ((blue > red + cls.WATER_BLUE_OVER_RED)
+                & (blue > cls.WATER_BLUE_MIN)
+                | (pixels.min(axis=2) > cls.WATER_WHITE_MIN))
+
+    @classmethod
     def _water_mask(cls, view):
         """Everything wet, kept only where it joins up with the edge of the
         map - which is what stops a landlocked pond of exactly the same blue
         from counting as open sea."""
-        pixels = np.asarray(view).astype(np.int16)
-        red, _, blue = pixels[..., 0], pixels[..., 1], pixels[..., 2]
-        return flood_from((blue > red + cls.WATER_BLUE_OVER_RED)
-                          & (blue > cls.WATER_BLUE_MIN)
-                          | (pixels.min(axis=2) > cls.WATER_WHITE_MIN),
-                          border_seed(red.shape))
+        wet = cls._wet_pixels(view)
+        return flood_from(wet, border_seed(wet.shape))
+
+    def _pond_mask(self, view, wet):
+        """Landlocked water: water-coloured pixels the sea flood never
+        reached - ponds, streams and the pool under a waterfall.
+
+        Empty unless POND_BLOCK is set, so a map that handles its ponds with
+        OBSTACLES rectangles (the farm island) behaves exactly as before.
+        POND_KEEP carves rectangles back out, for a bridge deck or a
+        stepping-stone crossing that is painted over the water."""
+        if not self.POND_BLOCK:
+            return np.zeros(wet.shape, dtype=bool)
+        ponds = self._wet_pixels(view) & ~wet
+        # A one-pixel skin round each pond, so the painted bank is not
+        # standable right at the water's edge.
+        ponds = grow_by(ponds, self.POND_MARGIN)
+        for x0, y0, x1, y1 in self.POND_KEEP:
+            ponds[y0:y1, x0:x1] = False
+        return ponds
 
     @classmethod
     def _rock_like(cls, view):
@@ -454,6 +518,12 @@ class Backdrop:
         if not self.CLIFF_REACH:
             return np.zeros(wet.shape, dtype=bool)
         rock = self._rock_like(view) & ~wet
+        if self.CLIFF_KEEP_SHIELDS:
+            # Keep rectangles are taken out of the territory itself, so the
+            # growth cannot pass through a stair onto the grey gravel path
+            # at the top of it.
+            for x0, y0, x1, y1 in self.CLIFF_KEEP:
+                rock[y0:y1, x0:x1] = False
         # The foot of the cliff: rock within CLIFF_SEED_GAP of the water. The
         # gap is what lets the search step over a beach; intersecting with rock
         # is what stops the gap itself taking any sand or grass.
@@ -722,8 +792,22 @@ class FarmBackdrop(Backdrop):
     START = (975, 480)
 
 
+# ---------------------------------------------------------------------------
+# Scene 1's home island - assets/backgrounds/scene1.png
+#
+# Scene 1 uses authored polygons for terrain and saved F4 rectangles for
+# props. Sea colour detection remains available for animated water effects.
+# ---------------------------------------------------------------------------
+class RestaurantBackdrop(Backdrop):
+    PATH = RESTAURANT_BACKGROUND
+    CACHE = "restaurant_island"
+    LAND_OUTLINE = os.path.join(PROJECT_DIR, "assets", "data", "scene1_outline.json")
+    START = (1190, 560)  # gravel in front of the restaurant (canvas, y up)
+
+
 _ISLAND_BACKDROP = None
 _FARM_BACKDROP = None
+_RESTAURANT_BACKDROP = None
 
 
 def get_island_backdrop():
@@ -737,6 +821,19 @@ def get_island_backdrop():
             return None
         _ISLAND_BACKDROP = IslandBackdrop()
     return _ISLAND_BACKDROP
+
+
+def get_restaurant_backdrop():
+    """Read the home island once per run. Returns None if the file is
+    missing, which sends the caller back to the painted backdrop."""
+    global _RESTAURANT_BACKDROP
+    if _RESTAURANT_BACKDROP is None:
+        if not os.path.isfile(RESTAURANT_BACKGROUND):
+            print(f"{os.path.relpath(RESTAURANT_BACKGROUND, PROJECT_DIR)} not "
+                  "found - using the painted backdrop.")
+            return None
+        _RESTAURANT_BACKDROP = RestaurantBackdrop()
+    return _RESTAURANT_BACKDROP
 
 
 def get_farm_backdrop():

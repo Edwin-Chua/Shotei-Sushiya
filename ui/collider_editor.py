@@ -36,8 +36,8 @@ check for the pause overlay.
 
 import arcade
 
-from core.colliders import (BUILDING, FENCE, KINDS, PROP, TREE, Collider,
-                            type_of)
+from core.colliders import (BUILDING, FENCE, KINDS, PROP, TREE, WALKABLE,
+                            Collider, type_of)
 from core.overlays import OverlayLibrary
 from core.constants import OVERLAYS_DIR, SCREEN_HEIGHT, SCREEN_WIDTH
 from ui.menu import draw_footer, draw_readable_text
@@ -53,6 +53,7 @@ class ColliderEditor:
         FENCE: (235, 170, 90),
         BUILDING: (235, 120, 120),
         PROP: (190, 190, 200),
+        WALKABLE: (90, 170, 255),    # opens ground up rather than blocking it
     }
     UNKNOWN_INK = (255, 90, 200)     # a kind not in KINDS - loud on purpose
     SELECTED_INK = (255, 240, 120)
@@ -70,15 +71,19 @@ class ColliderEditor:
     DEFAULT_KIND = TREE
 
     KIND_KEYS = {arcade.key.T: TREE, arcade.key.F: FENCE,
-                 arcade.key.B: BUILDING, arcade.key.P: PROP}
+                 arcade.key.B: BUILDING, arcade.key.P: PROP,
+                 arcade.key.W: WALKABLE}
     NUDGE_KEYS = {
         arcade.key.LEFT: (-1, 0), arcade.key.RIGHT: (1, 0),
         arcade.key.UP: (0, 1), arcade.key.DOWN: (0, -1),
     }
 
     def __init__(self, layer, on_overlay_changed=None, overlay_dir=None,
-                 overlay_art=None):
+                 overlay_art=None, default_kind=None):
         self.layer = layer
+        # What a freshly drawn box is typed as. A scene that is mostly blocking
+        # off painted scenery (not planting trunks) passes PROP.
+        self.default_kind = default_kind or self.DEFAULT_KIND
         # Told to the scene when an object's art changes, so it can rebuild its
         # draw order. Optional: the editor works standalone without it.
         self.on_overlay_changed = on_overlay_changed
@@ -141,8 +146,8 @@ class ColliderEditor:
         # click that turns out to be a click and not a drag leaves nothing.
         down = SCREEN_HEIGHT - y
         self._mode, self._anchor = "new", (x, y)
-        self._draft = Collider(self.DEFAULT_KIND, self._next_label(
-            self.DEFAULT_KIND), x, down, x, down)
+        self._draft = Collider(self.default_kind, self._next_label(
+            self.default_kind), x, down, x, down)
         self.status = "drawing"
         return True
 
@@ -405,7 +410,7 @@ class ColliderEditor:
                            (225, 232, 240), font_size=15)
         draw_readable_text(
             "drag empty ground = new   drag inside = move   drag a corner = "
-            "resize   T/F/B/P retype   O cycle overlay   arrows nudge "
+            "resize   T/F/B/P retype   W = walkable (opens ground)   O cycle overlay   arrows nudge "
             "(SHIFT resize)",
             24, SCREEN_HEIGHT - 104, (190, 200, 214), font_size=14)
         draw_footer("DELETE remove - CTRL+Z undo delete - CTRL+S save - "

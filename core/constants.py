@@ -33,7 +33,7 @@ FONTS_DIR = ASSETS_DIR / "fonts"
 CHARACTERS_DIR = ASSETS_DIR / "characters"
 TEAM_CHARACTERS_DIR = CHARACTERS_DIR / "team"
 BACKGROUNDS_DIR = ASSETS_DIR / "backgrounds"
-ABOUT_RESTAURANT_BG = BACKGROUNDS_DIR / "about-restaurant.png"
+ABOUT_RESTAURANT_BG = BACKGROUNDS_DIR / "scene1.png"
 ITEMS_DIR = ASSETS_DIR / "items"
 # Foreground overlay art: transparent copies of things already painted into a
 # map, laid back over it so the player can be drawn between the two. All in one
@@ -125,8 +125,7 @@ BRASS = (214, 164, 83)
 # The two fishermen the player picks between, and the shoal that swims past
 # whichever they chose. Both sheets are drawn to the same 8x8 layout, so one
 # set of pose tables reads either of them.
-# NOTE: character/fish art is not part of this migration (menu-only scope);
-# these constants are kept for when the fishing scene is migrated later.
+# Shared protagonist artwork and the fishing scene's fish sheet.
 FISHERMEN = {
     "male": ("Iketei",
              os.path.join(str(CHARACTERS_DIR), "male_fisher_man",
@@ -150,6 +149,12 @@ CATCHING_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "catching_scene.png")
 # nothing trimmed off the sides.
 FARM_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "farm_island.png")
 
+# Scene 1's home island: the restaurant, its lantern-lit lawn, the bridge over
+# the stream and the dock the postman's boat ties up at. Drawn at 2752x1536,
+# exactly 16:9, so it covers the 1920x1080 canvas with nothing trimmed. The
+# same painting is shown on the About page (ABOUT_RESTAURANT_BG).
+RESTAURANT_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "scene1.png")
+
 # The barn on its own, on a transparent background, drawn to the same
 # 1672x941 layout as the map above so it lines up pixel for pixel. Used to
 # measure the barn's ground footprint for collision, and later to redraw the
@@ -171,6 +176,11 @@ ROOSTER_FRAMES = os.path.join(str(ITEMS_DIR), "chicken", "rooster")
 # as editable data rather than a hardcoded list. Written by the in-game
 # collider editor (F4) and read at scene load. See core/colliders.py.
 FARM_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "farm_obstacles.json")
+
+# Scene 1's hand-drawn collision edits, on top of the painted mask in
+# core/art.py's RestaurantBackdrop: boxes that block, and "walkable" boxes
+# that open the ground back up. Written by the F4 editor (CTRL+S).
+SCENE1_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "scene1_obstacles.json")
 
 # What plays under each of them, on a loop, for as long as the player is
 # there. A mythical fish brings its own track, which is most of what makes

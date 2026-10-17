@@ -39,7 +39,7 @@ These are MAP coordinates, not screen coordinates. The map is drawn through
 the window's canvas camera, so a point here means the same spot on the island
 whether the window is 1280x720, fullscreen, or later moved by a scrolling
 camera. The mouse is already translated into this space for every view by
-AuraTableWindow.dispatch_event, which is what lets the editor store what the
+GameWindow.dispatch_event, which is what lets the editor store what the
 mouse reports without any conversion of its own.
 """
 
@@ -63,6 +63,11 @@ TREE = "tree"
 FENCE = "fence"
 BUILDING = "building"
 PROP = "prop"
+# Not an obstacle at all but its opposite: a box that opens the ground back up
+# where the painted mask or a built-in rectangle blocks it too much. A scene
+# opts in by asking ColliderLayer.opens(); a scene that never asks (the farm
+# island) treats these as inert.
+WALKABLE = "walkable"
 
 
 @dataclass(frozen=True)
@@ -87,6 +92,8 @@ OBJECT_TYPES = {
                          note="ground-level collision, walls drawn over the player"),
     PROP: ObjectType(PROP, collides=True, supports_overlay=False,
                      note="collision only - crates, rocks, loose gear"),
+    WALKABLE: ObjectType(WALKABLE, collides=False, supports_overlay=False,
+                         note="opens ground the mask blocks (see opens())"),
 }
 
 KINDS = tuple(OBJECT_TYPES)
@@ -349,6 +356,13 @@ class ColliderLayer:
         collides=False would be scenery only, and this is where that takes
         effect."""
         return any(c.contains(x, y) for c in self.colliders if c.collides)
+
+    def opens(self, x, y):
+        """Whether an Arcade point (y up) is inside a WALKABLE box - ground
+        the scene should treat as standable whatever the painted mask says.
+        Only a scene that calls this gives WALKABLE boxes any effect."""
+        return any(c.contains(x, y) for c in self.colliders
+                   if c.kind == WALKABLE)
 
     def with_overlays(self):
         """Every object that has overlay art, nearest last.

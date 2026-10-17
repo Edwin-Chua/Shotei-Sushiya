@@ -10,7 +10,7 @@ Display setup:
     The cursor cannot drag window borders to resize or stretch.
   - Press F11 or Alt+Enter at any time to toggle Fullscreen mode.
   - All scenes are drawn against the 1920x1080 canvas (SCREEN_WIDTH x SCREEN_HEIGHT).
-    AuraTableWindow scales the canvas into the window/fullscreen display via
+    GameWindow scales the canvas into the window/fullscreen display via
     Camera2D and transparently maps incoming mouse events directly into canvas
     coordinates via dispatch_event so all views receive exact canvas coordinates.
 """
@@ -28,7 +28,7 @@ from core.render import make_canvas_camera, sync_canvas_camera, screen_to_canvas
 from scenes.main_menu import TitleScene
 
 
-class AuraTableWindow(arcade.Window):
+class GameWindow(arcade.Window):
     """The fixed 1280x720 game window (non-resizable borders). Supports F11
     and Alt+Enter to toggle Fullscreen mode, and maps all mouse events to the
     1920x1080 virtual canvas before dispatching to views."""
@@ -78,7 +78,7 @@ class AuraTableWindow(arcade.Window):
 
 
 def main():
-    window = AuraTableWindow()
+    window = GameWindow()
     window.show_view(TitleScene())
     arcade.run()
 

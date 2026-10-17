@@ -64,6 +64,8 @@ Shotei-Sushiya/
 │   ├── about.py                # About tabs: game introduction and four-developer hover showcase
 │   ├── playground.py           # Reusable movement & interaction sandbox testbed
 │   ├── scene1_restaurant.py    # [Member 1] Intro restaurant, boat delivery, letter & parcel
+│   ├── scene1_story.py         # [Member 1] Dialogue/document beat definitions for the opening
+│   ├── scene1_art.py           # [Member 1] Postman/boat sheet slicing and lazy texture cache
 │   ├── scene2_fish_island.py   # [Member 2] Momoshima island, fishing & netting, Captain Hook
 │   ├── farm_island.py          # [Member 3] Farm island, rice station, coop & cattle quest
 │   ├── farm_colliders.py       # [Member 3] Scene 3's hand-authored collision footprints (data only)
@@ -72,13 +74,14 @@ Shotei-Sushiya/
 ├── tools/                      # DEVELOPER ART & BUILD PIPELINE UTILITIES
 │   ├── slice_fisherman_sheet.py # Offline sprite cutting & index generator tool
 │   ├── slice_settings_sheet.py  # Slicing pipeline for Settings UI into generated_assets/ui
+│   ├── check_scene1_cleanup.py  # Before/after mask, story, and saved-data verification
 │   └── check_about.py           # Verification harness & visual previews for About screen
 │
 ├── assets/                     # MEDIA ASSETS
 │   ├── data/                   # Hand-authored level data (collision rectangles, as JSON)
 │   ├── audio/                  # BGM tracks, sound effects, animalese voice library
 │   ├── characters/             # Shōtei, Postman, Captain Hook, Barn Keeper, Parents, Cattle/Chickens, team/ developer portraits
-│   ├── backgrounds/            # Restaurant, Momoshima Coast, Farm & Barn, Kitchen Counter, about-restaurant
+│   ├── backgrounds/            # Restaurant, Momoshima Coast, Farm & Barn, Kitchen Counter, scene1
 │   ├── items/                  # Ingredients (Fish, Mythical Fish, Rice, Egg, Veg, Beef), Dishes, Tools
 │   └── fonts/                  # Display faces bundled with the game (e.g. PixelifySans, SIL OFL)
 │
@@ -98,6 +101,49 @@ Shotei-Sushiya/
 ---
 
 ## 4. Shared Systems & Component Specifications
+
+### Shared speaking dialogue presentation
+
+`ui/dialogue_box.py` uses a centered 1440-pixel-wide parchment panel raised
+115 pixels above the canvas bottom, with a layered timber frame, brass accents,
+and a separate speaker nameplate. Body text is 24-point with 44-pixel line
+spacing. Complete messages are word-wrapped once using actual font metrics;
+cached `arcade.Text` objects reveal each line at fixed positions to prevent
+overlap or changing word positions during typewriter playback. Panel height
+expands for additional lines. Choice labels have larger text and measured
+widths, and their mouse hit areas follow the displayed rows.
+
+### Scene 1 perimeter and manual obstacles
+
+Scene 1 keeps view lifecycle, input, story progression, boat/postman movement,
+and effect orchestration in `scenes/scene1_restaurant.py`. Its narrative content
+is defined in `scenes/scene1_story.py`; delivery sprite-sheet slicing is in
+`scenes/scene1_art.py`. These helpers remain scene-specific, while shared engine
+mechanics remain in `core/` and reusable UI remains in `ui/`.
+
+`Backdrop._outline_mask()` handles polygon rasterization separately from the
+colour-derived movement branch. Old restaurant cliff/pond rectangle tuning has
+been removed; farm and fishing masks retain their existing configuration.
+`tools/check_scene1_cleanup.py --baseline` captures collision-array hashes,
+saved obstacle/outline file hashes, and both character story variants before a
+refactor; running it without the flag compares them and exercises rendering and
+delivery cancellation/resumption. Its snapshot is kept in `generated_assets/`.
+
+`RestaurantBackdrop` uses `assets/data/scene1_outline.json` as its explicit
+outer walkable perimeter and named `blocked_regions` polygons for cliff
+faces, ponds, the stream, both waterfalls, and water below the dock. The
+outline includes the island shore, beach, and dock; offshore rocks are excluded.
+The bridge and both stair routes remain open. Points use image coordinates (y down) at
+the JSON reference size and follow the same cover/center-crop transform as
+the backdrop. The shared `Backdrop.LAND_OUTLINE` option rasterizes this
+polygon instead of using colour-derived water/cliff masks for movement.
+Colour detection remains available for water effects; other scenes retain
+their existing movement masks.
+
+Press **F1** in Scene 1 to see the blocked exterior. Use **F4** to add smaller
+obstacles (buildings, trees, rocks, and props) in
+`assets/data/scene1_obstacles.json`. Existing editor rectangles are preserved
+and retain their current blocked/walkable override behavior.
 
 ### 4.1. Global Constants & Path Resolution (`core/constants.py`)
 All global settings and system-independent file paths are defined here:
@@ -126,7 +172,7 @@ SCREEN_WIDTH = 1920
 SCREEN_HEIGHT = 1080  # Fixed virtual canvas (art, masks & coordinate space)
 WINDOW_WIDTH = 1280
 WINDOW_HEIGHT = 720   # Fixed window size (resizable=False, just like scene2)
-SCREEN_TITLE = "AuraTable: Shōtei Sushiya"
+SCREEN_TITLE = "Shōtei Sushiya"
 FPS = 60
 TEX_SCALE = 6
 
@@ -279,7 +325,7 @@ Slanted hit areas stay fixed while card artwork animates. Characters are aligned
 by their feet so expressive gestures do not shift their bodies sideways.
 `ui/showcase.py` draws the wooden frames, parchment, brass corners and angled
 banners, reusing texture regions from the Settings board. The supplied restaurant
-illustration is stored in `assets/backgrounds/about-restaurant.png` and shown on
+illustration is stored in `assets/backgrounds/scene1.png` and shown on
 The Game tab.
 
 Permanent reference sheets live in `assets/characters/team/*-clean.png`.
@@ -312,3 +358,17 @@ idle and game previews into `generated_assets/about-preview/` for visual checks.
 2. **Never Commit Media via Default Git:** Keep large raw video/heavy binary files out of the main repository, or configure Git LFS properly.
 3. **Keep `.venv/` and `generated_assets/` ignored:** Never push local virtual environments or runtime generated caches.
 4. **Merge to `main` via PR / Review:** Before merging scene branches into `main`, test scene transitions using the shared `GameState`.
+
+### Scene 1 delivery artwork
+
+The active boat sheet is the original `assets/characters/postman/postman-boat-sheet.png`. Scene 1 renders the combined boat and sailor at 75% scale, including empty-boat frames, and scales its hull and onboard jump anchors accordingly.
+
+`assets/characters/postman/postman-sheet.png` and `postman-boat-sheet.png` are permanent transparent source sheets. `scenes/scene1_art.py` slices and aligns them in memory with nearest-neighbour scaling. Scene 1 uses shared `core.animation.Clip` playback for rowing, standing up, and sitting down; separate jump frames follow an arc between boat and dock. The combined boat is shown only when the postman is aboard; the empty boat accompanies his dock interaction. Departure mirrors the rowing frames.
+
+Scene 1 also slices `assets/effects/boat-water-sheet.png` into six-frame bow, wake and docking clips in `scene1_art.py`. The scene draws sailing effects below the hull, mirrors them on departure, and plays the docking splash once. Shared `Clip` timing stops naturally with pause/editor/dialogue updates.
+
+Scene 1 waterfall overlays use `assets/effects/waterfall-sheet.png`. `scene1_art.py` extracts bright aqua/white highlights from the generated coloured matte and slices four six-frame clips with consistent bounds: small/tall flow and small/large foam. `scene1_restaurant.py` positions them over both painted waterfalls and advances shared `Clip` playback with environment effects. Existing mist and saved collision data are preserved.
+
+Shared player movement plays `assets/audio/footstep_grass.mp3` through `core/audio.py` on successful grounded steps at the walking stride cadence. Blocked movement, idle and jumping do not trigger footsteps. Short playback segments avoid a continuing walking loop during menus or dialogue and follow the Sound settings volume.
+
+`core/audio.py` provides reusable `LoopingSoundEffect` activity playback with explicit start/stop ownership. Scene 1 loops `assets/audio/boat_sail.mp3` during boat arrival/departure only, follows Sound volume, and stops on docking, pause, editor, presentations or leaving the scene.

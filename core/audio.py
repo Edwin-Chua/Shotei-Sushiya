@@ -16,6 +16,7 @@ play without cutting each other off).
 import os
 
 import arcade
+from core.constants import AUDIO_DIR
 
 from core.constants import (
     PROJECT_DIR,
@@ -294,10 +295,57 @@ class SoundEffect:
                 lambda dt: sound.stop(player), stop_after)
 
 
+class LoopingSoundEffect(SoundEffect):
+    """A cached effect with explicit playback ownership for scene activities."""
+
+    def __init__(self, path, volume):
+        super().__init__(path, volume)
+        self.player = None
+
+    def set_active(self, active):
+        if not active or self.level == 0:
+            self.stop()
+            return
+        sound = self.load()
+        if sound is None:
+            return
+        try:
+            if self.player is None or not self.player.playing:
+                self.player = sound.play(volume=self.level, loop=True)
+            else:
+                self.player.volume = self.level
+        except Exception:
+            self.silent = True
+            self.stop()
+
+    def stop(self):
+        if self.player is not None:
+            try:
+                self.sound.stop(self.player)
+            except Exception:
+                pass
+            self.player = None
+
+
+def create_boat_sail_sound():
+    """Scene-owned playback, using Arcade's cached audio source."""
+    return LoopingSoundEffect(str(AUDIO_DIR / 'boat_sail.mp3'), get_click_sound().volume)
+
+
 _CLICK = None
 _COLLECTED = None
 _WATER = None
 _RICE_MILL = None
+_FOOTSTEP = None
+
+
+def get_footstep_sound():
+    """Shared grass footsteps, following the existing Sound settings level."""
+    global _FOOTSTEP
+    if _FOOTSTEP is None:
+        _FOOTSTEP = SoundEffect(str(AUDIO_DIR / 'footstep_grass.mp3'), 35)
+    _FOOTSTEP.volume = round(get_click_sound().volume * 1)
+    return _FOOTSTEP
 
 
 def get_click_sound():

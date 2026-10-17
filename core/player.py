@@ -472,8 +472,10 @@ class DirectionalCharacter(arcade.Sprite):
         """Move along an input vector, turning to face where he is going.
         `can_stand(x, y)` says whether his boots may land on a spot.
         Returns True if he actually moved this frame."""
+        self._footstep_wait = max(0.0, getattr(self, '_footstep_wait', 0.0) - dt)
         self.is_walking = not (dx == 0 and dy == 0)
         if not self.is_walking:
+            self._footstep_wait = 0.0
             return False
         # Normalise, or holding W+D would be ~1.4x faster than W alone.
         length = math.hypot(dx, dy)
@@ -485,7 +487,12 @@ class DirectionalCharacter(arcade.Sprite):
         step = self.WALK_SPEED * dt
         for step_x, step_y in ((dx * step, dy * step), (dx * step, 0), (0, dy * step)):
             if (step_x or step_y) and self._step(step_x, step_y, can_stand):
+                if self.held != 'jump' and self._footstep_wait <= 0:
+                    from core.audio import get_footstep_sound
+                    get_footstep_sound().play(stop_after=0.24)
+                    self._footstep_wait = math.pi / 11.0
                 return True
+        self._footstep_wait = 0.0
         return False
 
     def _step(self, step_x, step_y, can_stand):

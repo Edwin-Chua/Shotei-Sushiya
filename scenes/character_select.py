@@ -218,8 +218,10 @@ class CharacterSelectScene(FrontScene):
         """Confirm character choice and launch the game scene."""
         self.state.character = self.who[self.picked]
         get_click_sound().play()
-        from scenes.playground import PlaygroundScene
-        self.window.show_view(PlaygroundScene(self.state))
+        # Imported here rather than at the top, like the title's own import of
+        # this screen: scene imports pull in the backdrop, voices and audio.
+        from scenes.scene1_restaurant import Scene1RestaurantScene
+        self.window.show_view(Scene1RestaurantScene(self.state))
 
     def on_mouse_motion(self, x, y, dx, dy):
         card = self._card_at(x, y)

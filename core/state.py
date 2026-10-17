@@ -5,9 +5,8 @@ Per docs/project_structure.md ss4.2: a single dataclass instance passed
 through all scenes, carrying complete inventory, story flags, and cooking
 stages. This is the one real GameState for the project going forward.
 
-The menu screens migrated in this task (TitleScene/SettingsScene/
-GuideScene) only touch state.music_volume and state.sfx_volume; every
-other field exists for scenes that have not been migrated yet.
+Scenes share this instance for inventory, delivery flags, character choice,
+and preferences; scene-local animation state remains in each view.
 """
 
 from dataclasses import dataclass, field

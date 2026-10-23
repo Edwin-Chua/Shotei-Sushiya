@@ -4,10 +4,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import arcade
-from main import GameWindow
-from core.state import GameState
-from scenes.main_menu import TitleScene
-from scenes.about import AboutScene
+from game.app.window import GameWindow
+from game.app.session import GameState
+from game.screens.title import TitleScene
+from game.screens.about import AboutScene
 
 
 def main():

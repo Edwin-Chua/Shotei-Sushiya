@@ -20,7 +20,7 @@ the artwork, or resized on the way out. The fix is to re-export it from the
 same source as assets/backgrounds/farm_island.png, same canvas size, with no
 scaling - hide every layer except the object and save.
 
-The measurement itself is OverlayLibrary.verify() in core/overlays.py, shared
+The measurement itself is OverlayLibrary.verify() in game/shared/world/overlays.py, shared
 with tools/match_overlays.py so the two cannot disagree about what "usable"
 means.
 
@@ -32,8 +32,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core.constants import FARM_BACKGROUND
-from core.overlays import OverlayLibrary
+from game.app.constants import FARM_BACKGROUND
+from game.shared.world.overlays import OverlayLibrary
 
 
 def report(library, name):

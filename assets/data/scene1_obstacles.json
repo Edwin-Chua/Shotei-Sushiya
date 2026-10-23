@@ -1,5 +1,5 @@
 {
-  "note": "Static obstacles for the farming island. Canvas pixels (1920x1080), y measured DOWNWARDS. Each object has a stable id; overlay art is attached to that id. Edited in game with F4 - see core/colliders.py.",
+  "note": "Static obstacles for the farming island. Canvas pixels (1920x1080), y measured DOWNWARDS. Each object has a stable id; overlay art is attached to that id. Edited in game with F4 - see game/shared/world/collision.py.",
   "colliders": [
     {
       "id": "fence-01",
@@ -326,15 +326,6 @@
       "bottom": 406
     },
     {
-      "id": "prop-37",
-      "kind": "prop",
-      "label": "prop 37",
-      "left": 1178,
-      "top": 556,
-      "right": 1270,
-      "bottom": 656
-    },
-    {
       "id": "prop-14",
       "kind": "prop",
       "label": "prop 14",
@@ -348,9 +339,9 @@
       "kind": "prop",
       "label": "prop 36",
       "left": 1297,
-      "top": 532,
+      "top": 533,
       "right": 1364,
-      "bottom": 570
+      "bottom": 571
     },
     {
       "id": "prop-07",
@@ -383,10 +374,10 @@
       "id": "prop-38",
       "kind": "prop",
       "label": "prop 38",
-      "left": 1436.0,
-      "top": 109.0,
-      "right": 1489.0,
-      "bottom": 288.0
+      "left": 1436,
+      "top": 109,
+      "right": 1489,
+      "bottom": 288
     },
     {
       "id": "prop-25",
@@ -497,15 +488,6 @@
       "bottom": 918
     },
     {
-      "id": "walkable-13",
-      "kind": "walkable",
-      "label": "walkable 13",
-      "left": 1142,
-      "top": 524,
-      "right": 1294,
-      "bottom": 673
-    },
-    {
       "id": "walkable-10",
       "kind": "walkable",
       "label": "walkable 10",
@@ -513,15 +495,6 @@
       "top": 719,
       "right": 1201,
       "bottom": 778
-    },
-    {
-      "id": "walkable-12",
-      "kind": "walkable",
-      "label": "walkable 12",
-      "left": 1178,
-      "top": 556,
-      "right": 1270,
-      "bottom": 656
     },
     {
       "id": "walkable-11",

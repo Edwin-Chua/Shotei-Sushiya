@@ -175,9 +175,9 @@ All effects must use elapsed time/delta time, have bounded lifetimes and counts,
 
 ## 9. Technical and integration requirements
 
-- Implement scene behavior in `scenes/scene1_restaurant.py` using Arcade's view lifecycle and the shared canvas/rendering helpers.
+- Implement scene behavior in `game/locations/restaurant/scene.py` using Arcade's view lifecycle and the shared canvas/rendering helpers.
 - Use the fixed **1920×1080 virtual canvas**, scaled by the application into its window/fullscreen display; hit testing must use the existing mouse-coordinate mapping.
-- Reuse `core/controls.py`, `core/player.py`, `core/npc.py`, `core/state.py`, `core/audio.py`, `core/voice.py`, and `ui/dialogue_box.py` where applicable.
+- Reuse `game/shared/player/controls.py`, `game/shared/player/character.py` and `game/shared/player/art.py`, `game/shared/world/npc.py`, `game/app/session.py`, `game/shared/audio.py`, `game/shared/dialogue/voice.py`, and `game/shared/dialogue/box.py` where applicable.
 - Use shared collision/foreground systems where suitable; scene-specific map coordinates and footprints remain scene data.
 - Reuse the shared pause/settings interface. Pause suspends story timers, player movement, boat movement, and effect simulation.
 - Keep source media under `assets/`; runtime-derived media belongs under ignored `generated_assets/`.
@@ -196,7 +196,7 @@ All effects must use elapsed time/delta time, have bounded lifetimes and counts,
 | `GameState.has_menu` | Ingredient checklist has been received. |
 | `GameState.inventory` | Shared food/progression inventory; do not grant ingredients during delivery. |
 
-The existing three delivery flags do not represent the full farewell/scene-completion lifecycle. If persistent revisit/save support requires an additional completion flag, define it explicitly in `core/state.py` and document it before integration. Do not treat receipt of the map alone as scene completion.
+The existing three delivery flags do not represent the full farewell/scene-completion lifecycle. If persistent revisit/save support requires an additional completion flag, define it explicitly in `game/app/session.py` and document it before integration. Do not treat receipt of the map alone as scene completion.
 
 ## 10. Asset requirements
 

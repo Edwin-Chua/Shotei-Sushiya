@@ -11,10 +11,11 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import arcade
-from core.art import FarmBackdrop, RestaurantBackdrop
-from core.state import GameState
-from main import GameWindow
-from scenes.scene1_restaurant import Scene1RestaurantScene
+from game.locations.farm.backdrop import FarmBackdrop
+from game.locations.restaurant.backdrop import RestaurantBackdrop
+from game.app.session import GameState
+from game.app.window import GameWindow
+from game.locations.restaurant.scene import Scene1RestaurantScene
 
 
 def digest(payload):

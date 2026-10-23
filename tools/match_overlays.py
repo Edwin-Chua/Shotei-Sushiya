@@ -16,7 +16,7 @@ Run this after exporting another tree overlay. For each PNG it:
   3. attaches it, if --write is given.
 
 The barn and the rice mill are skipped: their overlays are wired to footprints
-in code (scenes/farm_colliders.py), so this must not hand a building's art to a
+in code (game/locations/farm/colliders.py), so this must not hand a building's art to a
 tree collider that happens to sit on that building. The skip list is taken from
 the constants those two are declared in, so it cannot drift out of step.
 Everything else in the overlay folder is fair game.
@@ -30,10 +30,9 @@ from dataclasses import replace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core.colliders import FULL_MAP, TREE, ColliderLayer
-from core.constants import (BARN_OVERLAY, FARM_BACKGROUND,
-                            FARM_OBSTACLES_JSON, RICE_MILL_OVERLAY)
-from core.overlays import OverlayLibrary
+from game.shared.world.collision import FULL_MAP, TREE, ColliderLayer
+from game.app.constants import BARN_OVERLAY, FARM_BACKGROUND, FARM_OBSTACLES_JSON, RICE_MILL_OVERLAY
+from game.shared.world.overlays import OverlayLibrary
 
 # Whether art is a true copy of the map is decided by
 # OverlayLibrary.verify(), shared with tools/check_overlay.py.

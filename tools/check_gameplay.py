@@ -1,0 +1,109 @@
+"""Exercise relocated screens, pause navigation and locations with a real window.
+
+Run from the project root: python tools/check_gameplay.py
+Previews are written to generated_assets/architecture-preview/.
+"""
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import arcade
+
+from game.app.constants import GENERATED_DIR
+from game.app.session import GameState
+from game.app.window import GameWindow
+from game.locations.farm.barn import BarnInteriorScene
+from game.locations.farm.scene import FarmIslandScene
+from game.locations.restaurant.scene import Scene1RestaurantScene
+from game.screens.character_select import CharacterSelectScene
+from game.screens.guide import GuideScene
+from game.screens.settings import SettingsScene
+from game.screens.title import TitleScene
+from game.shared.journal.documents import MAP, MENU
+
+
+def check_pause(window, scene):
+    window.show_view(scene)
+    scene.on_key_press(arcade.key.ESCAPE, 0)
+    assert scene.pause.active
+    elapsed = scene.elapsed
+    feet = scene.character.feet
+    scene.on_update(0.25)
+    assert scene.elapsed == elapsed and scene.character.feet == feet
+    for choice, screen_type in ((scene.pause.SETTINGS, SettingsScene),
+                                (scene.pause.GUIDE, GuideScene)):
+        scene.pause._handle_choice(choice)
+        screen = window.current_view
+        assert isinstance(screen, screen_type)
+        assert screen.state is scene.state and screen.return_view is scene
+        screen.on_draw()
+        screen.on_key_press(arcade.key.ESCAPE, 0)
+        assert window.current_view is scene and scene.pause.active
+    scene.on_key_press(arcade.key.ESCAPE, 0)
+    assert not scene.pause.active
+    scene.on_key_press(arcade.key.W, 0)
+    scene.on_key_release(arcade.key.W, 0)
+    assert scene.controls.direction == (0, 0)
+
+
+def main():
+    window = GameWindow()
+    try:
+        out = Path(GENERATED_DIR) / "architecture-preview"
+        out.mkdir(parents=True, exist_ok=True)
+        state = GameState()
+        title = TitleScene(state)
+        window.show_view(title)
+        title.taken(title.START)
+        picker = window.current_view
+        assert isinstance(picker, CharacterSelectScene) and picker.state is state
+        picker.on_key_press(arcade.key.ENTER, 0)
+        restaurant = window.current_view
+        assert isinstance(restaurant, Scene1RestaurantScene) and restaurant.state is state
+        # Escape closes the active conversation first, preserving existing rules.
+        restaurant.on_key_press(arcade.key.ESCAPE, 0)
+        assert not restaurant.talking and not restaurant.pause.active
+        check_pause(window, restaurant)
+        for kind in (MAP, MENU):
+            restaurant._receive(kind)
+            restaurant._open_document(kind, scripted=False)
+            restaurant.on_update(0.1)
+            restaurant.on_draw()
+            restaurant.on_key_press(arcade.key.ESCAPE, 0)
+            assert restaurant.document is None and not restaurant.pause.active
+        restaurant.on_draw()
+        arcade.get_image().save(out / "restaurant.png")
+        restaurant._travel()
+        assert window.current_view is restaurant and restaurant.talking
+        restaurant._abort_presentation()
+
+        state.inventory.eggs = 2
+        farm = FarmIslandScene(state)
+        check_pause(window, farm)
+        farm.on_update(1 / 60)
+        farm.on_draw()
+        arcade.get_image().save(out / "farm.png")
+        farm._enter_barn()
+        barn = window.current_view
+        assert isinstance(barn, BarnInteriorScene) and barn.state is state
+        check_pause(window, barn)
+        barn.on_draw()
+        barn._leave()
+        assert isinstance(window.current_view, FarmIslandScene)
+        assert window.current_view.state is state and state.inventory.eggs == 2
+
+        returned_farm = window.current_view
+        returned_farm.on_key_press(arcade.key.ESCAPE, 0)
+        assert returned_farm.pause.active
+        returned_farm.pause._handle_choice(returned_farm.pause.QUIT)
+        assert isinstance(window.current_view, TitleScene)
+        assert window.current_view.state is state
+        print("PASS: title/character/restaurant, modal Escape, pause/settings/guide return, "
+              "documents, unavailable fishing destination, farm/barn, quit to title, shared state, rendering")
+    finally:
+        window.close()
+
+
+if __name__ == "__main__":
+    main()

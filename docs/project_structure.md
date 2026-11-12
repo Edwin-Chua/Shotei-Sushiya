@@ -15,9 +15,9 @@ To welcome her parents with an unforgettable feast (**Nigiri Sushi**, **Gyudon**
 
 ---
 
-## 2. Scene Allocation & Workload Matrix
+## 2. Scene Allocation & Planned Workload
 
-Each member has full ownership of one complete scene from start to finish:
+Each member owns one location package. The table below describes the planned coursework scope; it is not a completion checklist. Current implementation status is listed in section 3.
 
 | Scene | Member | Story Beat | Core Gameplay Mechanics | Special Effects (Visual & Audio) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -28,189 +28,218 @@ Each member has full ownership of one complete scene from start to finish:
 
 ---
 
-## 3. Project Directory Structure
+## 3. Current implementation status
 
-To eliminate Git merge conflicts and enforce shared mechanics across all 4 scenes, the project is organized into modular packages:
+This guide describes the code that exists in the repository after the feature/location reorganization.
+
+| Area | Current state |
+| --- | --- |
+| Front screens | Title, character selection, settings, guide, and About are implemented. |
+| Restaurant / Scene 1 | Opening story, postman delivery, documents, player exploration, effects, and departure interaction are implemented. Scene 1 remains in progress. |
+| Fishing / Scene 2 | Only the existing fishing backdrop configuration is present. `game.locations.fishing.scene` and `FishIslandScene` are not implemented in this checkout. Restaurant departure displays a message and stays in place. |
+| Farm / Scene 3 | Exploration, poultry/egg collection, crops, rice mill, and barn interior are implemented and accessible with the developer launcher. This is not yet connected through Scene 2. |
+| Kitchen / Scene 4 | Package and `KitchenScene` placeholder exist; gameplay and navigation are pending. |
+| Persistence | One in-memory `GameState` carries inventory and flags between views. Disk saves and restoration of local crop/story progress are not implemented. |
+
+## 4. Directory layout
+
+Code is organized by reusable feature and location. Package directories contain `__init__.py`; these are omitted below for readability.
 
 ```text
-Shotei-Sushiya/ 
-├── main.py                     # Application entry point (initializes window & TitleScene)
-├── .gitignore                  # Excludes .venv/, generated_assets/, __pycache__/
-│
-├── core/                       # SHARED REUSABLE ENGINE FOUNDATION
-│   ├── constants.py            # Window dimensions, tile scales, color palettes, paths
-│   ├── render.py               # Canvas camera scaling (1920x1080 -> 1280x720) & mouse unproject
-│   ├── audio.py                # Background music & sound effect managers
-│   ├── voice.py                # Animalese speech synthesizer (NumPy PCM resampler & WAV cache)
-│   ├── controls.py             # PlayerControls (WASD movement, Space hop, Q rod, E hold-interact)
-│   ├── player.py               # DirectionalCharacter (8-way animation, physics, shadow, sheet pipeline)
-│   ├── npc.py                  # Pure generic NPC entity base class (feet, footprint, range, shadow)
-│   ├── state.py                # GameState (@dataclass: full inventory, quest flags, day tracker)
-│   └── art.py                  # Digital Image Processing: collision masks, island backdrops
-│
-├── ui/                         # SHARED REUSABLE UI COMPONENTS
-│   ├── menu.py                 # Button column widget (Main menu, Back, in-game PauseOverlay)
-│   └── dialogue_box.py         # Typewriter dialogue box with choices, nameplate & HoldPrompt
-│
-├── scenes/                     # GAME SCENES & TESTING SANDBOX
-│   ├── main_menu.py            # Complete start menu: Title ("Shōtei Sushiya"), Settings, Guide
-│   ├── character_select.py     # Protagonist picker: Female (Shōtei) / Male (Iketei)
-│   ├── playground.py           # Reusable movement & interaction sandbox testbed
-│   ├── scene1_restaurant.py    # [Member 1] Intro restaurant, boat delivery, letter & parcel
-│   ├── scene2_fish_island.py   # [Member 2] Momoshima island, fishing & netting, Captain Hook
-│   ├── scene3_farm_island.py   # [Member 3] Farm island, rice station, coop & cattle quest
-│   └── scene4_kitchen.py       # [Member 4] Kitchen prep, Kama/Hangiri rice, 3-dish cooking & feast
-│
-├── tools/                      # DEVELOPER ART & BUILD PIPELINE UTILITIES
-│   └── slice_fisherman_sheet.py # Offline sprite cutting & index generator tool
-│
-├── assets/                     # MEDIA ASSETS
-│   ├── audio/                  # BGM tracks, sound effects, animalese voice library
-│   ├── characters/             # Shōtei, Postman, Captain Hook, Barn Keeper, Parents, Cattle/Chickens
-│   ├── backgrounds/            # Restaurant, Momoshima Coast, Farm & Barn, Kitchen Counter
-│   └── items/                  # Ingredients (Fish, Mythical Fish, Rice, Egg, Veg, Beef), Dishes, Tools
-│
-└── docs/                       # COURSEWORK DOCUMENTATION
-    ├── proposal.md             # Phase 1 Proposal
-    ├── srs.md                  # Software Requirements Specification
-    ├── analysis_and_breakdown.md
-    └── project_structure.md    # Architecture and design specification
+Shotei-Sushiya/
+├── main.py                         # Normal game launcher
+├── run_farm.py                     # Compatibility wrapper for dev.run_farm
+├── pyproject.toml                  # Project dependencies / uv configuration
+├── uv.lock
+├── requirements.txt
+├── game/
+│   ├── gameplay.py                 # Shared interactive-view setup
+│   ├── app/
+│   │   ├── window.py               # GameWindow, fullscreen, mouse conversion
+│   │   ├── render.py               # Virtual canvas camera helpers
+│   │   ├── navigation.py           # Settings/guide/title navigation
+│   │   ├── session.py              # GameState and Inventory
+│   │   └── constants.py            # Project paths, display, palette, assets
+│   ├── shared/
+│   │   ├── player/
+│   │   │   ├── character.py        # DirectionalCharacter movement/animation
+│   │   │   ├── controls.py         # WASD, actions, held-E bookkeeping
+│   │   │   └── art.py              # Sheet extraction, poses, texture cache
+│   │   ├── dialogue/
+│   │   │   ├── box.py              # Typewriter, speaker, choice presentation
+│   │   │   └── voice.py            # Character voices and WAV cache
+│   │   ├── pause/menu.py           # PauseOverlay with navigation callbacks
+│   │   ├── journal/documents.py    # Letter, map, ingredient checklist
+│   │   ├── world/
+│   │   │   ├── backdrop.py         # Generic map masks and animated surf
+│   │   │   ├── collision.py        # Collider types and JSON obstacle layers
+│   │   │   ├── overlays.py         # Foreground artwork and depth ordering
+│   │   │   └── npc.py              # Generic NPC entity
+│   │   ├── widgets/
+│   │   │   ├── menu.py             # Buttons, labels, panels, fallback scenery
+│   │   │   ├── collection.py       # Item collection banner
+│   │   │   └── sparkle.py
+│   │   ├── interaction.py          # HoldPrompt, shared by NPCs/doors/stations
+│   │   ├── art.py                  # Generic textures and image-mask helpers
+│   │   ├── audio.py                # Music, one-shot and looping effects
+│   │   ├── animation.py            # Clip and ActionSet
+│   │   └── particles.py            # ParticleField and RippleField
+│   ├── screens/
+│   │   ├── base.py                 # FrontScene
+│   │   ├── background.py           # Front-screen island background
+│   │   ├── title.py
+│   │   ├── character_select.py
+│   │   ├── settings.py
+│   │   ├── settings_art.py         # Runtime settings-sprite preparation
+│   │   ├── guide.py
+│   │   ├── about.py
+│   │   └── showcase.py             # About-screen artwork helpers
+│   └── locations/
+│       ├── restaurant/
+│       │   ├── scene.py            # Restaurant lifecycle, story orchestration,
+│       │   │                       # delivery movement, effects, interactions
+│       │   ├── story.py            # Dialogue and document beat definitions
+│       │   ├── art.py              # Postman, boat, waterfall sheet slicing
+│       │   └── backdrop.py         # Restaurant terrain configuration
+│       ├── fishing/
+│       │   └── backdrop.py         # Existing backdrop; gameplay is pending
+│       ├── farm/
+│       │   ├── scene.py            # Farm lifecycle and interaction coordination
+│       │   ├── barn.py             # Barn interior view
+│       │   ├── farming.py          # Crop state, growth, planting and harvest
+│       │   ├── animals.py          # Wandering poultry and egg cooldowns
+│       │   ├── colliders.py        # Farm-specific footprints/interaction zones
+│       │   ├── backdrop.py         # Farm terrain configuration
+│       │   └── art.py              # Egg collection artwork
+│       └── kitchen/
+│           └── scene.py            # KitchenScene placeholder; gameplay pending
+├── dev/
+│   ├── collider_editor.py          # F4 editor used by restaurant and farm
+│   └── run_farm.py                 # Direct farm launcher
+├── tools/
+│   ├── slice_settings_sheet.py     # CLI wrapper around settings_art
+│   ├── farm_grid.py                # Map reference grid
+│   ├── match_overlays.py           # Overlay matching utility
+│   ├── check_overlay.py            # Overlay alignment previews
+│   ├── check_scene1_cleanup.py     # Before/after Scene 1 regression snapshot
+│   ├── check_about.py              # About navigation and render checks
+│   └── check_gameplay.py           # Cross-screen/location navigation checks
+├── tests/
+│   └── test_architecture.py        # Imports, boundaries, paths, session isolation
+├── assets/                        # Authored media and saved level data
+│   ├── audio/
+│   ├── sound_effect/
+│   ├── backgrounds/
+│   ├── characters/
+│   ├── effects/
+│   ├── items/
+│   ├── fonts/
+│   └── data/
+├── generated_assets/              # Ignored runtime caches and check previews
+└── docs/
+    ├── project_structure.md        # This architecture/ownership guide
+    ├── gameplay_mechanics.md       # Detailed rendering and gameplay notes
+    └── Scene1_Req.md               # Restaurant requirements
 ```
 
----
+Existing media filenames and collision JSON paths are retained. Code packages and media directories do not need identical layouts: assets are already grouped by media type and referenced by path constants. Generated files remain outside source packages.
 
-## 4. Shared Systems & Component Specifications
+The fishing backdrop still uses its prototype collision coordinates and reports an empty walkable mask on the current canvas. It currently serves as menu artwork; its collision configuration needs tuning when fishing gameplay is integrated.
 
-### 4.1. Global Constants & Path Resolution (`core/constants.py`)
-All global settings and system-independent file paths are defined here:
-```python
-from pathlib import Path
+## 5. Ownership and dependency rules
 
-# =============================================
-# 1. FILE & DIRECTORY PATHS
-# =============================================
-ROOT_DIR = Path(__file__).resolve().parent.parent
+- **`app/`** owns application setup, navigation, settings/path constants, and the shared session.
+- **`shared/`** owns mechanics or interface components that can serve multiple locations. It may use `app.constants` and session data, but must not import a particular location, screen, tool, or development module.
+- **`screens/`** owns title/settings/guide/About and character selection. `FrontScene` supplies their common backdrop, music, canvas, and menu behavior.
+- **`locations/<name>/`** owns that location's rules, story, map configuration, and artwork preparation. A farm feature belongs here even if its implementation is generic enough to be reused later.
+- **`dev/`** contains the direct farm launcher and collider editor. The restaurant and farm explicitly import the editor to preserve F4 functionality.
+- **`tools/`** contains command-line utilities and graphics checks. Runtime code does not import these scripts; settings artwork generation lives in `screens/settings_art.py` and has a CLI wrapper.
 
-# Auto-detect 'assets' or legacy 'asset' directory
-_possible_assets = ROOT_DIR / "assets"
-ASSETS_DIR = _possible_assets if _possible_assets.exists() else (ROOT_DIR / "asset")
+Keep package `__init__.py` files lightweight. Import from the owning module rather than building large re-export files. Avoid circular imports; navigation uses deferred imports when it opens a destination screen.
 
-AUDIO_DIR = ASSETS_DIR / "audio"
-CHARACTERS_DIR = ASSETS_DIR / "characters"
-BACKGROUNDS_DIR = ASSETS_DIR / "backgrounds"
-ITEMS_DIR = ASSETS_DIR / "items"
+### Player, dialogue and pause
 
-# =============================================
-# 2. WINDOW & DISPLAY SETTINGS
-# =============================================
-SCREEN_WIDTH = 1920
-SCREEN_HEIGHT = 1080  # Fixed virtual canvas (art, masks & coordinate space)
-WINDOW_WIDTH = 1280
-WINDOW_HEIGHT = 720   # Fixed window size (resizable=False, just like scene2)
-SCREEN_TITLE = "AuraTable: Shōtei Sushiya"
-FPS = 60
-TEX_SCALE = 6
+All interactive views inherit `GameplayScene`. It creates the session reference, `PlayerControls`, elapsed clock, and `PauseOverlay`, and handles key releases. It connects pause actions to `app/navigation.py` callbacks so the reusable pause widget does not import screens.
 
-# =============================================
-# 3. COLOR PALETTE TOKENS (RGB Tuples)
-# =============================================
-WOOD_DARK = (58, 38, 24)
-INK_COLOR = (24, 20, 16)
-PARCHMENT_BG = (250, 246, 232)
-WHITE = (255, 255, 255)
-BLACK = (0, 0, 0)
+The base deliberately does not take over each scene's update loop. Locations still decide when to advance timers, animate the environment, move the player, and stop activity audio. Restaurant, farm, and barn use the same player implementation and texture cache; each creates its own character sprite and provides its own spawn/collision rules.
+
+`DialogueBox` owns presentation, typing, and choices. `voice.py` owns speech playback. Location code owns dialogue sequences, rewards, cancellation and story progression; restaurant story text remains in `restaurant/story.py`. A universal conversation runner has not been introduced.
+
+Input is offered to the active document/dialogue or local mode first, then the editor/pause overlay, then normal gameplay. Escape closes the active modal before it opens pause. Preserve each location's current precedence when adding features. The scene gates simulation while paused; music/UI can continue according to existing behavior. Key releases always reach shared controls, including while a modal is open.
+
+Current controls: WASD walks, Space hops, and holding E drives interaction prompts. Q toggles the rod in views that enable it. M and Tab/I open the restaurant map/checklist after receipt. Other scenes can reuse these documents but do not yet wire those shortcuts. F4 edits colliders; F1 shows the terrain mask in restaurant/farm; F11 or Alt+Enter toggles fullscreen globally.
+
+### State ownership
+
+Pass the same `GameState` object to the next view. It holds character choice, day, delivery flags, quest flags, inventory, and preference fields. Current Settings sliders update the shared audio managers; the preference fields are not a disk-save system.
+
+Keep sprites, active dialogue, boat timers, particles and held keys local to their owning scene/component. The existing farm-to-barn return creates a new farm view: inventory survives through `GameState`, but crop/local animation state is not restored. Persistent revisits need explicit location-state data as a separate feature; this structural refactor does not introduce it.
+
+## 6. Adding or changing a location
+
+1. Put the view in `game/locations/<name>/scene.py`, inheriting `GameplayScene`.
+2. Keep story content and map/art configuration alongside it. Extract a component when it has an independent responsibility; avoid files that merely hold arbitrary chunks of a scene.
+3. Use `shared.player` and `shared.dialogue` rather than copying movement or textbox code. Feed key presses to the active modal first, and draw pause last.
+4. Use the inherited session and controls. Preserve current freeze/audio behavior in the update loop and stop owned looping effects when leaving the view.
+5. Pass `self.state` during travel. Restaurant currently looks for `game.locations.fishing.scene.FishIslandScene`; implementing that contract enables its destination.
+6. Add a developer launcher if needed, then exercise normal transitions and pause/settings return before integration.
+
+Restaurant delivery/effects and farm station orchestration remain in their scene classes. They can be extracted into owned components incrementally as those mechanics change; the folder migration does not claim those classes are fully decomposed.
+
+## 7. Running and verifying
+
+Run commands from the repository root with the project environment activated (or prefix Python commands with `uv run`). On Windows the existing interpreter is `.venv\Scripts\python.exe`.
+
+```powershell
+python main.py
+python -m dev.run_farm
+# Existing shortcut still works:
+python run_farm.py
+
+python -m unittest discover -s tests -v
+python tools/check_gameplay.py
+python tools/check_about.py
 ```
 
-### 4.2. Shared Game State (`core/state.py`)
-A single `@dataclass` instance is passed through all scenes, carrying complete inventory, story flags, and cooking stages:
-```python
-from dataclasses import dataclass, field
+Before another behavior-preserving refactor, capture a fresh baseline, then compare after editing:
 
-@dataclass
-class Inventory:
-    # Scene 2 (Momoshima Fishing Island)
-    sushi_fish: int = 0         # Standard catch for the sushi counter
-    mythical_fish: int = 0      # Rare rainbow fish traded to Captain Hook
-    boat_ticket: bool = False   # Ticket received from Captain Hook
-    
-    # Scene 3 (Farming Island)
-    paddy_rice: int = 0         # Raw harvested paddy
-    processed_rice: int = 0     # Processed rice from the station
-    vegetables: int = 0         # Harvested farm vegetables
-    eggs: int = 0               # Collected from the chicken coop
-    beef: int = 0               # Reward from the barn keeper
-    
-    # Scene 4 (Culinary Preparations & Completed Dishes)
-    hangiri_cooled_rice: bool = False
-    sashimi_slices: int = 0
-    dish_nigiri_sushi: int = 0
-    dish_gyudon: int = 0
-    dish_fried_rice: int = 0
-
-@dataclass
-class GameState:
-    character: str = "female"       # 'female' (Shōtei) or 'male'
-    day: int = 1
-    
-    # Scene 1 Story Progression
-    has_letter: bool = False        # Received family letter
-    has_map: bool = False           # Received archipelago map
-    has_menu: bool = False          # Received recipe checklist
-    
-    # Scene 2 & 3 Island Progression
-    captain_unlocked: bool = False  # Traded ticket with Captain Hook
-    cattle_cared: bool = False      # Fed and brushed cattle for Barn Keeper
-    
-    # Full Inventory
-    inventory: Inventory = field(default_factory=Inventory)
-    
-    # Audio Settings
-    music_volume: float = 0.7
-    sfx_volume: float = 0.8
+```powershell
+python tools/check_scene1_cleanup.py --baseline
+# Make the intended changes, then:
+python tools/check_scene1_cleanup.py
 ```
 
-### 4.3. Digital Image Processing Engine (`core/art.py`)
-Extracts the assignment's digital image processing techniques so all scenes can reuse them:
-* `key_checkerboard(path)`: Replaces baked checkerboard pixels with genuine transparent alpha.
-* `IslandBackdrop`: Analyzes background images to generate collision and water masks.
-* `procedural_fallbacks`: Creates pixel art textures with Pillow when art files are missing.
+The baseline records restaurant/farm collision arrays, saved Scene 1 collision files, and both character story variants. It also exercises rendering, delivery cancellation/resumption, and idempotent document receipt. Graphics checks require a working desktop/OpenGL context and may play game audio; they do not start the interactive event loop indefinitely.
 
-### 4.4. Universal Player Controls (`core/controls.py`)
-Standardizes 8-way movement and input buffering across all top-down exploration scenes:
-* <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd>, <kbd>D</kbd>: 8-directional movement with vector normalization.
-* <kbd>Space</kbd>: Hop / Jump obstacle.
-* <kbd>E</kbd> or <kbd>Enter</kbd>: Interact with NPCs, items, or doors.
-* <kbd>Q</kbd>: Action toggle (Equip / Unequip tool: Rod, Sickle, or Hand Fan).
-* <kbd>Tab</kbd> / <kbd>I</kbd>: Toggle on-screen Ingredient Checklist HUD.
+Generated previews are in `generated_assets/about-preview/` and `generated_assets/architecture-preview/`. A check passing verifies the paths it exercises, not every gameplay outcome or future scene integration.
 
-### 4.5. Character Dialogue with Animalese Voice (`ui/voice.py` & `ui/dialogue_box.py`)
-Provides animated typewriter text combined with procedural speech blips:
-* Each character has a distinct vocal pitch:
-  * **Shōtei (Protagonist):** Bright, high pitch (`1.25`)
-  * **Postman:** Friendly, medium pitch (`1.05`)
-  * **Captain Hook:** Deep, grizzled pitch (`0.70`)
-  * **Barn Keeper:** Warm, earthy pitch (`0.90`)
-  * **Parents:** Gentle, mature pitch (`0.95` – `1.15`)
+## 8. Migration reference
 
-### 4.6. Base Scene Architecture (`scenes/base_scene.py`)
-Every interactive scene inherits from `BaseScene` (an extension of `arcade.View`), ensuring consistent lifecycle hooks and transition support:
-```python
-import arcade
+| Previous location | Current owner |
+| --- | --- |
+| `main.py:GameWindow` | `game/app/window.py` |
+| `core/state.py` | `game/app/session.py` |
+| `core/constants.py`, `core/render.py` | `game/app/constants.py`, `game/app/render.py` |
+| `core/player.py` | `game/shared/player/character.py` and `art.py` |
+| `core/controls.py` | `game/shared/player/controls.py` |
+| `core/voice.py`, `ui/dialogue_box.py` | `game/shared/dialogue/`; HoldPrompt is `game/shared/interaction.py` |
+| `core/art.py` | `game/shared/art.py`, `game/shared/world/backdrop.py`, location `backdrop.py` files, farm `art.py` |
+| `core/colliders.py`, `core/overlays.py`, `core/npc.py` | `game/shared/world/` |
+| `core/audio.py`, `core/animation.py`, `core/particles.py` | Corresponding modules in `game/shared/` |
+| `core/farming.py`, `core/animals.py` | `game/locations/farm/` |
+| `ui/menu.py` | `game/shared/widgets/menu.py`, `game/shared/pause/menu.py`, `game/screens/background.py` |
+| `ui/document_popup.py` | `game/shared/journal/documents.py` |
+| `ui/collection_popup.py`, `ui/sparkle.py` | `game/shared/widgets/` |
+| `ui/showcase.py` | `game/screens/showcase.py` |
+| `ui/collider_editor.py` | `dev/collider_editor.py` |
+| `scenes/main_menu.py` | `game/screens/base.py`, `title.py`, `settings.py`, `guide.py` |
+| `scenes/character_select.py`, `scenes/about.py` | `game/screens/` |
+| `scenes/scene1_*.py` | `game/locations/restaurant/` |
+| `scenes/farm_*.py`, `scenes/barn_interior.py` | `game/locations/farm/` |
 
-class BaseScene(arcade.View):
-    def __init__(self, state):
-        super().__init__()
-        self.state = state
-        self.elapsed = 0.0
+Old `core`, `ui`, and `scenes` Python modules are removed; update imports when merging older teammate branches. Class names and the public `main.py` / `run_farm.py` launch commands are retained.
 
-    def transition_to(self, next_scene_class):
-        """Executes an Iris wipe transition to the next stage."""
-        self.window.show_view(next_scene_class(self.state))
-```
-
----
-
-## 5. Coursework Assessment Criteria Alignment
+## 9. Coursework Assessment Criteria Alignment
 
 | Rubric Component | Max Marks | Targeted Implementation in this Architecture |
 | :--- | :---: | :--- |
@@ -220,7 +249,7 @@ class BaseScene(arcade.View):
 
 ---
 
-## 6. Git Workflow Guidelines for the Team
+## 10. Git Workflow Guidelines for the Team
 
 1. **Branch-Per-Member:** Each member works on their designated branch (`feat/scene1-intro`, `feat/scene2-fishing`, `feat/scene3-farm`, `feat/scene4-kitchen`).
 2. **Never Commit Media via Default Git:** Keep large raw video/heavy binary files out of the main repository, or configure Git LFS properly.

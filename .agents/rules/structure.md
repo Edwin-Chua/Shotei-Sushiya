@@ -2,6 +2,11 @@
 trigger: always_on
 ---
 
+<!--
+  MIRROR: this file is kept in sync with `.kiro/steering/structure.md`
+  (used by Kiro). Edit both when the rules change.
+-->
+
 # Project Structure Guidelines & Source of Truth
 
 ## 1. Architecture Source of Truth (`docs/project_structure.md`)

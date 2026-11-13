@@ -1,0 +1,230 @@
+# Scene 4 — Visual assets
+
+Everything the kitchen scene shows, where each file goes, and how to make the ones that do not exist yet. Audio is in [audio_needed.md](audio_needed.md). The design reasons are in [proposal.md](proposal.md) §7 and §12.
+
+**How to use this list**
+
+1. Generate an asset with its prompt. Attach the listed reference images; they are what keeps the style consistent.
+2. Save it at the **exact path** shown, as a PNG with real transparency (RGBA), unless the entry says otherwise.
+3. Run `python -m dev.run_kitchen`. The asset manifest picks the file up automatically. Until a file exists, the game draws a simple stand-in, so nothing is blocked.
+4. Tick the **Status** column. Phase 18 does the final size, anchor and slicing tuning for everything delivered.
+
+**Rules for every image**
+
+- **Pixel art** with crisp edges, matching `assets/items/kitchen/*.png` and `assets/backgrounds/kitchen.jpg`: chunky clusters, 1–2 px dark brown outline, warm palette, light from the top-left, slightly elevated three-quarter view.
+- **Real transparency** for sprites and sheets — not a painted checkerboard and not white. If a generator bakes a checkerboard, keep the file anyway; the game has a checkerboard-keying helper (`key_checkerboard`) as a fallback.
+- **No text** inside images (labels, logos, numbers). The game draws all text itself.
+- **Size:** any size is fine. The code trims transparent margins and scales with nearest-neighbour. Typical generator sizes are 1024×1024 (props) and 1536×1024 (sheets, backdrops).
+- **Sheets:** equal cells, generous transparent gaps, no grid lines or numbers. The character must stay the same size and stand on the same baseline in every cell.
+
+---
+
+## A. Already in the repo (reused as they are)
+
+| Path | Used for |
+| --- | --- |
+| `assets/backgrounds/kitchen.jpg` | The walkable kitchen |
+| `assets/items/kitchen/kama.png` | Kama, closed (cooking) |
+| `assets/items/kitchen/hangiri.png` | Hangiri tub |
+| `assets/items/kitchen/ohitsu.png` | Ohitsu, closed |
+| `assets/items/kitchen/pan.png` | Fried-rice pan (its spatula suits tossing) |
+| `assets/items/kitchen/cutting_board.png` | Map and HUD icon only (the knife is baked in, so the slicing panel uses a board painted into its backdrop) |
+| `assets/items/kitchen/beef.png` | Pantry icon (beef) |
+| `assets/items/kitchen/beef_slice.png` | Plate of raw slices in the gyudon panel |
+| `assets/items/kitchen/{salmon,red_tuna,white_tuna}_slices.png` | Result of slicing each fish; salmon also as the pantry fish icon |
+| `assets/items/kitchen/{salmon,red_tuna,white_tuna}_sushi.png` | Finished nigiri pieces |
+| `assets/items/kitchen/gyudon.png` | Finished gyudon |
+| `assets/items/kitchen/fried_rice.png` | Finished fried rice |
+| `assets/items/animal/egg.png` | Egg (gyudon, fried rice, pantry icon) |
+| `assets/items/plant/rice.png` | Rice sack (kama panel, pantry icon) |
+| `assets/items/plant/{carrot,onion,corn}.png` | Fried-rice vegetables (they burst into dice) |
+| `assets/characters/team/*-poses.png` | Credits portraits |
+| `assets/items/settings_component.jpg` (via `game/screens/showcase.py`) | Wood-and-parchment frames for panels and the scorecard, if the slicing fits |
+| `assets/fonts/PixelifySans-Bold.ttf` | All in-game text |
+
+---
+
+## B. Must have (25)
+
+### B1. Close-up backdrops (3)
+
+All three: landscape 3:2 (e.g. 1536×1024), saved as PNG or JPG (no transparency needed). The game crops a little from the top and bottom to fit 16:9, so keep important things in the middle. Attach `assets/backgrounds/kitchen.jpg` as the style reference.
+
+| ID | Path | Status |
+| --- | --- | :-: |
+| BG-RICE | `assets/backgrounds/kitchen_closeup_rice.png` | ☐ |
+| BG-COUNTER | `assets/backgrounds/kitchen_closeup_counter.png` | ☐ |
+| BG-STOVE | `assets/backgrounds/kitchen_closeup_stove.png` | ☐ |
+
+**BG-RICE** — used by the Kama and Hangiri visits.
+```text
+Use case: style-matched game background. Asset: a close-up pixel-art BACKGROUND for a cooking-minigame panel in the cosy Japanese restaurant game Shōtei Sushiya. Attached reference: kitchen.jpg — match its EXACT pixel-art style, palette, wood textures and warm lighting. Landscape 3:2 canvas; the game crops a little from the top and bottom, so keep everything important in the middle band. View: close and slightly elevated, looking down at a worktop as if standing in front of it. Scene: a wooden rice-station bench. A warm cedar worktop fills the lower two-thirds. Slightly LEFT of centre, a small cast-iron single gas burner is set into the worktop with a round black grate (a rice pot will be placed on it by the game); the burner's front edge has room for one round brass dial knob below it. The rest of the worktop is clear, flat and evenly lit. Back wall: pale shoji paper panels between dark wood beams; a few hanging bamboo ladles only in the far top corners. Soft afternoon light from the left. No pots, no food, no rice, no people, no hands, no text, no letters, no UI, no watermark. Crisp pixel art, no blur, no painterly or photographic rendering.
+```
+
+**BG-COUNTER** — used by the Slice and Mould steps.
+```text
+Use case: style-matched game background. Asset: a close-up pixel-art BACKGROUND for a cooking-minigame panel in the cosy Japanese restaurant game Shōtei Sushiya. Attached reference: kitchen.jpg — match its EXACT pixel-art style, palette, wood textures and warm lighting. Landscape 3:2 canvas; keep everything important in the middle band. View: close and slightly elevated, looking down at a sushi counter as if standing behind it as the chef. Scene: a long pale hinoki-wood counter top filling the lower three-quarters. In the centre-left lies a LARGE EMPTY light-wood cutting board, completely clear (no knife, no food). The right third of the counter is clear for a serving board. Along the far edge only: a wooden knife block (handles only), a tiny dish of pickled ginger, a rolled bamboo sushi mat. Back wall of dark wood with the bottom edge of an indigo noren curtain along the very top. Warm lantern light. No food on the board, no knife on the board, no people, no hands, no text, no letters, no UI, no watermark. Crisp pixel art, no blur.
+```
+
+**BG-STOVE** — used by the Gyudon and Fried Rice visits.
+```text
+Use case: style-matched game background. Asset: a close-up pixel-art BACKGROUND for a cooking-minigame panel in the cosy Japanese restaurant game Shōtei Sushiya. Attached reference: kitchen.jpg — match its EXACT pixel-art style, palette and warm lighting; the stove matches the steel range in the reference. Landscape 3:2 canvas; keep everything important in the middle band. View: close and slightly elevated, looking down at a cooking range as if standing in front of it. Scene: a dark brushed-steel stove top with ONE large gas burner and black cast-iron grate in the CENTRE (a pan will be placed on it by the game), two round knobs on the front lip. Clear steel or wooden counter space on the left and right of the burner for ingredient bowls. Behind: a backsplash of small cream ceramic tiles, a hanging rail with one ladle and one spatula only in the top corners. Warm light, faint soot near the burner. No pan, no pot, no food, no people, no hands, no text, no letters, no UI, no watermark. Crisp pixel art, no blur.
+```
+
+### B2. Characters and emotes (3)
+
+| ID | Path | Layout | Status |
+| --- | --- | --- | :-: |
+| CH-MUM | `assets/characters/parents/mum_sheet.png` | 3 columns × 2 rows | ☐ |
+| CH-DAD | `assets/characters/parents/dad_sheet.png` | 3 columns × 2 rows | ☐ |
+| FX-EMOTES | `assets/effects/kitchen/emotes.png` | 3 columns × 2 rows | ☐ |
+
+Columns are **idle**, **eating** and **happy**; rows are **frame A** and **frame B**. Attach `assets/characters/female_fisher_man/female_fisher_man.png` (the player sheet — style, proportions, outline) and `assets/backgrounds/kitchen.jpg` (so they fit the dining table and cushions).
+
+**CH-MUM**
+```text
+Use case: style-matched character sprite sheet. Asset: a pixel-art SPRITE SHEET of one seated NPC for the cosy Japanese restaurant game Shōtei Sushiya. Reference image 1 is the player character sheet — match its EXACT pixel-art style, outline weight, head size, body proportions and palette; the player is this woman's child, so give her the same warm brown hair colour. Reference image 2 shows the restaurant's low dining table and floor cushions. Character: MUM, a kind woman in her early 50s, warm brown hair in a neat low bun, gentle smile, plum-purple yukata with a cream obi. Pose: kneeling in seiza (sitting on her heels), seen from the same elevated three-quarter angle as the player sheet, body turned to face FRONT-LEFT towards a low table in front of her (do NOT draw the table or a cushion). Layout: exactly 3 columns x 2 rows, six equally sized cells, generous transparent separation, no grid lines, no numbers. Column 1 = IDLE: row 1 hands resting on her lap; row 2 the same with shoulders slightly raised (a breathing frame). Column 2 = EATING: row 1 holding chopsticks raised to her mouth; row 2 chewing with chopsticks lowered and eyes happily closed. Column 3 = HAPPY: row 1 hands clasped together in delight with a big smile; row 2 both hands raised a little, eyes closed, beaming. Same size, same position and the same seat baseline in every cell; the body must not drift between cells. TRUE transparent alpha background. No cushion, no table, no floor, no shadow, no text, no other characters. Crisp pixel art, no blur. A clean usable RGBA sprite sheet, not a presentation mockup.
+```
+
+**CH-DAD**
+```text
+Use case: style-matched character sprite sheet. Asset: a pixel-art SPRITE SHEET of one seated NPC for the cosy Japanese restaurant game Shōtei Sushiya. Reference image 1 is the player character sheet — match its EXACT pixel-art style, outline weight, head size, body proportions and palette; the player is this man's child. Reference image 2 shows the restaurant's low dining table and floor cushions. Character: DAD, a cheerful man in his mid 50s, short greying dark-brown hair, round wire glasses, neat short stubble, a navy jinbei (two-piece summer kimono-style outfit). Pose: kneeling in seiza (sitting on his heels), seen from the same elevated three-quarter angle as the player sheet, body turned to face FRONT-LEFT towards a low table in front of him (do NOT draw the table or a cushion). Layout: exactly 3 columns x 2 rows, six equally sized cells, generous transparent separation, no grid lines, no numbers. Column 1 = IDLE: row 1 hands resting on his knees; row 2 the same with shoulders slightly raised (a breathing frame). Column 2 = EATING: row 1 holding a rice bowl and chopsticks raised to his mouth; row 2 chewing with eyes closed, bowl lowered. Column 3 = HAPPY: row 1 a grinning thumbs-up; row 2 one hand on his belly, laughing. Same size, same position and the same seat baseline in every cell; the body must not drift between cells. TRUE transparent alpha background. No cushion, no table, no floor, no shadow, no text, no other characters. Crisp pixel art, no blur. A clean usable RGBA sprite sheet, not a presentation mockup.
+```
+
+**FX-EMOTES** — attach `assets/items/kitchen/gyudon.png` as a style reference.
+```text
+Use case: style-matched game UI icons. Asset: a pixel-art EMOTE ICON SHEET for the cosy Japanese restaurant game Shōtei Sushiya, in the same crisp pixel-art style and outline weight as the attached reference. Layout: exactly 3 columns x 2 rows, six equally sized square cells, generous transparent separation, no grid lines, no numbers. Each cell is a small white rounded speech bubble with a dark outline and a short tail at the bottom-left, all bubbles the same size and position, containing: row 1 — (1) a red heart, (2) an orange exclamation mark, (3) three grey dots; row 2 — (4) a tiny steaming bowl of white rice, (5) a blue music note, (6) a light-blue sweat drop. TRUE transparent alpha background outside the bubbles. No text, no letters, no shadow. Crisp pixel art, no blur.
+```
+
+### B3. Rice tools (7)
+
+Attach `assets/items/kitchen/kama.png`, `assets/items/kitchen/ohitsu.png` and `assets/items/kitchen/hangiri.png` as style references. Square canvas.
+
+| ID | Path | Status |
+| --- | --- | :-: |
+| RT-KAMA-OPEN | `assets/items/kitchen/kama_open.png` | ☐ |
+| RT-KAMA-LID | `assets/items/kitchen/kama_lid.png` | ☐ |
+| RT-SHAMOJI | `assets/items/kitchen/shamoji.png` | ☐ |
+| RT-UCHIWA | `assets/items/kitchen/uchiwa.png` | ☐ |
+| RT-VINEGAR | `assets/items/kitchen/vinegar_bottle.png` | ☐ |
+| RT-OHITSU-OPEN | `assets/items/kitchen/ohitsu_open.png` | ☐ |
+| RT-OHITSU-LID | `assets/items/kitchen/ohitsu_lid.png` | ☐ |
+
+Every prop prompt uses the same frame; only the **Subject** line changes. Copy the block and replace `{SUBJECT}`:
+
+```text
+Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference images EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left, the same slightly elevated three-quarter view. Subject: {SUBJECT}. Single object only, centred, filling about 70% of a square canvas, generous transparent margin. TRUE transparent alpha background. No background, no table or floor, no cast shadow, no text, no letters, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering. A clean usable RGBA sprite, not a presentation mockup.
+```
+
+| ID | `{SUBJECT}` |
+| --- | --- |
+| RT-KAMA-OPEN | the SAME iron kama rice pot as reference kama.png but WITHOUT its wooden lid, so the round opening shows from above as a dark ellipse with a visible inner rim; keep exactly the same body shape, colours, flange and side handles |
+| RT-KAMA-LID | ONLY the wooden lid of reference kama.png: a thick round cedar lid with two raised wooden handle bars, the same planks and colours, seen from the same angle, nothing else |
+| RT-SHAMOJI | a flat wooden rice paddle (shamoji) of pale bamboo wood with a rounded paddle head and a straight handle, lying diagonally with the paddle head at the upper-left |
+| RT-UCHIWA | a round Japanese paper hand fan (uchiwa): cream washi paper face with a simple blue wave pattern, thin bamboo ribs visible, short bamboo handle pointing down-right |
+| RT-VINEGAR | a small glass bottle of sushi vinegar: clear glass, pale amber liquid, cork stopper, a plain cream paper label with NO writing, standing upright |
+| RT-OHITSU-OPEN | the SAME wooden ohitsu rice container as reference ohitsu.png but with its lid REMOVED, showing the hollow empty inside with light wooden staves and the same hoops |
+| RT-OHITSU-LID | ONLY the round flat wooden lid of reference ohitsu.png, the same wood and colours, seen from the same angle, nothing else |
+
+### B4. Fish and knife (4)
+
+Same prop prompt frame. Attach `assets/items/kitchen/salmon_slices.png`, `assets/items/kitchen/red_tuna_slices.png` and `assets/items/kitchen/white_tuna_slices.png` so the colours match the slices the blocks turn into.
+
+| ID | Path | `{SUBJECT}` | Status |
+| --- | --- | --- | :-: |
+| FI-SALMON | `assets/items/kitchen/salmon_block.png` | a rectangular block of raw salmon fillet for sashimi (saku): bright orange flesh with diagonal white fat lines matching reference salmon_slices.png, clean straight-cut edges, lying horizontally with the long side left-to-right, about twice as long as it is wide | ☐ |
+| FI-RED | `assets/items/kitchen/red_tuna_block.png` | a rectangular block of lean red tuna (akami saku): deep ruby-red glossy flesh with faint lighter grain lines matching reference red_tuna_slices.png, clean straight edges, lying horizontally, about twice as long as it is wide | ☐ |
+| FI-WHITE | `assets/items/kitchen/white_tuna_block.png` | a rectangular block of white tuna (albacore saku): pale pinkish-white flesh with soft lighter streaks matching reference white_tuna_slices.png, clean straight edges, lying horizontally, about twice as long as it is wide | ☐ |
+| FI-KNIFE | `assets/items/kitchen/knife.png` | a long thin Japanese sashimi knife (yanagiba): narrow single-edged steel blade with a bright edge highlight, plain light-wood handle with a dark collar, pointing diagonally with the BLADE TIP at the LOWER-LEFT and the handle at the upper-right | ☐ |
+
+### B5. Gyudon items (6)
+
+Same prop prompt frame. Attach `assets/items/kitchen/gyudon.png`, `assets/items/kitchen/pan.png`, `assets/items/kitchen/beef_slice.png` and `assets/items/animal/egg.png`.
+
+| ID | Path | `{SUBJECT}` | Status |
+| --- | --- | --- | :-: |
+| GY-PAN | `assets/items/kitchen/frying_pan_empty.png` | the SAME dark frying pan as reference pan.png but EMPTY: no spatula, nothing inside, the same handle pointing to the upper-right | ☐ |
+| GY-BEEF | `assets/items/kitchen/beef_slice_raw.png` | ONE single thin slice of raw marbled beef for gyudon, wavy and slightly folded, red meat with white fat marbling, lying flat, in the style of reference beef_slice.png but just one slice | ☐ |
+| GY-SAUCE | `assets/items/kitchen/sauce_jug.png` | a small ceramic pouring jug (katakuchi) with a lipped spout, glazed dark indigo with a cream rim, filled with dark brown sauce, spout pointing left | ☐ |
+| GY-SHELL | `assets/items/kitchen/eggshell_halves.png` | (sheet) exactly 2 columns x 1 row, two equal cells: left cell the LEFT half of a cracked brown chicken eggshell with a jagged top edge, open side facing right; right cell the RIGHT half, open side facing left; the egg colour of reference egg.png | ☐ |
+| GY-BOWL | `assets/items/kitchen/bowl_empty.png` | the SAME blue-and-white donburi bowl as reference gyudon.png but EMPTY, showing clean white glaze inside; keep the same outside pattern and the round cartouche shape on the front, with no readable text | ☐ |
+| GY-BOWL-RICE | `assets/items/kitchen/bowl_rice.png` | the SAME bowl as reference gyudon.png filled with a smooth mound of plain fluffy white steamed rice and no toppings, a few pixels suggesting grains | ☐ |
+
+### B6. Serving (2)
+
+Same prop prompt frame. Attach `assets/items/kitchen/salmon_sushi.png` and `assets/items/kitchen/gyudon.png`.
+
+| ID | Path | `{SUBJECT}` | Status |
+| --- | --- | --- | :-: |
+| SV-GETA | `assets/items/kitchen/sushi_geta.png` | an empty wooden sushi serving board (geta): a low rectangular pale-wood plank on two short feet, wide enough for three nigiri side by side, seen from the same angle | ☐ |
+| SV-TRAY | `assets/items/kitchen/tray.png` | an empty rectangular lacquered wooden serving tray (obon) in deep red-brown lacquer with a black rim, wide enough to carry three dishes, seen from the same angle | ☐ |
+
+---
+
+## C. Nice to have (8)
+
+Without these the game draws a code stand-in that already looks acceptable. Same prop prompt frame unless a full prompt is given.
+
+| ID | Path | `{SUBJECT}` or prompt | Stand-in without it | Status |
+| --- | --- | --- | --- | :-: |
+| N-SCOOP | `assets/items/kitchen/rice_scoop.png` | a square wooden measuring cup (masu) filled with raw white rice grains | Small wooden box shape | ☐ |
+| N-JUG | `assets/items/kitchen/water_jug.png` | a ceramic water pitcher with a pale celadon glaze, spout pointing left | Simple pitcher shape | ☐ |
+| N-WOK | `assets/items/kitchen/wok.png` | a round carbon-steel wok with one long wooden handle on the right and a dark seasoned interior | Existing `pan.png` | ☐ |
+| N-FLAME | `assets/effects/kitchen/flame_strip.png` | see the prompt below | Flame particles | ☐ |
+| N-STARS | `assets/items/kitchen/ui/stars.png` | see the prompt below | Drawn pixel stars | ☐ |
+| N-BADGES | `assets/items/kitchen/ui/badges.png` | see the prompt below | Round medals with a glyph | ☐ |
+| N-STAMP | `assets/items/kitchen/ui/rank_stamp.png` | see the prompt below | Drawn red double ring | ☐ |
+| N-ENDING | `assets/backgrounds/feast_ending.png` | see the prompt below | Night kitchen render | ☐ |
+
+**N-FLAME**
+```text
+Use case: game effect animation strip. Asset: a pixel-art GAS FLAME animation strip for the cosy restaurant game Shōtei Sushiya, crisp pixel art in the style of the attached reference. Layout: exactly 4 columns x 1 row, four equal tall cells, generous transparent separation, no grid lines. Each cell is the same small ring of gas-burner flames seen from a slightly elevated front view: blue flame bases, orange and yellow tips; the four frames flicker (tips move, heights vary slightly) but the base stays in exactly the same place and size. TRUE transparent alpha background. No burner, no pot, no text, no glow halo outside the flames. Crisp pixel art, no blur.
+```
+
+**N-STARS**
+```text
+Use case: game UI icons. Asset: a pixel-art STAR ICON SHEET for the cosy restaurant game Shōtei Sushiya, crisp pixel art with a 2 px dark outline. Layout: exactly 3 columns x 1 row, three equal square cells, generous transparent separation. Cell 1: an EMPTY star (dark outline, pale cream inside); cell 2: a FULL golden star with a small white highlight; cell 3: a tiny four-point white-gold sparkle. Same star size and position in cells 1 and 2. TRUE transparent alpha background. No text, no shadow, no blur.
+```
+
+**N-BADGES**
+```text
+Use case: game UI icons. Asset: a pixel-art BADGE MEDAL SHEET for the cosy Japanese restaurant game Shōtei Sushiya, crisp pixel art with a dark outline. Layout: exactly 2 columns x 2 rows, four equal square cells, generous transparent separation. Each cell is a round golden medal with a red ribbon tail, the same size and position, with a different emblem in the centre: (1) a black iron rice pot over small flames, (2) a sashimi knife, (3) an egg with a bright golden yolk, (4) a golden bowl of glowing fried rice with sparkles. TRUE transparent alpha background. No text, no letters, no numbers, no shadow, no blur.
+```
+
+**N-STAMP**
+```text
+Use case: game UI element. Asset: a pixel-art HANKO STAMP FRAME for the cosy Japanese restaurant game Shōtei Sushiya: a round red-ink seal impression with a thick double outer ring and slightly uneven ink texture, the centre EMPTY (the game writes the rank name inside), slightly tilted. Crisp pixel art. TRUE transparent alpha background. No text, no letters, no kanji, no shadow, no blur.
+```
+
+**N-ENDING** — attach `kitchen.jpg`, the two parent sheets and the player sheet.
+```text
+Use case: style-matched game illustration. Asset: a pixel-art ENDING ILLUSTRATION for the cosy Japanese restaurant game Shōtei Sushiya, matching the attached references exactly in style and character design. Landscape 16:9. Night inside the restaurant: warm paper lanterns glowing, the family kneeling around the low wooden dining table — Mum (brown hair bun, plum yukata), Dad (glasses, navy jinbei) and their child (the player character, long brown hair and brown wide-brim hat) — laughing together. On the table: a wooden board with three nigiri (salmon, red tuna, white tuna), a blue-and-white bowl of gyudon with an egg yolk, a plate of golden fried rice, cups of tea, steam rising. Cosy, warm, joyful. Leave the upper third calmer (the game scrolls credits over it). No text, no letters, no UI, no watermark. Crisp pixel art, no blur.
+```
+
+---
+
+## D. Made by script (nothing to generate)
+
+| What | Path | Made by | Phase |
+| --- | --- | --- | :-: |
+| Particle texture sheet: steam ×4, smoke ×4, spark ×3, droplet ×2, grain ×2, petal ×2, heart, glint ×2, cube, foam ×2, mote; 16×16 cells; palette sampled from `kitchen.jpg` | `assets/effects/kitchen/particles.png` + `particles.json` | `tools/make_kitchen_fx_textures.py` | 04 |
+| Front-piece overlays cut from the painting (counter, table, stove row, rice platforms) so the player can walk behind them | `assets/items/overlays/kitchen_*_overlay.png` | `tools/cut_kitchen_overlays.py` | 01 |
+| Rice ball, rice mound on the map hangiri, scrambled egg bits, egg white and yolk, diced vegetables, geta platter composite, tray composite, light pools, sunbeams | Drawn in code at run time | Kitchen `art.py` / `fx` | 06–15 |
+
+Both script outputs are committed as real assets. For the report, they count as procedurally generated textures.
+
+---
+
+## E. Delivery checklist
+
+| Group | Items | Delivered |
+| --- | --- | :-: |
+| Backdrops | BG-RICE, BG-COUNTER, BG-STOVE | 0 / 3 |
+| Characters | CH-MUM, CH-DAD, FX-EMOTES | 0 / 3 |
+| Rice tools | RT-KAMA-OPEN, RT-KAMA-LID, RT-SHAMOJI, RT-UCHIWA, RT-VINEGAR, RT-OHITSU-OPEN, RT-OHITSU-LID | 0 / 7 |
+| Fish | FI-SALMON, FI-RED, FI-WHITE, FI-KNIFE | 0 / 4 |
+| Gyudon | GY-PAN, GY-BEEF, GY-SAUCE, GY-SHELL, GY-BOWL, GY-BOWL-RICE | 0 / 6 |
+| Serving | SV-GETA, SV-TRAY | 0 / 2 |
+| Nice to have | N-SCOOP, N-JUG, N-WOK, N-FLAME, N-STARS, N-BADGES, N-STAMP, N-ENDING | 0 / 8 |
+
+When you add a generated file, note the tool, date and prompt in the asset folder (as `assets/characters/team/README.md` does) — useful evidence for the report.

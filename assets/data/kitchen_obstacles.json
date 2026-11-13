@@ -1,0 +1,86 @@
+{
+  "note": "Static obstacles for the Scene 4 kitchen. Canvas pixels (1920x1080), y measured DOWNWARDS. Small props only - the walls and large furniture are in kitchen_outline.json. Edited in game with F4 (CTRL+S saves); note that saving rewrites this note with ColliderLayer's generic text.",
+  "colliders": [
+    {
+      "id": "prop-railing-post",
+      "kind": "prop",
+      "label": "railing post",
+      "left": 92,
+      "top": 652,
+      "right": 122,
+      "bottom": 680
+    },
+    {
+      "id": "prop-lantern-post",
+      "kind": "prop",
+      "label": "lantern post",
+      "left": 364,
+      "top": 880,
+      "right": 404,
+      "bottom": 910
+    },
+    {
+      "id": "prop-tub-left",
+      "kind": "prop",
+      "label": "tub by the door",
+      "left": 406,
+      "top": 836,
+      "right": 504,
+      "bottom": 874
+    },
+    {
+      "id": "prop-tub-right",
+      "kind": "prop",
+      "label": "second tub",
+      "left": 510,
+      "top": 838,
+      "right": 600,
+      "bottom": 874
+    },
+    {
+      "id": "prop-stack-bottom",
+      "kind": "prop",
+      "label": "bowl stack, front",
+      "left": 892,
+      "top": 1016,
+      "right": 952,
+      "bottom": 1048
+    },
+    {
+      "id": "prop-jar-bottom",
+      "kind": "prop",
+      "label": "jar, front",
+      "left": 958,
+      "top": 1020,
+      "right": 1010,
+      "bottom": 1048
+    },
+    {
+      "id": "prop-jar-right-a",
+      "kind": "prop",
+      "label": "jar, front right",
+      "left": 1104,
+      "top": 936,
+      "right": 1154,
+      "bottom": 966
+    },
+    {
+      "id": "prop-jar-right-b",
+      "kind": "prop",
+      "label": "tall jar, front right",
+      "left": 1154,
+      "top": 912,
+      "right": 1200,
+      "bottom": 940
+    },
+    {
+      "id": "prop-stack-right",
+      "kind": "prop",
+      "label": "bowl stack, front right",
+      "left": 1198,
+      "top": 882,
+      "right": 1256,
+      "bottom": 910
+    }
+  ]
+}

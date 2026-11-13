@@ -1,0 +1,33 @@
+{
+  "note": "Scene 4 kitchen floor: the wooden floor and the entrance landing. Image pixels of assets/backgrounds/kitchen.jpg, y DOWN, at the reference size; the backdrop cover-crops them onto the 1920x1080 canvas (canvas_x = round(x*0.703125)-7, canvas_y = round(y*0.703125)). Walls, the rice platforms, the stove row and the right-hand shelves lie outside the perimeter; free-standing furniture is cut out as blocked_regions. Small props are edited with F4 in kitchen_obstacles.json.",
+  "reference_size": [2752, 1536],
+  "points": [
+    [66.8, 870.4], [177.8, 861.9], [355.6, 716.8], [586, 716.8],
+    [598.8, 731], [814.9, 574.6], [1073.8, 753.8], [1173.3, 699.7],
+    [1341.2, 576], [1361.1, 500.6], [1739.4, 500.6], [1739.4, 514.8],
+    [2225.8, 514.8], [2225.8, 995.6], [2348.1, 995.6], [2348.1, 1203.2],
+    [1932.8, 1203.2], [1932.8, 1245.9], [1867.4, 1245.9], [1437.9, 1493.3],
+    [860.4, 1248.7], [584.5, 1248.7], [564.6, 1294.2], [436.6, 1297.1],
+    [32.7, 1026.8], [44.1, 910.2]
+  ],
+  "blocked_regions": [
+    {
+      "name": "cutting counter",
+      "points": [
+        [1432.2, 705.4], [1540.3, 634.3], [2072.2, 1032.5], [1972.6, 1115]
+      ]
+    },
+    {
+      "name": "dining table",
+      "points": [
+        [991.3, 1058.1], [1245.9, 893.2], [1645.5, 1189], [1388.1, 1351.1]
+      ]
+    },
+    {
+      "name": "folding screen",
+      "points": [
+        [903.1, 1223.1], [1207.5, 1354], [1213.2, 1419.4], [900.3, 1282.8]
+      ]
+    }
+  ]
+}

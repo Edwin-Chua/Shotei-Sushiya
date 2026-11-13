@@ -1,0 +1,449 @@
+"""Graphical checks for Scene 4, the kitchen, with a real window.
+
+Run from the project root:
+    python tools/check_kitchen.py              # every phase built so far
+    python tools/check_kitchen.py --phase 01
+
+Previews are written to generated_assets/kitchen-preview/. This needs a
+desktop with OpenGL (on Windows if WSL has no display) and may play game
+audio. Each phase adds one check_phase_NN function and registers it in
+CHECKS.
+"""
+
+import argparse
+import json
+from pathlib import Path
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import arcade
+
+from dev.run_kitchen import seeded_state
+from game.app.constants import GENERATED_DIR
+from game.app.window import GameWindow
+from game.locations.kitchen import events as kitchen_events
+from game.locations.kitchen import geometry, layout
+from game.locations.kitchen.fx import presets
+from game.locations.kitchen.scene import KitchenScene
+from game.locations.kitchen.stations import base as station_base
+from game.locations.kitchen.stations.demo import ClickTargetStep
+from tools.check_gameplay import check_pause
+
+OUT = Path(GENERATED_DIR) / "kitchen-preview"
+STEP = 1 / 60
+
+
+def save(scene, name):
+    """Draw one frame and keep it as a preview."""
+    scene.on_draw()
+    path = OUT / name
+    arcade.get_image().save(path)
+    print(f"  preview {path.relative_to(Path(GENERATED_DIR).parent).as_posix()}")
+
+
+def furniture_regions():
+    """The outline's furniture regions (canvas pixels, y DOWN), converted the
+    way the backdrop converts them."""
+    with open(layout.OUTLINE_JSON, encoding="utf-8") as source:
+        data = json.load(source)
+    return {region["name"]: geometry.image_to_canvas(region["points"],
+                                                     data["reference_size"])
+            for region in data.get("blocked_regions", [])}
+
+
+def place(scene, point, facing=None):
+    scene.character.place_feet(*point)
+    if facing:
+        scene.character.face(facing)
+    scene.character.update_animation(0.0)
+
+
+def deep_inside(x, y_down, region, margin=2):
+    """Inside the polygon by more than `margin` px in every direction.
+
+    The rasterised mask and the exact polygon may disagree by a pixel along
+    an edge, so a point right on the edge proves nothing either way."""
+    return all(geometry.point_in_polygon(x + dx, y_down + dy, region)
+               for dx, dy in ((0, 0), (margin, 0), (-margin, 0), (0, margin), (0, -margin)))
+
+
+def walk(scene, keys, seconds, regions):
+    """Hold `keys` for `seconds` of scene time.
+
+    After every frame the boots must still fit, and must be outside every
+    piece of furniture. Returns where he ended up."""
+    for key in keys:
+        scene.on_key_press(key, 0)
+    try:
+        for _ in range(int(seconds / STEP)):
+            scene.on_update(STEP)
+            x, y = scene.character.feet
+            assert scene.can_stand(x, y), f"boots left the floor at {(round(x), round(y))}"
+            for name, region in regions.items():
+                assert not deep_inside(x, geometry.flip(y), region), \
+                    f"walked into the {name} at {(round(x), round(y))}"
+    finally:
+        for key in keys:
+            scene.on_key_release(key, 0)
+    return scene.character.feet
+
+
+def reachable(scene, start, step=8):
+    """Every grid point the boots can be walked to from `start`, judged by
+    the running scene's own can_stand."""
+    reached = {start}
+    frontier = [start]
+    while frontier:
+        x, y = frontier.pop()
+        for nx, ny in ((x + step, y), (x - step, y), (x, y + step), (x, y - step)):
+            if (nx, ny) not in reached and 0 <= nx <= 1920 and 0 <= ny <= 1080 \
+                    and scene.can_stand(nx, ny):
+                reached.add((nx, ny))
+                frontier.append((nx, ny))
+    return reached
+
+
+def check_phase_01(window):
+    regions = furniture_regions()
+    for character in ("female", "male"):
+        scene = KitchenScene(seeded_state(character))
+        window.show_view(scene)
+        assert scene.backdrop is not None, "kitchen.jpg did not load"
+        assert scene.depth_pieces, "no depth pieces were cut"
+        height = scene.character.height
+        assert 100 <= height <= 160, f"player is {height:.0f} px tall, expected about 130"
+
+        for name, point in layout.WALK_TARGETS.items():
+            assert scene.can_stand(*point), f"{name} {point} does not fit the boots"
+        reached = reachable(scene, layout.ENTRANCE_INSIDE)
+        for name, (x, y) in layout.WALK_TARGETS.items():
+            nearest = min(abs(rx - x) + abs(ry - y) for rx, ry in reached)
+            assert nearest <= 8, f"{name} cannot be walked to from the door"
+
+        # Push into the table, the counter, the walls and the front edge:
+        # never through them.
+        place(scene, layout.SERVE_STAND)
+        walk(scene, (arcade.key.S, arcade.key.D), 2.5, regions)
+        place(scene, layout.STAND_SPOTS["counter"])
+        walk(scene, (arcade.key.W,), 2.0, regions)
+        place(scene, layout.ENTRANCE_INSIDE)
+        walk(scene, (arcade.key.W, arcade.key.A), 3.0, regions)
+        place(scene, layout.PASS_STAND)
+        walk(scene, (arcade.key.S,), 2.0, regions)
+
+        # Depth: in front of the counter at the board, behind it from the
+        # stove side.
+        counter = next(piece for piece in scene.depth_pieces if piece.name == "counter")
+        place(scene, layout.STAND_SPOTS["counter"], "north-east")
+        assert counter not in scene.pieces_hiding_player(), \
+            "the counter hides the player standing at the board"
+        save(scene, f"01_front_{character}.png")
+        place(scene, (1250, 560), "south-west")
+        assert counter in scene.pieces_hiding_player(), \
+            "the counter does not hide the player standing behind it"
+        save(scene, f"01_behind_{character}.png")
+
+        place(scene, layout.ENTRANCE_INSIDE, "north-east")
+        check_pause(window, scene)
+        if character == "female":
+            save(scene, "01_walkable.png")
+            scene.on_key_press(arcade.key.F1, 0)
+            save(scene, "01_mask.png")
+            scene.on_key_press(arcade.key.F1, 0)
+            scene.on_key_press(arcade.key.F4, 0)
+            assert scene.editor.active, "F4 did not open the collider editor"
+            scene.on_key_press(arcade.key.ESCAPE, 0)   # closes the editor, not pause
+            assert not scene.editor.active and not scene.pause.active
+    print("PASS phase 01: both characters load at about 1.5x; every stand spot fits "
+          "and is reachable from the door; table, counter, walls and front edge hold; "
+          "counter depth correct from both sides; pause/settings/guide return; "
+          "F1 mask; F4 editor opens and closes")
+
+
+def run(scene, seconds):
+    for _ in range(round(seconds / STEP)):
+        scene.on_update(STEP)
+
+
+def run_until(scene, condition, limit=10.0, what="condition"):
+    for _ in range(round(limit / STEP)):
+        if condition():
+            return
+        scene.on_update(STEP)
+    raise AssertionError(f"timed out waiting for {what}")
+
+
+def tap(scene, key):
+    scene.on_key_press(key, 0)
+    scene.on_key_release(key, 0)
+
+
+def hold(scene, key, seconds):
+    scene.on_key_press(key, 0)
+    run(scene, seconds)
+    scene.on_key_release(key, 0)
+
+
+def check_phase_02(window):
+    scene = KitchenScene(seeded_state("female"))
+    window.show_view(scene)
+    finished, closed = [], []
+    scene.events.subscribe(kitchen_events.STEP_FINISHED,
+                           lambda **data: finished.append(data["result"]))
+    scene.events.subscribe(kitchen_events.STATION_CLOSED,
+                           lambda **data: closed.append(data["station"]))
+
+    # Away from every station, holding E does nothing.
+    place(scene, layout.ENTRANCE_INSIDE)
+    hold(scene, arcade.key.E, 1.0)
+    assert scene.panel is None, "a station opened away from any stand spot"
+
+    # At the kama the prompt fills and the practice station opens, zooming in.
+    place(scene, layout.STAND_SPOTS["kama"], "north")
+    run(scene, 0.1)
+    save(scene, "02_glow.png")
+    scene.on_key_press(arcade.key.E, 0)
+    run_until(scene, lambda: scene.panel is not None, 2.0, "the kama to open")
+    scene.on_key_release(arcade.key.E, 0)
+    assert scene.panel.station_id == "kama"
+    run(scene, 0.22)
+    assert 0.0 < scene.panel.zoom_amount < 1.0, "the camera is not mid-zoom"
+    save(scene, "02_zoom.png")
+
+    # Step 1, by keyboard. SPACE goes to the panel, not to the player's hop.
+    panel = scene.panel
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the first step")
+    run(scene, 0.5)
+    assert panel.demo_alpha > 0.0, "no ghost demo at the start of the step"
+    save(scene, "02_panel_space.png")
+    tap(scene, arcade.key.SPACE)
+    run(scene, 0.1)
+    assert panel.phase == station_base.RESULT and panel.results[-1].stars == 3
+    run(scene, 0.6)
+    save(scene, "02_result.png")
+
+    # Step 2, by mouse: a click in the middle of the target.
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the second step")
+    run(scene, 0.5)
+    save(scene, "02_panel_target.png")
+    x, y = panel.context.at(*ClickTargetStep.TARGET)
+    scene.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    scene.on_mouse_release(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    run_until(scene, lambda: panel.phase == station_base.SUMMARY, 3.0, "the summary")
+    save(scene, "02_summary.png")
+    run_until(scene, lambda: scene.panel is None, 4.0, "the panel to close")
+    assert [result.stars for result in finished] == [3, 3]
+    assert closed == ["kama"]
+    assert scene.world_camera.amount == 0.0
+
+    # The finished kama stays shut; the hangiri is next.
+    hold(scene, arcade.key.E, 1.0)
+    assert scene.panel is None, "the finished kama opened again"
+    assert scene.available_stations() == ["hangiri"]
+
+    # Presenter keys, and pause in the middle of a panel.
+    scene = KitchenScene(seeded_state("male"))
+    window.show_view(scene)
+    place(scene, layout.ENTRANCE_INSIDE)
+    tap(scene, arcade.key.F7)
+    assert scene.panel is not None, "F7 did not open the next station"
+    assert scene.character.feet == layout.STAND_SPOTS["kama"]
+    panel = scene.panel
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the first step")
+    tap(scene, arcade.key.ESCAPE)
+    assert scene.pause.active and scene.panel is panel, "ESCAPE closed the panel"
+    frozen = (panel.timer, panel.current.elapsed)
+    run(scene, 1.0)
+    assert (panel.timer, panel.current.elapsed) == frozen, "the panel ran while paused"
+    tap(scene, arcade.key.ESCAPE)
+    assert not scene.pause.active
+    feet = scene.character.feet
+    hold(scene, arcade.key.W, 0.3)
+    assert scene.character.feet == feet, "the player walked while a panel was open"
+    tap(scene, arcade.key.F8)
+    run(scene, 0.05)
+    assert panel.results[-1].details.get("presenter"), "F8 did not finish the step"
+    for _ in range(6):          # rush the result beat, step 2 and the summary
+        tap(scene, arcade.key.F8)
+        run(scene, 0.05)
+    run_until(scene, lambda: scene.panel is None, 3.0, "the panel to close")
+    assert [result.stars for result in panel.results] == [3, 3]
+    print("PASS phase 02: kama glows and opens on a held E, camera zooms in and out, "
+          "both practice steps score by keyboard and mouse, ghost demo, result and "
+          "summary beats, finished station stays shut, pause freezes the panel, "
+          "F7 opens the next station, F8 finishes steps")
+
+
+def play_station(scene, name):
+    """Walk to a station, hold E to open it, and rush it with F8."""
+    place(scene, layout.STAND_SPOTS[name])
+    scene.on_key_press(arcade.key.E, 0)
+    run_until(scene, lambda: scene.panel is not None, 2.0, f"{name} to open")
+    scene.on_key_release(arcade.key.E, 0)
+    for _ in range(200):
+        if scene.panel is None:
+            return
+        tap(scene, arcade.key.F8)
+        run(scene, 0.05)
+    raise AssertionError(f"{name} never closed")
+
+
+def check_phase_03(window):
+    state = seeded_state("female")
+    state.inventory.eggs = 0
+    scene = KitchenScene(state)
+    window.show_view(scene)
+    assert state.inventory.eggs == 2, "the pantry top-up did not refill the real inventory"
+    assert scene.available_stations() == ["kama"]
+    run(scene, 0.5)
+    save(scene, "03_hud_start.png")
+
+    # Rice first, then the dishes in an order of the player's choosing.
+    for name in ("kama", "hangiri", "stove_fried", "counter"):
+        assert name in scene.available_stations(), f"{name} should be open now"
+        play_station(scene, name)
+    run(scene, 0.4)
+    save(scene, "03_banner.png")
+    run(scene, 3.0)
+    save(scene, "03_hud_mid.png")
+    play_station(scene, "stove_gyudon")
+    run(scene, 3.0)
+
+    assert scene.progress.stage == "dusk" and scene.available_stations() == []
+    assert "lanterns" in scene.progress.objective()
+    inv = state.inventory
+    assert (inv.processed_rice, inv.sushi_fish, inv.beef, inv.eggs, inv.vegetables) == (0, 0, 0, 0, 0)
+    assert (inv.dish_nigiri_sushi, inv.dish_gyudon, inv.dish_fried_rice) == (1, 1, 1)
+    assert all(scene.progress.dish_stars(dish) == 3 for dish in ("nigiri", "gyudon", "fried_rice"))
+    save(scene, "03_hud_dusk.png")
+
+    tap(scene, arcade.key.TAB)
+    assert scene.document is not None, "TAB did not open the checklist"
+    run(scene, 1.5)
+    save(scene, "03_checklist.png")
+    tap(scene, arcade.key.ESCAPE)
+    assert scene.document is None and not scene.pause.active
+
+    scene = KitchenScene(seeded_state("male"))
+    scene.skip_to_stage("dishes")
+    assert scene.progress.rice_ready and scene.progress.stage == "dishes"
+    print("PASS phase 03: pantry top-up uses the real inventory, rice first then dishes "
+          "in any order, ingredients used up, dishes recorded with stars, dusk "
+          "objective, Tab checklist, skip to a stage")
+
+
+def check_phase_04(window):
+    scene = KitchenScene(seeded_state("female"))
+    window.show_view(scene)
+    fx = scene.fx
+
+    # Every preset once, in a labelled grid.
+    for index, (name, preset) in enumerate(presets.ALL.items()):
+        x, y = 260 + (index % 5) * 350, 820 - (index // 5) * 300
+        fx.screen.burst(preset, x, y, floor=y - 70)
+        fx.pop(name, x, y - 120)
+    run(scene, 0.3)
+    save(scene, "04_particles.png")
+
+    tap(scene, arcade.key.F5)
+    assert not fx.enabled and len(fx.screen) == 0, "F5 did not clear the effects"
+    fx.screen.burst(presets.STEAM, 960, 540)
+    assert len(fx.screen) == 0, "particles were made with effects off"
+    save(scene, "04_fx_off.png")
+    tap(scene, arcade.key.F5)
+    assert fx.enabled
+
+    for _ in range(30):
+        fx.world.burst(presets.STEAM, 960, 540, count=50)
+    assert len(fx.world) <= fx.world.CAP, "the particle cap did not hold"
+
+    frames = 120
+    started = time.perf_counter()
+    for _ in range(frames):
+        fx.world.burst(presets.SMOKE, 960, 540, count=5)
+        scene.on_update(STEP)
+        scene.on_draw()
+    per_frame = (time.perf_counter() - started) / frames * 1000
+    print(f"  {len(fx.world)} particles: {per_frame:.1f} ms per frame (update + draw)")
+
+    # A finished practice step answers with effects.
+    scene = KitchenScene(seeded_state("female"))
+    window.show_view(scene)
+    tap(scene, arcade.key.F7)
+    run_until(scene, lambda: scene.panel.accepts_input, 2.0, "the first step")
+    tap(scene, arcade.key.SPACE)
+    run(scene, 0.05)
+    assert len(scene.fx.screen) > 0, "finishing a step made no particles"
+    print("PASS phase 04: every particle preset draws, F5 switches effects off and on, "
+          "the cap holds, a finished step makes particles")
+
+
+def frame_ms(scene, frames=60):
+    started = time.perf_counter()
+    for _ in range(frames):
+        scene.on_update(STEP)
+        scene.on_draw()
+    return (time.perf_counter() - started) / frames * 1000
+
+
+def check_phase_05(window):
+    scene = KitchenScene(seeded_state("female"))
+    window.show_view(scene)
+    run(scene, 0.3)
+    scene.on_draw()
+    shaders = scene.post.active
+    print("  shaders are working" if shaders
+          else "  shaders are NOT available here - the fallback drawing is in use")
+    save(scene, "05_shaders_on.png")
+
+    tap(scene, arcade.key.F6)
+    assert not scene.post.enabled, "F6 did not switch the shaders off"
+    save(scene, "05_shaders_off.png")
+    tap(scene, arcade.key.F6)
+    assert scene.post.enabled
+
+    # Behind an open panel the room blurs; the practice kama gets heat shimmer.
+    tap(scene, arcade.key.F7)
+    run(scene, 0.9)
+    scene.on_draw()
+    assert scene.post.blur > 0.5, "the room is not blurred behind the panel"
+    assert scene.post.heat, "no heat shimmer over the kama panel"
+    save(scene, "05_panel_blur.png")
+
+    # The fallback must never crash.
+    scene.post.available = False
+    scene.on_draw()
+    save(scene, "05_fallback.png")
+    scene.post.available = shaders
+
+    on = frame_ms(scene)
+    scene.post.enabled = False
+    off = frame_ms(scene)
+    scene.post.enabled = True
+    print(f"  frame time with shaders {on:.1f} ms, without {off:.1f} ms")
+    print("PASS phase 05: shader pipeline (or its fallback) draws, F6 switches it, "
+          "panel blur and heat shimmer are set, fallback draws without errors")
+
+
+CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,
+          "04": check_phase_04, "05": check_phase_05}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Graphical checks for the kitchen.")
+    parser.add_argument("--phase", choices=sorted(CHECKS), help="run one phase's checks")
+    args = parser.parse_args(argv)
+    OUT.mkdir(parents=True, exist_ok=True)
+    window = GameWindow()
+    try:
+        for phase, check in sorted(CHECKS.items()):
+            if args.phase in (None, phase):
+                check(window)
+    finally:
+        window.close()
+
+
+if __name__ == "__main__":
+    main()

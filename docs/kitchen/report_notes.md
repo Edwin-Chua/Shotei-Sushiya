@@ -89,3 +89,23 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - `scene.py` (updated)
   - `tests/test_kitchen_progress.py`, `tools/check_kitchen.py` (phase 03 check)
 - **Screenshots:** `03_hud_start.png`, `03_banner.png`, `03_hud_mid.png`, `03_hud_dusk.png`, `03_checklist.png`
+
+## Phase 04 — Pixel effects layer (2026-11-13)
+
+- **What was built:** A particle toolkit for every later effect: steam, steam jets, smoke, black smoke, oil splatter, juice, rice grains, dice cubes, sparks, flame, petals, hearts, glints, dust motes and foam. It also adds screen shake, a 50 ms hit freeze, pop-up text ("Perfect!") and F5 to switch every effect off and on for a before/after demo.
+- **What it does now:** dust drifts round the stations still to do. Practice steps throw sparks and glints and pop their grade. A Perfect freezes for a moment and shakes. A finished dish bursts petals and hearts, and "Rice ready!" puffs steam.
+- **Techniques:**
+  - **Procedural particle art.** 24 pixel-art particles are drawn in code and saved as a sheet: the clouds are unions of discs with a rim only on the outer edge.
+  - **Pixel-consistent rendering.** Textures are scaled 3× with nearest-neighbour and positions snap to the 3-px grid, so effects match the painted pixel art.
+  - **Particle physics.** Explicit Euler steps with gravity, drag, a decaying wind gust field and floor bounce with restitution.
+  - **Batching and blending.** All particles of a layer draw in one SpriteList call; sparks, flames and glints use additive blending so they glow.
+  - **Juice.** Decaying shake applied as a camera offset; hit-stop by giving the game a zero time-step for a few frames.
+- **Effect → brief category:** particle effects, steam/smoke, glowing (additive sparks and glints).
+- **Files:**
+  - `game/locations/kitchen/particle_art.py`
+  - `game/locations/kitchen/fx/{__init__,particles,presets,textures,juice}.py`
+  - `tools/make_kitchen_fx_textures.py`
+  - `assets/effects/kitchen/particles.png` and `.json`
+  - `scene.py`, `presenter.py`, `stations/demo.py` (updated)
+- **Screenshots:** `04_particles.png` (every preset), `04_fx_off.png`.
+- **Numbers:** the cap is 600 particles per layer. `check_kitchen.py` prints the measured ms per frame; copy it here.

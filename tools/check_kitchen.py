@@ -14,6 +14,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -24,6 +25,7 @@ from game.app.constants import GENERATED_DIR
 from game.app.window import GameWindow
 from game.locations.kitchen import events as kitchen_events
 from game.locations.kitchen import geometry, layout
+from game.locations.kitchen.fx import presets
 from game.locations.kitchen.scene import KitchenScene
 from game.locations.kitchen.stations import base as station_base
 from game.locations.kitchen.stations.demo import ClickTargetStep
@@ -332,7 +334,54 @@ def check_phase_03(window):
           "objective, Tab checklist, skip to a stage")
 
 
-CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03}
+def check_phase_04(window):
+    scene = KitchenScene(seeded_state("female"))
+    window.show_view(scene)
+    fx = scene.fx
+
+    # Every preset once, in a labelled grid.
+    for index, (name, preset) in enumerate(presets.ALL.items()):
+        x, y = 260 + (index % 5) * 350, 820 - (index // 5) * 300
+        fx.screen.burst(preset, x, y, floor=y - 70)
+        fx.pop(name, x, y - 120)
+    run(scene, 0.3)
+    save(scene, "04_particles.png")
+
+    tap(scene, arcade.key.F5)
+    assert not fx.enabled and len(fx.screen) == 0, "F5 did not clear the effects"
+    fx.screen.burst(presets.STEAM, 960, 540)
+    assert len(fx.screen) == 0, "particles were made with effects off"
+    save(scene, "04_fx_off.png")
+    tap(scene, arcade.key.F5)
+    assert fx.enabled
+
+    for _ in range(30):
+        fx.world.burst(presets.STEAM, 960, 540, count=50)
+    assert len(fx.world) <= fx.world.CAP, "the particle cap did not hold"
+
+    frames = 120
+    started = time.perf_counter()
+    for _ in range(frames):
+        fx.world.burst(presets.SMOKE, 960, 540, count=5)
+        scene.on_update(STEP)
+        scene.on_draw()
+    per_frame = (time.perf_counter() - started) / frames * 1000
+    print(f"  {len(fx.world)} particles: {per_frame:.1f} ms per frame (update + draw)")
+
+    # A finished practice step answers with effects.
+    scene = KitchenScene(seeded_state("female"))
+    window.show_view(scene)
+    tap(scene, arcade.key.F7)
+    run_until(scene, lambda: scene.panel.accepts_input, 2.0, "the first step")
+    tap(scene, arcade.key.SPACE)
+    run(scene, 0.05)
+    assert len(scene.fx.screen) > 0, "finishing a step made no particles"
+    print("PASS phase 04: every particle preset draws, F5 switches effects off and on, "
+          "the cap holds, a finished step makes particles")
+
+
+CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,
+          "04": check_phase_04}
 
 
 def main(argv=None):

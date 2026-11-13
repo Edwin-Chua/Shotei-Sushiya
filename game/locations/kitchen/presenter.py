@@ -1,6 +1,7 @@
 """Keys for showing the kitchen off in a demo.
 
-F7 walks the player to the next station that is still open and opens it.
+F5 switches every effect off and on, for a before/after comparison.
+F7 walks the player to the next station that is open and opens it.
 F8 finishes the step being played with three stars, or skips the beat on
 screen.
 """
@@ -11,6 +12,7 @@ from game.locations.kitchen import layout
 
 
 class Presenter:
+    EFFECTS_KEY = arcade.key.F5
     JUMP_KEY = arcade.key.F7
     FINISH_KEY = arcade.key.F8
 
@@ -19,6 +21,10 @@ class Presenter:
 
     def on_key_press(self, key):
         """True if the key was one of the presenter's."""
+        if key == self.EFFECTS_KEY:
+            on = self.scene.fx.toggle()
+            self.scene.show_toast("Effects: ON" if on else "Effects: OFF", 1.0)
+            return True
         if key == self.JUMP_KEY:
             self.jump_to_next_station()
             return True

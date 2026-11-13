@@ -9,6 +9,12 @@
 - the F5 all-effects toggle
 
 **Depends on:** Phases 01–03.
+
+> **As built (2026-11-13), kept simple.** No offscreen low-resolution buffer. Particles are tiny pixel-art textures scaled up 3× with hard edges, and their positions snap to a 3-px grid. That gives the same chunky look without framebuffer code.
+>
+> The particle sheet is drawn by `game/locations/kitchen/particle_art.py`. `tools/make_kitchen_fx_textures.py` needs only the standard library; it has been run and its output committed.
+>
+> The two particle layers are `fx.world` (over the room) and `fx.screen` (over panels and banners). F5 toggles particles, shake, the freeze and pop text; the station zoom stays.
 **Requirement IDs:** S4-V01, S4-V02, S4-V07, S4-V18, S4-G05 (pop text), S4-T04.
 
 ## Read first

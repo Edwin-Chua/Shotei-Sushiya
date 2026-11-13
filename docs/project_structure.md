@@ -126,7 +126,9 @@ Shotei-Sushiya/
 │           ├── progress.py         # Cooking order (stages) and the Pantry on the shared inventory
 │           ├── hud.py              # Objective, dish tracker, rice left, pantry strip
 │           ├── banner.py           # "Gyudon complete!" banner (subclass of CollectionPopup)
-│           ├── presenter.py        # F7 next station, F8 finish step
+│           ├── presenter.py        # F5 effects on/off, F7 next station, F8 finish step
+│           ├── particle_art.py     # Particle pixel art drawn in code (pure)
+│           ├── fx/                 # Effects: particles, presets, shake/freeze/pop text, F5 switch
 │           └── stations/
 │               ├── base.py         # Step and StationPanel timing (no drawing)
 │               └── demo.py         # Practice station at the kama until the real ones exist
@@ -142,7 +144,8 @@ Shotei-Sushiya/
 │   ├── check_scene1_cleanup.py     # Before/after Scene 1 regression snapshot
 │   ├── check_about.py              # About navigation and render checks
 │   ├── check_gameplay.py           # Cross-screen/location navigation checks
-│   └── check_kitchen.py            # Kitchen checks and previews, one function per phase
+│   ├── check_kitchen.py            # Kitchen checks and previews, one function per phase
+│   └── make_kitchen_fx_textures.py # Writes assets/effects/kitchen/particles.png (stdlib only)
 ├── tests/
 │   ├── test_architecture.py        # Imports, boundaries, paths, session isolation
 │   ├── test_kitchen_layout.py      # Kitchen floor, reachability and depth data (no window)

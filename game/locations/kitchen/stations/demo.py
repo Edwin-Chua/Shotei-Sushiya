@@ -8,7 +8,9 @@ import math
 
 import arcade
 
-from game.locations.kitchen.panel import CREAM, GOLD, INK, draw_label
+from game.locations.kitchen.fx import presets
+from game.locations.kitchen.panel import CREAM, GOLD, GRADE_COLOURS, INK, draw_label
+from game.locations.kitchen.scoring import GRADES
 from game.locations.kitchen.stations.base import StationPanel, Step
 
 
@@ -20,6 +22,11 @@ class PressSpaceStep(Step):
 
     def on_key_press(self, key, modifiers):
         if key == arcade.key.SPACE:
+            fx = self.context.fx
+            if fx is not None:
+                x, y = self.context.at(0.5, 0.55)
+                fx.screen.burst(presets.SPARKS, x, y, count=24)
+                fx.shake_screen(5)
             self.finish(3)
 
     def draw(self):
@@ -45,11 +52,16 @@ class ClickTargetStep(Step):
         target_x, target_y = self.context.at(*self.TARGET)
         distance = math.hypot(x - target_x, y - target_y)
         if distance <= self.PERFECT_RADIUS:
-            self.finish(3)
+            stars = 3
         elif distance <= self.GREAT_RADIUS:
-            self.finish(2)
+            stars = 2
         else:
-            self.finish(1)
+            stars = 1
+        fx = self.context.fx
+        if fx is not None:
+            fx.screen.burst(presets.GLINTS if stars == 3 else presets.FOAM, x, y, count=10)
+            fx.pop(f"{GRADES[stars]}!", x, y + 60, GRADE_COLOURS[stars])
+        self.finish(stars)
 
     def draw(self):
         x, y = self.context.at(*self.TARGET)

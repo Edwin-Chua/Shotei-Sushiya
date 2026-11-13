@@ -19,6 +19,7 @@ from game.locations.kitchen.camera import WorldCamera
 from game.locations.kitchen.character import KitchenCharacter
 from game.locations.kitchen.depth import get_depth_pieces
 from game.locations.kitchen.events import KitchenEvents
+from game.locations.kitchen.fx import KitchenFX, presets
 from game.locations.kitchen.geometry import flip_points, foot_box
 from game.locations.kitchen.hud import DISH_ICONS, KitchenHud
 from game.locations.kitchen.panel import PANEL_AREA, PanelView, draw_label
@@ -39,7 +40,7 @@ class KitchenScene(GameplayScene):
     """Scene 4: the restaurant kitchen on the evening of the family dinner."""
 
     FOOTER = ("WASD walk - Hold E use station - TAB checklist - SPACE hop - F1 floor mask - "
-              "F4 edit props - F7/F8 demo keys - ESCAPE pause")
+              "F4 edit props - F5 effects - F7/F8 demo keys - ESCAPE pause")
 
     # Behind the letterboxed canvas, and the whole floor if the picture is
     # missing.
@@ -120,6 +121,15 @@ class KitchenScene(GameplayScene):
         self.presenter = Presenter(self)
         self.toast = None       # [message, seconds left]
 
+        # Effects: particles over the room and over panels, shake, freeze.
+        # The screen camera only ever shakes; it carries panels and banners.
+        self.fx = KitchenFX()
+        self.screen_camera = WorldCamera(self.window)
+        self._mote_timer = 0.0
+        self.events.subscribe(ev.STEP_FINISHED, self._on_step_finished)
+        self.events.subscribe(ev.DISH_COMPLETED, self._on_dish_completed)
+        self.events.subscribe(ev.RICE_READY, self._on_rice_ready)
+
     # ======================================================================
     # Lifecycle
     # ======================================================================
@@ -179,6 +189,7 @@ class KitchenScene(GameplayScene):
                                                   self.character.facing))
         self.world_camera.target = (anchor_x, anchor_y)
         self.panel = self.STATIONS[name](name, self.events, self.state, PANEL_AREA)
+        self.panel.context.fx = self.fx
 
     def _close_panel(self):
         station, results = self.panel.station_id, self.panel.results
@@ -232,6 +243,40 @@ class KitchenScene(GameplayScene):
 
     def show_toast(self, message, seconds=1.6):
         self.toast = [message, seconds]
+
+    # -- effects that answer events -------------------------------------------
+    def _on_step_finished(self, station, step, result):
+        """Glints round the result card; a Perfect also lands with a tiny
+        freeze and a shake."""
+        left, bottom, right, top = PANEL_AREA
+        x, y = (left + right) / 2, (bottom + top) / 2 + 30
+        if result.perfect:
+            self.fx.screen.burst(presets.GLINTS, x, y, count=12)
+            self.fx.freeze(0.05)
+            self.fx.shake_screen(6)
+        else:
+            self.fx.screen.burst(presets.STEAM, x, y - 40, count=6)
+
+    def _on_dish_completed(self, dish, stars):
+        x, y = SCREEN_WIDTH / 2, self.banner.ICON_Y
+        self.fx.screen.burst(presets.PETALS, x, y)
+        self.fx.screen.burst(presets.HEARTS, x, y, count=2 + 2 * stars)
+        self.fx.screen.burst(presets.GLINTS, x, y, count=10)
+
+    def _on_rice_ready(self):
+        x, y = SCREEN_WIDTH / 2, self.banner.ICON_Y
+        self.fx.screen.burst(presets.STEAM, x, y - 30, count=12)
+        self.fx.screen.burst(presets.GLINTS, x, y, count=10)
+
+    def _emit_station_motes(self, dt):
+        """Dust drifting up round every station still to do."""
+        self._mote_timer += dt
+        if self._mote_timer < 0.3:
+            return
+        self._mote_timer = 0.0
+        for name in self.available_stations():
+            x, y = layout.STATION_ANCHORS[name]
+            self.fx.world.burst(presets.DUST_MOTES, x, y + 10)
 
     # ======================================================================
     # Input
@@ -346,6 +391,7 @@ class KitchenScene(GameplayScene):
                 self.toast = None
         self.banner.update(dt)
         self.hud.update(dt, self.progress.objective(), self.state.inventory)
+        game_dt = self.fx.update(dt)     # 0 during a hit freeze
 
         if self.document is not None:
             self.document.update(dt)
@@ -355,7 +401,7 @@ class KitchenScene(GameplayScene):
 
         if self.panel is not None:
             # The player waits at the station while its panel is open.
-            self.panel.update(dt)
+            self.panel.update(game_dt)
             self.panel_view.update(self.panel)
             self.character.walk(0, 0, dt)
             self.character.update_animation(dt)
@@ -367,6 +413,7 @@ class KitchenScene(GameplayScene):
         self.character.walk(dx, dy, dt, can_stand=self.can_stand)
         self.character.update_animation(dt)
         self._update_station_prompts(dt)
+        self._emit_station_motes(dt)
 
     def pieces_hiding_player(self):
         """The furniture pieces the player is standing behind right now."""
@@ -377,6 +424,7 @@ class KitchenScene(GameplayScene):
         self.clear()
         # The room, through the camera that zooms in on an open station.
         self.world_camera.amount = self.panel.zoom_amount if self.panel else 0.0
+        self.world_camera.offset = self.screen_camera.offset = self.fx.offset
         with self.world_camera.activate():
             if self.backdrop is not None:
                 self.backdrop.draw(self.elapsed)
@@ -386,6 +434,7 @@ class KitchenScene(GameplayScene):
             if self.panel is None:
                 self._draw_station_glows()
             self._draw_player_and_furniture()
+            self.fx.draw_world()
             if (self.show_mask or self.editor.active) and self.mask_overlay:
                 self.mask_overlay.draw()
             if self.show_mask:
@@ -393,17 +442,24 @@ class KitchenScene(GameplayScene):
             if self.panel is None:
                 self._draw_station_prompts()
 
-        # Everything on top of the room, fixed to the screen.
+        # The HUD, steady on the screen.
         with self.window.canvas_camera.activate():
+            if self.panel is None:
+                self.hud.draw(self.progress)
+
+        # Panels, banners and their effects, on the screen but shaken with it.
+        with self.screen_camera.activate():
             if self.panel is not None:
                 darkness = int(self.DARKEN * self.panel.zoom_amount)
                 if darkness > 0:
                     arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT,
                                                       (12, 8, 6, darkness))
                 self.panel_view.draw(self.panel)
-            else:
-                self.hud.draw(self.progress)
             self.banner.draw()
+            self.fx.draw_screen()
+
+        # Menus and messages on top of everything, never shaken.
+        with self.window.canvas_camera.activate():
             draw_footer(self.FOOTER)
             if self.document is not None:
                 self.document.draw()
@@ -436,6 +492,8 @@ class KitchenScene(GameplayScene):
             arcade.draw_ellipse_filled(x, ring_y, 150, 54, (*self.GLOW, alpha // 3))
             arcade.draw_ellipse_outline(x, ring_y, 150, 54, (*self.GLOW, alpha),
                                         4 if near else 3)
+            if not self.fx.enabled:
+                continue
             for index in range(3):
                 angle = self.elapsed * 1.2 + index * math.tau / 3
                 sparkle_x = x + math.cos(angle) * 72

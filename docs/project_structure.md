@@ -126,7 +126,8 @@ Shotei-Sushiya/
 │           ├── progress.py         # Cooking order (stages) and the Pantry on the shared inventory
 │           ├── hud.py              # Objective, dish tracker, rice left, pantry strip
 │           ├── banner.py           # "Gyudon complete!" banner (subclass of CollectionPopup)
-│           ├── presenter.py        # F5 effects on/off, F7 next station, F8 finish step
+│           ├── presenter.py        # F5 effects, F6 shaders, F7 next station, F8 finish step
+│           ├── post.py             # Shaders: heat shimmer, glow, colour grade, panel blur
 │           ├── particle_art.py     # Particle pixel art drawn in code (pure)
 │           ├── fx/                 # Effects: particles, presets, shake/freeze/pop text, F5 switch
 │           └── stations/

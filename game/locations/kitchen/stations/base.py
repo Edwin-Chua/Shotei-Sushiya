@@ -44,6 +44,9 @@ class StepContext:
         self.events = events
         self.state = state
         self.fx = None          # the effects layer, once the scene has one
+        # Heat shimmer the step wants this frame:
+        # (left, bottom, width, height, strength) in canvas px.
+        self.heat = []
 
     def at(self, fraction_x, fraction_y):
         """A point given as fractions of the panel area (0,0 bottom-left)."""

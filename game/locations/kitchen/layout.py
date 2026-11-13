@@ -79,8 +79,12 @@ WALK_TARGETS = {
 # floor nearest the viewer. depth.py cuts each outline out of the picture at
 # load time.
 DEPTH_PIECES = {
+    # The plate stack at the right-hand end sticks up past the counter's top
+    # edge, so the outline bulges around it.
     "counter": (
-        [(1066, 356), (988, 402), (1001, 502), (1380, 786), (1452, 730), (1468, 640)],
+        [(1073, 364), (995, 409), (993, 432), (998, 436), (1000, 500), (1380, 786),
+         (1452, 730), (1460, 720), (1463, 636), (1462, 631), (1426, 606), (1426, 584),
+         (1416, 573), (1383, 572), (1376, 574), (1372, 569)],
         [(1001, 500), (1380, 784), (1452, 730)]),
     # The table's left end follows its leg (x 684-728), which reaches the
     # floor at about (707, 752).
@@ -93,9 +97,12 @@ DEPTH_PIECES = {
     "screen": (
         [(641, 743), (835, 840), (837, 996), (641, 895)],
         [(641, 896), (837, 996)]),
+    # The pole, plus the lantern and the arm it hangs from. The lantern is
+    # traced closely so only the lantern itself covers the player.
     "lantern_post": (
-        [(360, 550), (406, 550), (406, 912), (360, 912), (360, 735), (316, 735),
-         (316, 640), (360, 600)],
+        [(360, 550), (406, 550), (406, 912), (360, 912), (360, 731), (356, 731),
+         (331, 731), (325, 725), (318, 715), (317, 675), (321, 666), (327, 662),
+         (336, 659), (337, 651), (330, 648), (329, 646), (360, 617)],
         [(358, 908), (406, 908)]),
     "corner_post": (
         [(279, 820), (311, 820), (311, 966), (279, 966)],

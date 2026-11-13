@@ -9,6 +9,18 @@
 It falls back automatically when shaders are unavailable, and F6 toggles it live.
 
 **Depends on:** Phases 01–04.
+
+> **As built (2026-11-13).** Three small shaders live in `game/locations/kitchen/post.py`, with the GLSL inline:
+> 1. **SMALL** makes a 1/8-size copy of the room.
+> 2. **WORLD** grades, lights, adds glow and blurs the room into a frame image.
+> 3. **FINAL** puts the frame on screen with heat shimmer.
+>
+> Panels, banners and screen particles are drawn into the frame between WORLD and FINAL, so they get the shimmer but are never blurred or graded. The HUD is drawn last, untouched.
+>
+> - **Heat shimmer.** A station asks for it through `context.heat` (canvas rectangles); the map's stove row has a gentle one.
+> - **No test light.** The entrance-lantern test light was dropped: in daylight the additive pool washed out the player standing in it. `post.lights` is empty until Phase 14.
+> - **Fallback.** Lights become additive glow sprites, and the evening becomes a dark wash. It is used if setup fails, with `--no-shaders`, or when F5 turns effects off. F6 toggles the shaders alone.
+
 **Requirement IDs:** S4-V08, S4-V09, S4-V10, S4-V11, S4-V12, S4-D01 (`--no-shaders`), S4-D02 (F6), S4-T04.
 
 ## Read first

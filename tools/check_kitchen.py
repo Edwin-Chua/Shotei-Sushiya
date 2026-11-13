@@ -380,8 +380,55 @@ def check_phase_04(window):
           "the cap holds, a finished step makes particles")
 
 
+def frame_ms(scene, frames=60):
+    started = time.perf_counter()
+    for _ in range(frames):
+        scene.on_update(STEP)
+        scene.on_draw()
+    return (time.perf_counter() - started) / frames * 1000
+
+
+def check_phase_05(window):
+    scene = KitchenScene(seeded_state("female"))
+    window.show_view(scene)
+    run(scene, 0.3)
+    scene.on_draw()
+    shaders = scene.post.active
+    print("  shaders are working" if shaders
+          else "  shaders are NOT available here - the fallback drawing is in use")
+    save(scene, "05_shaders_on.png")
+
+    tap(scene, arcade.key.F6)
+    assert not scene.post.enabled, "F6 did not switch the shaders off"
+    save(scene, "05_shaders_off.png")
+    tap(scene, arcade.key.F6)
+    assert scene.post.enabled
+
+    # Behind an open panel the room blurs; the practice kama gets heat shimmer.
+    tap(scene, arcade.key.F7)
+    run(scene, 0.9)
+    scene.on_draw()
+    assert scene.post.blur > 0.5, "the room is not blurred behind the panel"
+    assert scene.post.heat, "no heat shimmer over the kama panel"
+    save(scene, "05_panel_blur.png")
+
+    # The fallback must never crash.
+    scene.post.available = False
+    scene.on_draw()
+    save(scene, "05_fallback.png")
+    scene.post.available = shaders
+
+    on = frame_ms(scene)
+    scene.post.enabled = False
+    off = frame_ms(scene)
+    scene.post.enabled = True
+    print(f"  frame time with shaders {on:.1f} ms, without {off:.1f} ms")
+    print("PASS phase 05: shader pipeline (or its fallback) draws, F6 switches it, "
+          "panel blur and heat shimmer are set, fallback draws without errors")
+
+
 CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,
-          "04": check_phase_04}
+          "04": check_phase_04, "05": check_phase_05}
 
 
 def main(argv=None):

@@ -109,3 +109,27 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - `scene.py`, `presenter.py`, `stations/demo.py` (updated)
 - **Screenshots:** `04_particles.png` (every preset), `04_fx_off.png`.
 - **Numbers:** the cap is 600 particles per layer. `check_kitchen.py` prints the measured ms per frame; copy it here.
+
+## Phase 05 — Shader layer (2026-11-13)
+
+- **What was built:**
+  - The room shimmers with heat above the stove row and over hot panels.
+  - Bright spots glow (bloom), stronger for a moment after a Perfect.
+  - The whole room gets a warm afternoon colour grade and darkened edges (vignette).
+  - The room blurs behind an open station panel.
+  - F6 switches the shaders alone; there is a fallback for computers without shader support.
+- **Techniques:**
+  - **Render-to-texture pipeline:** the room → `world_fbo`; a 1/8-size soft copy → `small_fbo`; the WORLD shader → `frame_fbo`; panels on top; the FINAL shader → screen.
+  - **Bloom:** a bright-pass, `max(colour - threshold, 0)`, taken from the small copy with a 3×3 weighted blur and added back.
+  - **Panel blur:** a mix towards the soft small copy, ramped with the camera zoom.
+  - **Colour grade and vignette:** multiply tint × brightness; smoothstep darkening by distance from the centre, corrected for aspect ratio.
+  - **Point lights (plumbing only):** up to 16 pools with quadratic falloff, added in the WORLD shader. Nothing uses them until Phase 14.
+  - **Heat haze:** UV displacement by travelling sine waves, masked per region with smoothstep edges, so the air ripples upwards.
+  - **Graceful fallback:** setup in try/except. Without shaders, lanterns are additive radial-gradient sprites and evening is a translucent wash.
+- **Effect → brief category:** lighting (grade, vignette), glowing (bloom), steam/heat (haze), animated transitions (blur with the zoom).
+- **Problems and fixes:** a flickering light pool round every lantern was tried and dropped. The pools are added over the finished room, player included, and the brightest sat by the entrance where the player starts, so in daylight they just washed the player out. Lantern light waits for the night scene (Phase 14), when the room around it is dark.
+- **Files:**
+  - `game/locations/kitchen/post.py`
+  - `camera.py`, `scene.py`, `presenter.py`, `stations/base.py`, `dev/run_kitchen.py` (updated)
+- **Screenshots:** `05_shaders_on.png`, `05_shaders_off.png`, `05_panel_blur.png`, `05_fallback.png`
+- **Numbers:** `check_kitchen.py` prints the frame time with and without shaders; copy it here.

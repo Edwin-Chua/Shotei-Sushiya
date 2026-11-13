@@ -33,16 +33,16 @@ def parse_args(argv=None):
     parser.add_argument("--stage", choices=sorted(KitchenScene.STAGE_SHORTCUTS),
                         help="start part-way through, earlier stations done with three stars")
     parser.add_argument("--no-shaders", action="store_true",
-                        help="draw without shaders (not available yet)")
+                        help="draw the way computers without shader support do")
     return parser.parse_args(argv)
 
 
 def main(argv=None):
     args = parse_args(argv)
-    if args.no_shaders:
-        print("--no-shaders is not available yet - there are no shaders to switch off.")
     window = GameWindow()
     scene = KitchenScene(seeded_state("male" if args.male else "female"))
+    if args.no_shaders:
+        scene.post.available = False
     if args.stage:
         scene.skip_to_stage(args.stage)
     window.show_view(scene)

@@ -23,6 +23,7 @@ from game.locations.kitchen.fx import KitchenFX, presets
 from game.locations.kitchen.geometry import flip_points, foot_box
 from game.locations.kitchen.hud import DISH_ICONS, KitchenHud
 from game.locations.kitchen.panel import PANEL_AREA, PanelView, draw_label
+from game.locations.kitchen.post import PostProcessor
 from game.locations.kitchen.presenter import Presenter
 from game.locations.kitchen.scoring import StepResult
 from game.locations.kitchen.stations.demo import PracticeStation
@@ -40,7 +41,7 @@ class KitchenScene(GameplayScene):
     """Scene 4: the restaurant kitchen on the evening of the family dinner."""
 
     FOOTER = ("WASD walk - Hold E use station - TAB checklist - SPACE hop - F1 floor mask - "
-              "F4 edit props - F5 effects - F7/F8 demo keys - ESCAPE pause")
+              "F4 edit props - F5 effects - F6 shaders - F7/F8 demo keys - ESCAPE pause")
 
     # Behind the letterboxed canvas, and the whole floor if the picture is
     # missing.
@@ -56,6 +57,15 @@ class KitchenScene(GameplayScene):
     STATION_RANGE = 110
     # How dark the room gets behind an open panel (0-255).
     DARKEN = 140
+    # How blurred the room gets behind an open panel (0-1, with shaders).
+    PANEL_BLUR = 0.85
+
+    # Heat shimmer (left, bottom, width, height, strength): over the stove
+    # row on the map, and over the middle of a practice panel at a stove or
+    # the kama.
+    STOVE_HEAT = (1225, 790, 320, 150, 0.35)
+    PRACTICE_HEAT = (700, 260, 520, 380, 1.0)
+    HOT_SPOTS = ("kama", "stove_gyudon", "stove_fried")
 
     # Which station opens at each spot. Spots without one stay quiet.
     STATIONS = {name: PracticeStation for name in layout.STATION_ANCHORS}
@@ -124,6 +134,7 @@ class KitchenScene(GameplayScene):
         # Effects: particles over the room and over panels, shake, freeze.
         # The screen camera only ever shakes; it carries panels and banners.
         self.fx = KitchenFX()
+        self.post = PostProcessor(self.window)
         self.screen_camera = WorldCamera(self.window)
         self._mote_timer = 0.0
         self.events.subscribe(ev.STEP_FINISHED, self._on_step_finished)
@@ -254,6 +265,7 @@ class KitchenScene(GameplayScene):
             self.fx.screen.burst(presets.GLINTS, x, y, count=12)
             self.fx.freeze(0.05)
             self.fx.shake_screen(6)
+            self.post.flash(0.5, 0.35)
         else:
             self.fx.screen.burst(presets.STEAM, x, y - 40, count=6)
 
@@ -392,6 +404,7 @@ class KitchenScene(GameplayScene):
         self.banner.update(dt)
         self.hud.update(dt, self.progress.objective(), self.state.inventory)
         game_dt = self.fx.update(dt)     # 0 during a hit freeze
+        self.post.update(dt)
 
         if self.document is not None:
             self.document.update(dt)
@@ -422,50 +435,90 @@ class KitchenScene(GameplayScene):
 
     def on_draw(self):
         self.clear()
-        # The room, through the camera that zooms in on an open station.
         self.world_camera.amount = self.panel.zoom_amount if self.panel else 0.0
         self.world_camera.offset = self.screen_camera.offset = self.fx.offset
-        with self.world_camera.activate():
-            if self.backdrop is not None:
-                self.backdrop.draw(self.elapsed)
-            else:
-                arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT,
-                                                  self.FLOOR)
-            if self.panel is None:
-                self._draw_station_glows()
-            self._draw_player_and_furniture()
-            self.fx.draw_world()
-            if (self.show_mask or self.editor.active) and self.mask_overlay:
-                self.mask_overlay.draw()
-            if self.show_mask:
-                self._draw_layout_debug()
-            if self.panel is None:
-                self._draw_station_prompts()
+        self._set_shader_inputs()
+        post = self.post
+        if self.fx.enabled and post.active:
+            # The room into an image; graded and glowing (and blurred behind
+            # a panel) into the frame; panels on top; then the frame onto
+            # the screen through the heat shimmer.
+            post.world_fbo.clear(color=(*self.FLOOR, 255))
+            with self.world_camera.activate(post.world_fbo):
+                self._draw_room()
+            post.make_small_copy()
+            post.frame_fbo.clear(color=(0, 0, 0, 255))
+            with post.frame_fbo.activate():
+                post.draw_world()
+            with self.world_camera.activate(post.frame_fbo):
+                self._draw_room_overlays()
+            with self.screen_camera.activate(post.frame_fbo):
+                self._draw_screen_layer()
+            with self.window.canvas_camera.activate():
+                post.draw_final()
+        else:
+            with self.world_camera.activate():
+                self._draw_room()
+            if self.fx.enabled:
+                with self.window.canvas_camera.activate():
+                    post.draw_stand_ins()
+            with self.world_camera.activate():
+                self._draw_room_overlays()
+            with self.screen_camera.activate():
+                self._draw_screen_layer()
 
-        # The HUD, steady on the screen.
+        # The HUD, menus and messages: on top, never shaken or shaded.
         with self.window.canvas_camera.activate():
             if self.panel is None:
                 self.hud.draw(self.progress)
-
-        # Panels, banners and their effects, on the screen but shaken with it.
-        with self.screen_camera.activate():
-            if self.panel is not None:
-                darkness = int(self.DARKEN * self.panel.zoom_amount)
-                if darkness > 0:
-                    arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT,
-                                                      (12, 8, 6, darkness))
-                self.panel_view.draw(self.panel)
-            self.banner.draw()
-            self.fx.draw_screen()
-
-        # Menus and messages on top of everything, never shaken.
-        with self.window.canvas_camera.activate():
             draw_footer(self.FOOTER)
             if self.document is not None:
                 self.document.draw()
             self._draw_toast()
             self.editor.draw()
             self.pause.draw()
+
+    def _draw_room(self):
+        """The room itself: what the camera zooms, and the shaders shade."""
+        if self.backdrop is not None:
+            self.backdrop.draw(self.elapsed)
+        else:
+            arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, self.FLOOR)
+        if self.panel is None:
+            self._draw_station_glows()
+        self._draw_player_and_furniture()
+        self.fx.draw_world()
+
+    def _draw_room_overlays(self):
+        """Things pinned to the room that should stay sharp: prompts, debug."""
+        if (self.show_mask or self.editor.active) and self.mask_overlay:
+            self.mask_overlay.draw()
+        if self.show_mask:
+            self._draw_layout_debug()
+        if self.panel is None:
+            self._draw_station_prompts()
+
+    def _draw_screen_layer(self):
+        """The dimmed room behind a panel, the panel, banners and their effects."""
+        if self.panel is not None:
+            darkness = int(self.DARKEN * self.panel.zoom_amount)
+            if darkness > 0:
+                arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT,
+                                                  (12, 8, 6, darkness))
+            self.panel_view.draw(self.panel)
+        self.banner.draw()
+        self.fx.draw_screen()
+
+    def _set_shader_inputs(self):
+        """Blur behind a panel, and where the heat shimmer goes this frame."""
+        post = self.post
+        post.blur = self.PANEL_BLUR * self.panel.zoom_amount if self.panel else 0.0
+        if self.panel is None:
+            post.heat = [self.STOVE_HEAT]
+        else:
+            post.heat = list(self.panel.context.heat)
+            if isinstance(self.panel, PracticeStation) and self.panel.station_id in self.HOT_SPOTS:
+                post.heat.append(self.PRACTICE_HEAT)
 
     def _draw_player_and_furniture(self):
         """The player, then every piece of furniture he is behind.

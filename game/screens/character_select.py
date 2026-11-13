@@ -19,28 +19,33 @@ from game.app.constants import (
     SCREEN_WIDTH,
     SCREEN_HEIGHT,
     FISHERMEN,
-    WOOD,
-    WOOD_DARK_PROTOTYPE as WOOD_DARK,
 )
 from game.app.session import GameState
 from game.shared.art import make_sprite
 from game.shared.player.art import get_character_art
 from game.shared.audio import get_click_sound
 from game.screens.background import draw_menu_backdrop
-from game.shared.widgets.menu import draw_readable_text, draw_footer
+from game.shared.text import draw_outlined, label
+from game.shared.widgets import panel
+from game.shared.widgets.hints import draw_key_hints
+from game.shared.widgets.sparkle import draw_sparkle
 from game.screens.base import FrontScene
+from game.screens.card_art import HALO_MARGIN, UPRIGHT, card_texture, halo_texture
 
 
 class CharacterSelectScene(FrontScene):
     """Two tactile character showcase cards on an animated island backdrop."""
 
     TITLE = "Who is embarking?"
-    FOOTER = "A/D or Mouse to choose  -  ENTER or Click to embark  -  ESCAPE to Title"
+    FOOTER = "A/D choose - ENTER embark - ESCAPE back to title"
+    SUBTITLE = "Choose your island adventurer to begin the journey"
 
-    CARD_WIDTH = 460
-    CARD_HEIGHT = 560
-    CARD_Y = 500
+    CARD_WIDTH = UPRIGHT[0]
+    CARD_HEIGHT = UPRIGHT[1]
+    CARD_Y = 490
     PORTRAIT_SCALE = 2.4
+    PORTRAIT_Y = 285            # sprite centre above the card's bottom
+    ACCENTS = {"male": (64, 132, 156), "female": (204, 104, 92)}
 
     DETAILS = {
         "male": {
@@ -75,11 +80,14 @@ class CharacterSelectScene(FrontScene):
 
             left, bottom, right, top = self._card(index)
             cx = (left + right) / 2
-            sprite_y = bottom + 250
+            sprite_y = bottom + self.PORTRAIT_Y
 
             sprite = make_sprite(texture, cx, sprite_y, scale=self.PORTRAIT_SCALE)
             self.portraits.append(sprite)
             self.portrait_sprites.append(sprite)
+            card_texture(self._accent(which), geom=UPRIGHT)
+            card_texture(self._accent(which), True, UPRIGHT)
+        self._texts = {}
 
     def _card(self, index):
         """Bounding box (left, bottom, right, top) of a character card."""
@@ -97,118 +105,96 @@ class CharacterSelectScene(FrontScene):
                 return index
         return None
 
+    def _accent(self, which):
+        return self.ACCENTS.get(which, (150, 120, 90))
+
+    def _text(self, key, text, size, colour, **kwargs):
+        item = self._texts.get(key)
+        if item is None:
+            item = label(text, 0, 0, colour, size, **kwargs)
+            self._texts[key] = item
+        return item
+
     def draw_card(self, index, which):
         left, bottom, right, top = self._card(index)
-        chosen = (index == self.picked)
-        elevate = 10 if chosen else 0
+        chosen = index == self.picked
+        lift = 12 if chosen else 0
+        bottom, top = bottom + lift, top + lift
+        cx = (left + right) / 2
+        accent = self._accent(which)
+        pulse = (math.sin(self.elapsed * 4.0) + 1) / 2
+        m = HALO_MARGIN
 
-        c_left = left
-        c_right = right
-        c_bottom = bottom + elevate
-        c_top = top + elevate
-        cx = (c_left + c_right) / 2
-
-        # 1. Soft Card Drop Shadow
-        arcade.draw_lrbt_rectangle_filled(
-            c_left + 8, c_right + 8, c_bottom - 12, c_top - 12,
-            (10, 16, 24, 160)
-        )
-
-        # 2. Outer Wood Frame (Warm glowing gold if chosen; rich wood if unselected)
-        frame_color = (247, 214, 138) if chosen else WOOD
-        outer_border = (255, 235, 170) if chosen else WOOD_DARK
-        border_thickness = 5 if chosen else 3
-
-        arcade.draw_lrbt_rectangle_filled(c_left - 6, c_right + 6, c_bottom - 6, c_top + 6, frame_color)
-        arcade.draw_lrbt_rectangle_outline(c_left - 6, c_right + 6, c_bottom - 6, c_top + 6, outer_border, border_thickness)
-
-        # 3. Inner Card Parchment (Luminous washi if chosen; antique parchment if unselected)
-        bg_color = (255, 252, 244) if chosen else (222, 212, 194)
-        arcade.draw_lrbt_rectangle_filled(c_left, c_right, c_bottom, c_top, bg_color)
-
-        # Fine inner border
-        arcade.draw_lrbt_rectangle_outline(c_left + 8, c_right - 8, c_bottom + 8, c_top - 8, (180, 150, 120, 140), 1)
-
-        # 4. Character Title & Subtitle
-        info = self.DETAILS.get(which, {"title": FISHERMEN[which][0], "role": "", "desc": ""})
-        title_y = c_top - 46
-        arcade.draw_text(info["title"], cx, title_y, (45, 32, 22), font_size=28, anchor_x="center", bold=True)
-        arcade.draw_text(info["role"], cx, title_y - 28, (120, 95, 75), font_size=16, anchor_x="center", bold=True)
-
-        # Decorative divider rule with center gem
-        div_y = title_y - 42
-        arcade.draw_line(cx - 160, div_y, cx + 160, div_y, (190, 165, 135), 2)
-        arcade.draw_circle_filled(cx, div_y, 4, (160, 125, 90))
-
-        # 5. Pedestal Base & Contact Shadow
-        pedestal_y = c_bottom + 140
-        pedestal_w = 260
-        pedestal_h = 42
-        arcade.draw_ellipse_filled(cx, pedestal_y, pedestal_w, pedestal_h, (190, 175, 150, 180))
-        arcade.draw_ellipse_outline(cx, pedestal_y, pedestal_w, pedestal_h, (140, 120, 100, 200), 2)
-
-        # Soft shadow under feet
-        arcade.draw_ellipse_filled(cx, pedestal_y + 4, 110, 20, (30, 45, 55, 110))
-
-        # 6. Bottom Action Badge / Button
-        btn_y = c_bottom + 46
-        btn_w = 320
-        btn_h = 44
+        # Soft shadow, golden glow when chosen, then the painted card.
+        arcade.draw_texture_rect(halo_texture((20, 14, 10), 0, 10, UPRIGHT),
+                                 arcade.LRBT(left - m + 10, right + m + 10,
+                                             bottom - m - 14, top + m - 14), alpha=160)
         if chosen:
-            # Glowing gold button
-            arcade.draw_lrbt_rectangle_filled(cx - btn_w / 2, cx + btn_w / 2, btn_y - btn_h / 2, btn_y + btn_h / 2, (247, 214, 138))
-            arcade.draw_lrbt_rectangle_outline(cx - btn_w / 2, cx + btn_w / 2, btn_y - btn_h / 2, btn_y + btn_h / 2, (166, 124, 82), 3)
-            arcade.draw_text(f"★  EMBARK AS {info['title'].upper()}  ★", cx, btn_y - 7, (42, 30, 20), font_size=15, anchor_x="center", bold=True)
-        else:
-            # Subtle wood button
-            arcade.draw_lrbt_rectangle_filled(cx - btn_w / 2, cx + btn_w / 2, btn_y - btn_h / 2, btn_y + btn_h / 2, (205, 192, 172))
-            arcade.draw_lrbt_rectangle_outline(cx - btn_w / 2, cx + btn_w / 2, btn_y - btn_h / 2, btn_y + btn_h / 2, (150, 130, 110), 2)
-            arcade.draw_text("CLICK TO SELECT", cx, btn_y - 6, (90, 75, 60), font_size=14, anchor_x="center", bold=True)
+            arcade.draw_texture_rect(halo_texture((255, 210, 110), 10, 14, UPRIGHT),
+                                     arcade.LRBT(left - m, right + m, bottom - m, top + m),
+                                     alpha=round(150 + 105 * pulse))
+        tint = arcade.types.Color(255, 255, 255, 255) if chosen else \
+            arcade.types.Color(200, 196, 192, 255)
+        arcade.draw_texture_rect(card_texture(accent, chosen, UPRIGHT),
+                                 arcade.LRBT(left, right, bottom, top), color=tint)
+
+        info = self.DETAILS.get(which, {"title": FISHERMEN[which][0], "role": "", "desc": ""})
+        ink = panel.INK if chosen else (92, 74, 62)
+
+        # Name and a coloured role pill.
+        name = self._text(("name", index), info["title"], 40, panel.INK,
+                          anchor_x="center", anchor_y="center")
+        name.color = ink
+        name.position = (cx, top - 66)
+        name.draw()
+        role = self._text(("role", index), info["role"], 18, panel.PAPER,
+                          anchor_x="center", anchor_y="center")
+        pill_w = role.content_width + 40
+        pill_colour = accent if chosen else tuple(int(c * 0.8) for c in accent)
+        panel.draw_pill(cx - pill_w / 2, top - 129, cx + pill_w / 2, top - 97, pill_colour,
+                        tuple(int(c * 0.6) for c in accent), 2)
+        role.position = (cx, top - 112)
+        role.draw()
+
+        # Ground shadow under the character's feet.
+        feet_y = bottom + self.PORTRAIT_Y - 100
+        arcade.draw_ellipse_filled(cx, feet_y, 230, 44, (255, 246, 226, 90))
+        arcade.draw_ellipse_filled(cx, feet_y + 2, 130, 22, (30, 18, 12, 90))
+
+        # Action button.
+        label_text = f"Embark as {info['title']}" if chosen else "Choose"
+        half = 185 if chosen else 140
+        panel.draw_button(cx - half, bottom + 34, cx + half, bottom + 88, label_text, chosen,
+                          size=24)
+
+        if chosen:
+            for k, (dx, dy) in enumerate(((-150, 150), (140, 90), (-120, 10))):
+                twinkle = (math.sin(self.elapsed * 3 + k * 2.1) + 1) / 2
+                draw_sparkle(cx + dx, bottom + self.PORTRAIT_Y + dy, 8 + 12 * twinkle,
+                             (255, 238, 170))
 
     def draw_behind(self):
         draw_menu_backdrop(self.elapsed)
+        panel.draw_ribbon(SCREEN_WIDTH / 2, SCREEN_HEIGHT - 92, self.TITLE, size=40)
+        draw_outlined(self.SUBTITLE, SCREEN_WIDTH / 2, SCREEN_HEIGHT - 182,
+                      (255, 246, 226), 28, thickness=3)
 
-        # Single hanging wooden title sign at top (moved downwards & +20% larger: 29 -> 35, 580x82)
-        sign_center_y = SCREEN_HEIGHT - 95
-        sign_w, sign_h = 580, 82
-        arcade.draw_lrbt_rectangle_filled(
-            SCREEN_WIDTH / 2 - sign_w / 2, SCREEN_WIDTH / 2 + sign_w / 2,
-            sign_center_y - sign_h / 2, sign_center_y + sign_h / 2, WOOD
-        )
-        arcade.draw_lrbt_rectangle_outline(
-            SCREEN_WIDTH / 2 - sign_w / 2, SCREEN_WIDTH / 2 + sign_w / 2,
-            sign_center_y - sign_h / 2, sign_center_y + sign_h / 2, WOOD_DARK, 4
-        )
-        arcade.draw_text(
-            self.TITLE, SCREEN_WIDTH / 2, sign_center_y - 14,
-            (255, 250, 230), font_size=35, anchor_x="center", bold=True
-        )
-
-        # Header subtitle (moved downwards, +20% larger: 24 -> 29, with generous breathing room below sign)
-        subtitle_y = sign_center_y - 86
-        draw_readable_text(
-            "Choose your island adventurer to begin the journey",
-            SCREEN_WIDTH / 2, subtitle_y,
-            (255, 245, 220), font_size=29, anchor_x="center"
-        )
-
-        # Draw cards background & update sprite positions with breathing animation
         for index, which in enumerate(self.who):
             self.draw_card(index, which)
-
             sprite = self.portrait_sprites[index]
             left, bottom, right, top = self._card(index)
-            elevate = 10 if index == self.picked else 0
+            lift = 12 if index == self.picked else 0
             bob = math.sin(self.elapsed * 4.0) * 3.5 if index == self.picked else 0.0
             sprite.center_x = (left + right) / 2
-            sprite.center_y = bottom + elevate + 250 + bob
+            sprite.center_y = bottom + lift + self.PORTRAIT_Y + bob
+            sprite.color = (255, 255, 255) if index == self.picked else (200, 196, 192)
 
     def on_draw(self):
         self.clear()
         with self.window.canvas_camera.activate():
             self.draw_behind()
-            self.portraits.draw()
-            draw_footer(self.FOOTER)
+            self.portraits.draw(pixelated=True)
+            draw_key_hints(self.FOOTER)
 
     def embark(self):
         """Confirm character choice and launch the game scene."""

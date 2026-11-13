@@ -28,6 +28,8 @@ from game.app.constants import (
     MYTHICAL_BGM_VOLUME,
     FARM_BGM,
     FARM_BGM_VOLUME,
+    RESTAURANT_BGM,
+    RESTAURANT_BGM_VOLUME,
     CLICK_SFX,
     CLICK_SFX_VOLUME,
     COLLECTED_SFX,
@@ -179,14 +181,50 @@ class Music:
 
 _MUSIC = {}
 
+# The Settings "Music" slider. It reads in the menu track's own volume (so
+# the default shows 20), and every track is scaled by it relative to its own
+# base volume - which keeps the loudness balancing between the files.
+MUSIC_REFERENCE = ISLAND_BGM_VOLUME
+_music_level = ISLAND_BGM_VOLUME
+
+
+def _apply_level(track):
+    track.volume = round(track.base_volume * _music_level / MUSIC_REFERENCE)
+
+
+def music_volume():
+    """The Music slider's current value, 0-100."""
+    return _music_level
+
+
+def set_music_volume(level):
+    """Set the Music slider: every track, including ones loaded later."""
+    global _music_level
+    _music_level = min(max(int(level), 0), 100)
+    for track in _MUSIC.values():
+        _apply_level(track)
+
 
 def get_music(path, volume):
     """One player per track, kept for the run, so a track survives the scene
     it belongs to being rebuilt - which happens every in-game day, and on
-    every trip out to meet a fish and back."""
+    every trip out to meet a fish and back. `volume` is the track's base
+    volume; the Music slider scales it."""
     if path not in _MUSIC:
-        _MUSIC[path] = Music(path, volume)
+        track = Music(path, volume)
+        track.base_volume = volume
+        _apply_level(track)
+        _MUSIC[path] = track
     return _MUSIC[path]
+
+
+def play_music(track):
+    """Make `track` the music that is playing: stop every other track, then
+    start this one (a no-op if it is already going)."""
+    for other in _MUSIC.values():
+        if other is not track:
+            other.stop()
+    track.start()
 
 
 def get_island_music():
@@ -203,6 +241,11 @@ def get_mythical_music():
 
 def get_farm_music():
     return get_music(FARM_BGM, FARM_BGM_VOLUME)
+
+
+def get_restaurant_music():
+    """Scene 1, the restaurant island."""
+    return get_music(RESTAURANT_BGM, RESTAURANT_BGM_VOLUME)
 
 
 def encounter_music(mythical):

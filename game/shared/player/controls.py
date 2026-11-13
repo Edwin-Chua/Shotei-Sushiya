@@ -126,10 +126,6 @@ class PlayerControls:
         else:
             self.interact_seconds = 0.0
 
-    # An alias, for scenes that would rather call this alongside a
-    # character's own update_animation(dt) than call it "update".
-    tick = update
-
     def clear(self):
         """Drop everything held down - for handing keyboard focus to a
         message box, or anywhere else a key held from before should not

@@ -10,8 +10,8 @@ import arcade
 import numpy as np
 from PIL import Image
 
-from game.shared.art import build_texture, key_checkerboard, flood_from, _opaque_runs
-from game.app.constants import SCALED_DIR, FISHERMEN, DEFAULT_FISHERMAN, PROJECT_DIR
+from game.shared.art import key_checkerboard, flood_from, _opaque_runs
+from game.app.constants import SCALED_DIR, FISHERMEN, DEFAULT_FISHERMAN
 
 
 # ---------------------------------------------------------------------------
@@ -37,8 +37,7 @@ from game.app.constants import SCALED_DIR, FISHERMEN, DEFAULT_FISHERMAN, PROJECT
 # the middle of its cell rather than cropping the cell out.
 # ---------------------------------------------------------------------------
 SHEET_NATIVE = 400   # the sheet's real resolution, before it was blown up
-SHEET_CELL = 50      # one pose per 50x50 cell...
-SHEET_GRID = SHEET_NATIVE // SHEET_CELL      # ...8 rows of 8 of them
+SHEET_CELL = 50      # one pose per 50x50 cell
 SHEET_BLEED = 6      # how far a rod may lean sideways out of its cell
 SHEET_UPSCALE = 2    # ~43px of art -> ~86px on screen, sized to the island
 
@@ -269,20 +268,13 @@ class CharacterArt:
     def directions(self):
         return next(iter(self.stances.values())).keys()
 
-    def __bool__(self):
-        return bool(self.stances)
-
 
 def load_character_sheet(path, prefix):
-    """Build one character's stances out of their pose sheet. Comes back
-    empty if the sheet is missing, which is the caller's cue to fall back to
-    the procedural stand-in.
+    """Build one character's stances out of their pose sheet.
 
     `prefix` names the cached cut-outs, so two characters drawn to the same
     layout do not write over each other in generated_assets/."""
     art = CharacterArt()
-    if not os.path.isfile(path):
-        return art
     sheet = key_checkerboard(path, (SHEET_NATIVE, SHEET_NATIVE))
 
     # Cut every drawing he needs before sizing any of them, because they all
@@ -324,33 +316,6 @@ def load_character_sheet(path, prefix):
     return art
 
 
-def texture_character_fallback():
-    """Stand-in used only when neither the pose sheet nor the older export
-    is there, so the game never hard-fails on a missing asset. Straw hat,
-    blue shirt, rubber boots - the same silhouette as the drawn art, just
-    far simpler."""
-    g = [
-        "...HHHH...",
-        "..HHHHHH..",
-        "HHHHHHHHHH",
-        "...SSSS...",
-        "...KSSK...",
-        "...SSSS...",
-        "..BBBBBB..",
-        ".BBBBBBBB.",
-        ".BBBBBBBB.",
-        "..BBBBBB..",
-        "..DD..DD..",
-        "..DD..DD..",
-        "..TT..TT..",
-        "..TTT.TTT.",
-    ]
-    p = {"H": (222, 190, 120, 255), "S": (235, 195, 160, 255),
-         "K": (35, 30, 28, 255), "B": (86, 132, 178, 255),
-         "D": (150, 120, 85, 255), "T": (70, 55, 45, 255)}
-    return build_texture("fisherman_fallback", g, p, scale=9)
-
-
 _CHARACTER_ART = {}
 
 
@@ -358,18 +323,8 @@ def get_character_art(which=DEFAULT_FISHERMAN):
     """Load one character's 8 rotations once and reuse them - a scene may be
     rebuilt every in-game day, and re-keying a sheet each time would be
     wasted work. Kept per character, since the player may go back to the
-    title and pick the other one. The drawn sheet if it is there, the
-    stand-in if not."""
+    title and pick the other one."""
     if which not in _CHARACTER_ART:
         _, path = FISHERMEN.get(which, FISHERMEN[DEFAULT_FISHERMAN])
-        art = load_character_sheet(path, which)
-        if not art:
-            print(f"{os.path.relpath(path, PROJECT_DIR)} not found - "
-                  "using the procedural stand-in.")
-            texture = texture_character_fallback()
-            stand_in = Pose([texture], (0.0, texture.height * 0.4), 0.0,
-                            texture.height / 2, texture.width * 0.40)
-            for direction in DIRECTION_VECTORS:
-                art.add("rod", direction, stand_in)
-        _CHARACTER_ART[which] = art
+        _CHARACTER_ART[which] = load_character_sheet(path, which)
     return _CHARACTER_ART[which]

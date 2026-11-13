@@ -1,4 +1,5 @@
-"""Wood, parchment and brass drawing primitives for the About showcase.
+"""Wood, parchment and brass drawing primitives (originally for the About
+screen; the kitchen panels use ShowcaseArt.frame).
 
 Reuse small texture regions from the Settings board; do not bake interface
 text into assets. All positions use the project's virtual canvas.

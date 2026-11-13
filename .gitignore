@@ -22,3 +22,6 @@ Thumbs.db
 
 # Runtime generated cache
 generated_assets/
+
+# Others
+kitchen_storyboard/

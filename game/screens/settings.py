@@ -7,13 +7,7 @@ import arcade
 from game.app.constants import SCREEN_WIDTH, GENERATED_DIR
 from game.screens.settings_art import ensure_settings_slices
 from game.app.session import GameState
-from game.shared.audio import (
-    get_island_music,
-    get_farm_music,
-    get_click_sound,
-    get_catching_music,
-    get_mythical_music,
-)
+from game.shared.audio import get_click_sound, music_volume, set_music_volume
 from game.screens.background import draw_menu_backdrop
 from game.shared.text import label
 from game.shared.widgets import panel
@@ -106,14 +100,12 @@ class SettingsScene(FrontScene):
 
     @property
     def levels(self):
-        return (("Music", get_island_music().volume, self._set_music),
+        return (("Music", music_volume(), self._set_music),
                 ("Sound", get_click_sound().volume, self._set_sound))
 
     @staticmethod
     def _set_music(level):
-        for track in (get_island_music(), get_catching_music(),
-                      get_mythical_music(), get_farm_music()):
-            track.volume = level
+        set_music_volume(level)
 
     @staticmethod
     def _set_sound(level):

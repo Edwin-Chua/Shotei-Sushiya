@@ -162,3 +162,11 @@ Scene 1 waterfall overlays use `assets/effects/waterfall-sheet.png`. `game/locat
 Shared player movement plays `assets/audio/footstep_grass.mp3` through `game/shared/audio.py` on successful grounded steps at the walking stride cadence. Blocked movement, idle and jumping do not trigger footsteps. Short playback segments avoid a continuing walking loop during menus or dialogue and follow the Sound settings volume.
 
 `game/shared/audio.py` provides reusable `LoopingSoundEffect` activity playback with explicit start/stop ownership. Scene 1 loops `assets/audio/boat_sail.mp3` during boat arrival/departure only, follows Sound volume, and stops on docking, pause, editor, presentations or leaving the scene.
+
+### Music and the Settings volume
+
+Each place has one looping track, created with `get_music(path, base_volume)` in `game/shared/audio.py`. The base volume evens out how loudly each file was mastered (see the measurements beside `RESTAURANT_BGM` and `FARM_BGM` in `game/app/constants.py`). Scene 1 plays `assets/audio/main_island.mp3` (`get_restaurant_music()`); the title, character select, Settings, Guide and About play `main_menu.mp3`.
+
+`play_music(track)` stops every other track and starts that one, so moving between the menus and Scene 1 never overlaps two songs. Settings and Guide opened from a scene's pause menu (they have a `return_view`) leave that scene's music playing.
+
+The Settings "Music" slider calls `set_music_volume(level)`. The slider reads in the menu track's own scale (default 20), and every track is set to `base_volume * level / 20`, so the balance between tracks is kept and tracks loaded later start at the current level. Scenes that still call `track.start()` directly (the farm and barn) do not stop other music; switch them to `play_music()` when they are connected to the story.

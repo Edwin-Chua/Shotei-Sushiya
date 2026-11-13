@@ -3,7 +3,7 @@
 import arcade
 
 from game.app.session import GameState
-from game.shared.audio import get_island_music, get_click_sound
+from game.shared.audio import get_island_music, get_click_sound, play_music
 from game.shared.widgets.hints import draw_key_hints
 from game.screens.background import draw_menu_backdrop
 
@@ -25,7 +25,10 @@ class FrontScene(arcade.View):
 
     def on_show_view(self):
         arcade.set_background_color(arcade.color.BLACK)
-        self.music.start()
+        # Opened from a scene's pause menu (Settings, Guide): keep that
+        # scene's music. Otherwise the menu music takes over.
+        if getattr(self, "return_view", None) is None:
+            play_music(self.music)
         get_click_sound().load()
 
     def on_update(self, dt):

@@ -179,6 +179,13 @@ ISLAND_BGM_VOLUME = 20       # 0-100, read the way a device volume slider does
 CATCHING_BGM_VOLUME = 10
 MYTHICAL_BGM_VOLUME = 10
 
+# Scene 1, the restaurant island. Its own track, distinct from the menu
+# music. Measured the same way as the farm track below (first 30 seconds,
+# RMS): main_menu -13.47 dBFS, main_island -17.09 dBFS, so 3.6 dB quieter.
+# 20 * 10**(3.6/20) = 30 makes the two sound equally loud.
+RESTAURANT_BGM = os.path.join(str(AUDIO_DIR), "main_island.mp3")
+RESTAURANT_BGM_VOLUME = 30
+
 # Scene 3's farming island. Its own track rather than the fishing island's,
 # since the two islands are meant to feel like different places.
 #

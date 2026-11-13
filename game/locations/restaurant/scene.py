@@ -40,7 +40,8 @@ import arcade
 from game.gameplay import GameplayScene
 
 from game.locations.restaurant.backdrop import get_restaurant_backdrop
-from game.shared.audio import get_click_sound, get_collected_sound, get_island_music
+from game.shared.audio import (get_click_sound, get_collected_sound, get_restaurant_music,
+                               play_music)
 from game.shared.world.collision import PROP, ColliderLayer
 from game.app.constants import FISHERMEN, SCENE1_OBSTACLES_JSON, SCREEN_HEIGHT, SCREEN_WIDTH
 from game.shared.player.controls import CHECKLIST, JUMP, MAP
@@ -139,7 +140,7 @@ class Scene1RestaurantScene(GameplayScene):
 
     def __init__(self, state: GameState = None):
         super().__init__(state)
-        self.music = get_island_music()
+        self.music = get_restaurant_music()
 
         self.island = get_restaurant_backdrop()
         self.mask_overlay = None
@@ -242,9 +243,9 @@ class Scene1RestaurantScene(GameplayScene):
     # ======================================================================
     def on_show_view(self):
         arcade.set_background_color(self.SEA)
-        # start() on a track already running (the title music) is a no-op, so
-        # returning from Settings or Guide never doubles the loop.
-        self.music.start()
+        # Scene 1's own track replaces the menu music; returning from the
+        # pause menu's Settings or Guide finds it already playing.
+        play_music(self.music)
         get_click_sound().load()
         if not self.started:
             # Once per scene: on_show_view runs again on every return from

@@ -70,6 +70,7 @@ Shotei-Sushiya/
 │   │   │   └── voice.py            # Character voices and WAV cache
 │   │   ├── pause/menu.py           # PauseOverlay with navigation callbacks
 │   │   ├── journal/documents.py    # Letter, map, ingredient checklist
+│   │   ├── journal/letter_art.py   # Pixel-art letter paper built with Pillow
 │   │   ├── world/
 │   │   │   ├── backdrop.py         # Generic map masks and animated surf
 │   │   │   ├── collision.py        # Collider types and JSON obstacle layers

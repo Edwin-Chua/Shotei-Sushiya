@@ -119,6 +119,14 @@ idle and game previews into `generated_assets/about-preview/` for visual checks.
 
 ---
 
+### Family letter artwork
+
+The family letter is drawn on pixel-art paper from `game/shared/journal/letter_art.py`. Pillow paints the sheet once at one-third resolution and upscales it with nearest-neighbour sampling: a warm vignette with grain and fibres, deckled edges, a dashed inner border, a cherry-blossom sprig, a postage stamp of the home island with a postmark, and a scalloped wax seal with ribbon tails. `documents.py` sets the text in the bundled Pixelify Sans font (greeting, body, "With love," and the signature with a pixel heart). The map and checklist keep the wooden parchment frame.
+
+### Archipelago map artwork
+
+The map document (`game/shared/journal/documents.py`) draws `assets/backgrounds/archipelago_map.png` inside its parchment frame. The image (1120×550, drawn 1:1 on the canvas) combines the three island paintings (`scene1.png`, `island.jpeg`, `farm_island.png`) on one pixel-art sea. Label positions and the route come from `MAP_ISLANDS` and `MAP_ROUTE` in `documents.py`; if the image is replaced, adjust those to match where its islands sit. Labels, the "You are here" pin, the route and the pulsing next-destination frame are drawn by code over the image. If the image is missing, the popup falls back to the original shape-drawn map.
+
 ### Scene 1 delivery artwork
 
 The active boat sheet is the original `assets/characters/postman/postman-boat-sheet.png`. Scene 1 renders the combined boat and sailor at 75% scale, including empty-boat frames, and scales its hull and onboard jump anchors accordingly.

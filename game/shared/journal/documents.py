@@ -26,6 +26,7 @@ import textwrap
 import arcade
 
 from game.app.constants import (
+    ARCHIPELAGO_MAP,
     SCREEN_WIDTH,
     SCREEN_HEIGHT,
     WOOD,
@@ -33,11 +34,26 @@ from game.app.constants import (
     PARCHMENT_BG,
     INK_WARM,
 )
+from game.shared.journal.letter_art import letter_paper
+from game.shared.widgets.collection import _pixel_font
 
 LETTER = "letter"
 MAP = "map"
 MENU = "menu"
 KINDS = (LETTER, MAP, MENU)
+
+# The map artwork (ARCHIPELAGO_MAP, 1120x550) fills the map's sea area exactly,
+# at 1:1 on the canvas. Where each island sits in that image, as fractions of
+# its size (y up): (centre x, centre y, box width, box height, label plaque y).
+# The popup places labels, the pin and the route from these numbers, so they
+# must match the artwork if the image is replaced.
+MAP_ISLANDS = {
+    "home": (0.53, 0.29, 0.33, 0.37, 0.06),
+    "fishing": (0.19, 0.72, 0.33, 0.37, 0.48),
+    "farming": (0.81, 0.67, 0.33, 0.37, 0.43),
+}
+# Dotted route home -> Momoshima, over open water (same fractions, y up).
+MAP_ROUTE = ((0.42, 0.47), (0.39, 0.505), (0.36, 0.53), (0.33, 0.55))
 
 # The family letter, exactly as supplied in docs/Scene1_Req.md.
 LETTER_TEXT = ("Dear Shotei, we're coming to visit you soon! Make sure you "
@@ -109,27 +125,34 @@ class DocumentPopup:
 
         arcade.draw_lrbt_rectangle_filled(left + 10, right + 10, bottom - 12,
                                           top - 12, (10, 16, 24, 150))
-        arcade.draw_lrbt_rectangle_filled(left - 12, right + 12, bottom - 12,
-                                          top + 12, WOOD)
-        arcade.draw_lrbt_rectangle_outline(left - 12, right + 12, bottom - 12,
-                                           top + 12, WOOD_DARK, 4)
-        arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, PARCHMENT_BG)
+        if self.kind == LETTER:
+            arcade.draw_texture_rect(letter_paper(width, height),
+                                     arcade.LRBT(left, right, bottom, top),
+                                     pixelated=True)
+        else:
+            arcade.draw_lrbt_rectangle_filled(left - 12, right + 12, bottom - 12,
+                                              top + 12, WOOD)
+            arcade.draw_lrbt_rectangle_outline(left - 12, right + 12, bottom - 12,
+                                               top + 12, WOOD_DARK, 4)
+            arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, PARCHMENT_BG)
         # Fold creases, fading as the sheet opens flat.
         crease = int(70 * (1.0 - min(self.age / self.OPEN_SECONDS, 1.0)))
         if crease > 0:
             for fraction in (0.33, 0.66):
                 y = bottom + (top - bottom) * fraction
                 arcade.draw_line(left, y, right, y, (150, 125, 90, crease), 2)
-        arcade.draw_lrbt_rectangle_outline(left + 10, right - 10, bottom + 10,
-                                           top - 10, (180, 150, 120, 150), 2)
+        if self.kind != LETTER:
+            arcade.draw_lrbt_rectangle_outline(left + 10, right - 10, bottom + 10,
+                                               top - 10, (180, 150, 120, 150), 2)
 
         if not self.unfolded:
             return
         alpha = int(255 * min(1.0, (self.age - self.OPEN_SECONDS) / 0.25 + 0.0))
-        self._draw_title(cx, top, alpha)
         if self.kind == LETTER:
-            self._draw_letter(cx, cy, alpha)
-        elif self.kind == MAP:
+            self._draw_letter(left, right, bottom, top, alpha)
+            return
+        self._draw_title(cx, top, alpha)
+        if self.kind == MAP:
             self._draw_map(cx, cy, width, height, alpha)
         else:
             self._draw_menu(cx, cy, width, height, alpha)
@@ -146,29 +169,65 @@ class DocumentPopup:
                          (190, 165, 135, alpha), 2)
         arcade.draw_circle_filled(cx, top - 78, 5, (160, 125, 90, alpha))
 
-    def _draw_hint(self, cx, bottom, alpha):
+    def _draw_hint(self, cx, bottom, alpha, font=None):
         if not self.can_dismiss:
             return
         if self.age % 1.0 > 0.65:
             return
         arcade.draw_text("E / Enter / Click to close", cx, bottom + 26,
                          self._ink(alpha, (120, 95, 75)), font_size=16,
-                         anchor_x="center", bold=True)
+                         anchor_x="center", bold=True,
+                         font_name=font or ("calibri", "arial"))
 
     # -- the letter -----------------------------------------------------------
-    def _draw_letter(self, cx, cy, alpha):
-        lines = textwrap.wrap(LETTER_TEXT, 36)
-        y = cy + 110
-        for line in lines:
-            arcade.draw_text(line, cx, y, self._ink(alpha), font_size=27,
-                             anchor_x="center")
-            y -= 46
-        arcade.draw_text("- Mama & Papa", cx + 230, cy - 150,
-                         self._ink(alpha, (120, 60, 50)), font_size=24,
-                         anchor_x="center", italic=True)
-        # A small red seal.
-        arcade.draw_circle_filled(cx - 250, cy - 150, 26, (170, 50, 46, alpha))
-        arcade.draw_circle_outline(cx - 250, cy - 150, 26, (110, 30, 28, alpha), 3)
+    LETTER_INK = (58, 36, 26)
+    LETTER_ACCENT = (150, 52, 44)
+
+    def _draw_letter(self, left, right, bottom, top, alpha):
+        """Pixel-art paper (letter_art.py) with the message set in the game's
+        pixel font: title, greeting, body, and a signed closing."""
+        font = _pixel_font() or ("calibri", "arial")
+        cx = (left + right) / 2
+        ink = self._ink(alpha, self.LETTER_INK)
+        accent = self._ink(alpha, self.LETTER_ACCENT)
+
+        arcade.draw_text(self.TITLES[LETTER], cx, top - 82, accent, font_size=32,
+                         anchor_x="center", font_name=font)
+        rule_y = top - 104
+        for side in (-1, 1):
+            arcade.draw_line(cx + side * 26, rule_y, cx + side * 190, rule_y,
+                             self._ink(alpha, (196, 158, 110)), 3)
+            arcade.draw_circle_filled(cx + side * 204, rule_y, 4,
+                                      self._ink(alpha, (214, 120, 146)))
+        arcade.draw_polygon_filled([(cx, rule_y + 10), (cx + 10, rule_y),
+                                    (cx, rule_y - 10), (cx - 10, rule_y)], accent)
+
+        greeting, _, body = LETTER_TEXT.partition(", ")
+        body = body[:1].upper() + body[1:]
+        arcade.draw_text(greeting + ",", left + 110, top - 184, ink, font_size=32,
+                         font_name=font)
+        y = top - 254
+        for line in textwrap.wrap(body, 32):
+            arcade.draw_text(line, left + 150, y, ink, font_size=30, font_name=font)
+            y -= 60
+
+        arcade.draw_text("With love,", right - 130, bottom + 158,
+                         self._ink(alpha, (120, 82, 60)), font_size=24,
+                         anchor_x="right", font_name=font)
+        arcade.draw_text("Mama & Papa", right - 130, bottom + 104, accent,
+                         font_size=34, anchor_x="right", font_name=font)
+        self._draw_pixel_heart(right - 104, bottom + 122, accent)
+        self._draw_hint(cx, bottom, alpha, font)
+
+    @staticmethod
+    def _draw_pixel_heart(x, y, colour, cell=4):
+        """A 7x6 pixel heart, left edge at x, vertically centred on y."""
+        rows = (".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X...")
+        for r, row in enumerate(rows):
+            for c, mark in enumerate(row):
+                if mark == "X":
+                    px, py = x + c * cell, y + (2.5 - r) * cell
+                    arcade.draw_lrbt_rectangle_filled(px, px + cell, py, py + cell, colour)
 
     # -- the map --------------------------------------------------------------
     def _draw_island(self, x, y, w, h, label, alpha, note=None, highlight=False,
@@ -188,9 +247,27 @@ class DocumentPopup:
                              self._ink(alpha, (150, 60, 50)), font_size=15,
                              anchor_x="center", bold=True)
 
+    _map_art = None         # cached texture; False once a load has failed
+
+    @classmethod
+    def _map_texture(cls):
+        """The painted map, loaded on first use. None if the file is missing,
+        in which case the procedural map below is drawn instead."""
+        if cls._map_art is None:
+            try:
+                cls._map_art = arcade.load_texture(ARCHIPELAGO_MAP)
+            except (FileNotFoundError, OSError) as error:
+                print(f"Archipelago map art unavailable ({error}); drawing the plain map.")
+                cls._map_art = False
+        return cls._map_art or None
+
     def _draw_map(self, cx, cy, width, height, alpha):
         inner_w, inner_h = width - 120, height - 190
         left, bottom = cx - inner_w / 2, cy - inner_h / 2 - 20
+        texture = self._map_texture()
+        if texture is not None:
+            self._draw_map_art(texture, left, bottom, inner_w, inner_h, alpha)
+            return
         arcade.draw_lrbt_rectangle_filled(left, left + inner_w, bottom,
                                           bottom + inner_h, (*self.SEA, alpha))
         arcade.draw_lrbt_rectangle_outline(left, left + inner_w, bottom,
@@ -227,6 +304,69 @@ class DocumentPopup:
         arcade.draw_text("You are here", home[0], home[1] + 100,
                          self._ink(alpha, (150, 60, 50)), font_size=15,
                          anchor_x="center", bold=True)
+
+    MAP_LABELS = {          # island -> (name, note or None, highlighted)
+        "home": ("Shotei Sushiya (Home)", None, False),
+        "fishing": ("Momoshima Fishing Island", "NEXT DESTINATION", True),
+        "farming": ("Farming Island", "Later", False),
+    }
+
+    def _draw_map_art(self, texture, left, bottom, inner_w, inner_h, alpha):
+        """The painted archipelago, with the route, pin and labels drawn over
+        it from MAP_ISLANDS so they always line up with the artwork."""
+        arcade.draw_texture_rect(texture, arcade.LBWH(left, bottom, inner_w, inner_h),
+                                 alpha=alpha)
+        arcade.draw_lrbt_rectangle_outline(left, left + inner_w, bottom,
+                                           bottom + inner_h, (90, 60, 40, alpha), 5)
+
+        def place(name):
+            fx, fy, fw, fh, label_y = MAP_ISLANDS[name]
+            return (left + fx * inner_w, bottom + fy * inner_h,
+                    fw * inner_w, fh * inner_h, bottom + label_y * inner_h)
+
+        home = place("home")
+        for fx, fy in MAP_ROUTE:
+            px, py = left + fx * inner_w, bottom + fy * inner_h
+            arcade.draw_circle_filled(px, py, 6, (250, 236, 200, alpha))
+            arcade.draw_circle_filled(px, py, 4, (170, 50, 46, alpha))
+
+        glow = 0.5 + 0.5 * math.sin(self.age * 4.0)
+        for name, (label, note, highlight) in self.MAP_LABELS.items():
+            x, y, w, h, label_y = place(name)
+            self._draw_plaque(x, label_y, label, note, alpha,
+                              glow=glow if highlight else None)
+
+        # "You are here" pin over the restaurant.
+        px, py = home[0] + 10, home[1] + home[3] * 0.18
+        arcade.draw_triangle_filled(px - 12, py + 26, px + 12, py + 26, px, py,
+                                    (190, 50, 46, alpha))
+        arcade.draw_circle_filled(px, py + 34, 12, (190, 50, 46, alpha))
+        arcade.draw_circle_filled(px, py + 34, 5, (250, 236, 200, alpha))
+        self._draw_plaque(px, py + 70, "You are here", None, alpha, small=True)
+
+    def _draw_plaque(self, x, y, label, note, alpha, small=False, glow=None):
+        """A parchment label, readable over painted art. `glow` (0..1) adds a
+        pulsing gold frame to mark the next destination."""
+        size = 15 if small else 18
+        text = arcade.Text(label, x, y, self._ink(alpha), font_size=size,
+                           anchor_x="center", anchor_y="center", bold=True)
+        half_w = text.content_width / 2 + 14
+        lines = 2 if note else 1
+        half_h = (size + 10) * lines / 2 + 2
+        top = y + (size + 10) / 2 + 2
+        if glow is not None:
+            grow = 4 + 4 * glow
+            arcade.draw_lrbt_rectangle_outline(
+                x - half_w - grow, x + half_w + grow, top - half_h * 2 - grow,
+                top + grow, (247, 214, 138, int(alpha * (0.55 + 0.45 * glow))), 4)
+        arcade.draw_lrbt_rectangle_filled(x - half_w, x + half_w, top - half_h * 2, top,
+                                          (*PARCHMENT_BG[:3], int(alpha * 0.92)))
+        arcade.draw_lrbt_rectangle_outline(x - half_w, x + half_w, top - half_h * 2, top,
+                                           (120, 85, 55, alpha), 2)
+        text.draw()
+        if note:
+            arcade.draw_text(note, x, y - size - 8, self._ink(alpha, (150, 60, 50)),
+                             font_size=13, anchor_x="center", anchor_y="center", bold=True)
 
     # -- the checklist --------------------------------------------------------
     def _sections(self):

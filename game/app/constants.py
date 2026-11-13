@@ -142,6 +142,10 @@ FARM_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "farm_island.png")
 # same painting is shown on the About page (ABOUT_RESTAURANT_BG).
 RESTAURANT_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "scene1.png")
 
+# The archipelago map shown by the map document: the three island paintings
+# placed on one sea.
+ARCHIPELAGO_MAP = os.path.join(str(BACKGROUNDS_DIR), "archipelago_map.png")
+
 # The barn on its own, on a transparent background, drawn to the same
 # 1672x941 layout as the map above so it lines up pixel for pixel. Used to
 # measure the barn's ground footprint for collision, and later to redraw the

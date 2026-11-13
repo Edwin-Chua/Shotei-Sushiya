@@ -38,7 +38,7 @@ This guide describes the code that exists in the repository after the feature/lo
 | Restaurant / Scene 1 | Opening story, postman delivery, documents, player exploration, effects, and departure interaction are implemented. Scene 1 remains in progress. |
 | Fishing / Scene 2 | Only the existing fishing backdrop configuration is present. `game.locations.fishing.scene` and `FishIslandScene` are not implemented in this checkout. Restaurant departure displays a message and stays in place. |
 | Farm / Scene 3 | Exploration, poultry/egg collection, crops, rice mill, and barn interior are implemented and accessible with the developer launcher. This is not yet connected through Scene 2. |
-| Kitchen / Scene 4 | Package and `KitchenScene` placeholder exist; gameplay and navigation are pending. The approved design, asset and audio request lists, and a 20-phase build plan are in [`docs/kitchen/`](kitchen/README.md). |
+| Kitchen / Scene 4 | Phases 01–03 are built and reachable with `python -m dev.run_kitchen` (`--stage` starts part-way through). The walkable painted kitchen has floor and furniture collision, the player at 1.5x and depth pieces. Its stations zoom into close-up panels that score 1–3 stars. They are played in cooking order (rice, then the three dishes in any order, then dusk) with an objective, a dish tracker and a pantry HUD. Ingredients come from and go back to the shared inventory; Tab opens the checklist. Practice minigames stand in at every station until the real ones arrive. Story and navigation follow phases 04–20. The approved design, asset and audio request lists, and the build plan are in [`docs/kitchen/`](kitchen/README.md). |
 | Persistence | One in-memory `GameState` carries inventory and flags between views. Disk saves and restoration of local crop/story progress are not implemented. |
 
 ## 4. Directory layout
@@ -115,11 +115,32 @@ Shotei-Sushiya/
 │       │   ├── colliders.py        # Farm-specific footprints/interaction zones
 │       │   ├── backdrop.py         # Farm terrain configuration
 │       │   └── art.py              # Egg collection artwork
-│       └── kitchen/
-│           └── scene.py            # KitchenScene placeholder; gameplay pending
+│       └── kitchen/                # Scene 4 - plan in docs/kitchen/
+│           ├── scene.py            # KitchenScene: walking, collision, depth, F1/F4, pause
+│           ├── layout.py           # Map points and depth-piece outlines (pure data)
+│           ├── geometry.py         # y-up/y-down flips, polygons, front lines (pure)
+│           ├── backdrop.py         # KitchenBackdrop: kitchen.jpg + floor outline
+│           ├── depth.py            # Furniture pieces cut from the painting, line-sorted
+│           ├── character.py        # KitchenCharacter: the shared player at 1.5x
+│           ├── art.py              # Image manifest with stand-ins (props, close-up backdrops)
+│           ├── camera.py           # World camera that zooms in on an open station
+│           ├── panel.py            # Station panel drawing: frame, bands, ghost hand, stars
+│           ├── events.py           # Small event bus (stations announce, others listen)
+│           ├── scoring.py          # StepResult, dish stars, feast rank, badges
+│           ├── progress.py         # Cooking order (stages) and the Pantry on the shared inventory
+│           ├── hud.py              # Objective, dish tracker, rice left, pantry strip
+│           ├── banner.py           # "Gyudon complete!" banner (subclass of CollectionPopup)
+│           ├── presenter.py        # F5 effects, F6 shaders, F7 next station, F8 finish step
+│           ├── post.py             # Shaders: heat shimmer, glow, colour grade, panel blur
+│           ├── particle_art.py     # Particle pixel art drawn in code (pure)
+│           ├── fx/                 # Effects: particles, presets, shake/freeze/pop text, F5 switch
+│           └── stations/
+│               ├── base.py         # Step and StationPanel timing (no drawing)
+│               └── demo.py         # Practice station at the kama until the real ones exist
 ├── dev/
 │   ├── collider_editor.py          # F4 editor used by restaurant and farm
-│   └── run_farm.py                 # Direct farm launcher
+│   ├── run_farm.py                 # Direct farm launcher
+│   └── run_kitchen.py              # Direct kitchen launcher (seeded pantry, --male)
 ├── tools/
 │   ├── slice_settings_sheet.py     # CLI wrapper around settings_art
 │   ├── farm_grid.py                # Map reference grid
@@ -127,9 +148,14 @@ Shotei-Sushiya/
 │   ├── check_overlay.py            # Overlay alignment previews
 │   ├── check_scene1_cleanup.py     # Before/after Scene 1 regression snapshot
 │   ├── check_about.py              # About navigation and render checks
-│   └── check_gameplay.py           # Cross-screen/location navigation checks
+│   ├── check_gameplay.py           # Cross-screen/location navigation checks
+│   ├── check_kitchen.py            # Kitchen checks and previews, one function per phase
+│   └── make_kitchen_fx_textures.py # Writes assets/effects/kitchen/particles.png (stdlib only)
 ├── tests/
-│   └── test_architecture.py        # Imports, boundaries, paths, session isolation
+│   ├── test_architecture.py        # Imports, boundaries, paths, session isolation
+│   ├── test_kitchen_layout.py      # Kitchen floor, reachability and depth data (no window)
+│   ├── test_kitchen_stations.py    # Station timing, step results, event bus (no window)
+│   └── test_kitchen_progress.py    # Kitchen scoring, cooking order, pantry (no window)
 ├── assets/                        # Authored media and saved level data
 │   ├── audio/
 │   ├── sound_effect/
@@ -172,7 +198,7 @@ The base deliberately does not take over each scene's update loop. Locations sti
 
 Input is offered to the active document/dialogue or local mode first, then the editor/pause overlay, then normal gameplay. Escape closes the active modal before it opens pause. Preserve each location's current precedence when adding features. The scene gates simulation while paused; music/UI can continue according to existing behavior. Key releases always reach shared controls, including while a modal is open.
 
-Current controls: WASD walks, Space hops, and holding E drives interaction prompts. Q toggles the rod in views that enable it. M and Tab/I open the restaurant map/checklist after receipt. Other scenes can reuse these documents but do not yet wire those shortcuts. F4 edits colliders; F1 shows the terrain mask in restaurant/farm; F11 or Alt+Enter toggles fullscreen globally.
+Current controls: WASD walks, Space hops, and holding E drives interaction prompts. Q toggles the rod in views that enable it. M and Tab/I open the restaurant map/checklist after receipt. Other scenes can reuse these documents but do not yet wire those shortcuts. F4 edits colliders; F1 shows the terrain mask in restaurant/farm/kitchen; F11 or Alt+Enter toggles fullscreen globally.
 
 ### State ownership
 
@@ -200,10 +226,12 @@ python main.py
 python -m dev.run_farm
 # Existing shortcut still works:
 python run_farm.py
+python -m dev.run_kitchen          # add --male for Iketei
 
 python -m unittest discover -s tests -v
 python tools/check_gameplay.py
 python tools/check_about.py
+python tools/check_kitchen.py      # previews in generated_assets/kitchen-preview/
 ```
 
 Before another behavior-preserving refactor, capture a fresh baseline, then compare after editing:

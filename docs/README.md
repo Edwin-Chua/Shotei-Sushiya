@@ -2,16 +2,18 @@
 
 A Python Arcade dining adventure built around the restaurant, fishing island,
 farm, and kitchen. The current normal game flow reaches the restaurant;
-the farm also has a direct developer launcher.
+the farm and the kitchen also have direct developer launchers.
 
 Run from the repository root using the project Python environment:
 
 ```powershell
 python main.py
 python -m dev.run_farm
+python -m dev.run_kitchen
 ```
 
-With uv, use `uv run main.py` or `uv run python -m dev.run_farm`.
+With uv, use `uv run main.py`, `uv run python -m dev.run_farm` or
+`uv run python -m dev.run_kitchen`.
 
 - [Project structure and team ownership](docs/project_structure.md)
 - [Gameplay and artwork implementation notes](docs/gameplay_mechanics.md)
@@ -28,6 +30,7 @@ Verification:
 python -m unittest discover -s tests -v
 python tools/check_gameplay.py
 python tools/check_about.py
+python tools/check_kitchen.py
 ```
 
 The graphical checks require a desktop/OpenGL context. See the architecture

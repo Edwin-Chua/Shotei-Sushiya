@@ -35,7 +35,15 @@ from game.app.constants import (
     INK_WARM,
 )
 from game.shared.journal.letter_art import letter_paper
-from game.shared.widgets.collection import _pixel_font
+from game.shared.text import game_font
+from game.shared.widgets import panel
+
+def _draw_text(*args, **kwargs):
+    """arcade.draw_text in the game font, bold unless told otherwise."""
+    kwargs.setdefault("font_name", game_font())
+    kwargs.setdefault("bold", True)
+    arcade.draw_text(*args, **kwargs)
+
 
 LETTER = "letter"
 MAP = "map"
@@ -163,7 +171,7 @@ class DocumentPopup:
         return (colour[0], colour[1], colour[2], alpha)
 
     def _draw_title(self, cx, top, alpha):
-        arcade.draw_text(self.TITLES[self.kind], cx, top - 62, self._ink(alpha),
+        _draw_text(self.TITLES[self.kind], cx, top - 62, self._ink(alpha),
                          font_size=30, anchor_x="center", bold=True)
         arcade.draw_line(cx - 220, top - 78, cx + 220, top - 78,
                          (190, 165, 135, alpha), 2)
@@ -174,10 +182,10 @@ class DocumentPopup:
             return
         if self.age % 1.0 > 0.65:
             return
-        arcade.draw_text("E / Enter / Click to close", cx, bottom + 26,
+        _draw_text("E / Enter / Click to close", cx, bottom + 26,
                          self._ink(alpha, (120, 95, 75)), font_size=16,
                          anchor_x="center", bold=True,
-                         font_name=font or ("calibri", "arial"))
+                         font_name=font or game_font())
 
     # -- the letter -----------------------------------------------------------
     LETTER_INK = (58, 36, 26)
@@ -186,12 +194,12 @@ class DocumentPopup:
     def _draw_letter(self, left, right, bottom, top, alpha):
         """Pixel-art paper (letter_art.py) with the message set in the game's
         pixel font: title, greeting, body, and a signed closing."""
-        font = _pixel_font() or ("calibri", "arial")
+        font = game_font()
         cx = (left + right) / 2
         ink = self._ink(alpha, self.LETTER_INK)
         accent = self._ink(alpha, self.LETTER_ACCENT)
 
-        arcade.draw_text(self.TITLES[LETTER], cx, top - 82, accent, font_size=32,
+        _draw_text(self.TITLES[LETTER], cx, top - 82, accent, font_size=32,
                          anchor_x="center", font_name=font)
         rule_y = top - 104
         for side in (-1, 1):
@@ -204,17 +212,17 @@ class DocumentPopup:
 
         greeting, _, body = LETTER_TEXT.partition(", ")
         body = body[:1].upper() + body[1:]
-        arcade.draw_text(greeting + ",", left + 110, top - 184, ink, font_size=32,
+        _draw_text(greeting + ",", left + 110, top - 184, ink, font_size=32,
                          font_name=font)
         y = top - 254
         for line in textwrap.wrap(body, 32):
-            arcade.draw_text(line, left + 150, y, ink, font_size=30, font_name=font)
+            _draw_text(line, left + 150, y, ink, font_size=30, font_name=font)
             y -= 60
 
-        arcade.draw_text("With love,", right - 130, bottom + 158,
+        _draw_text("With love,", right - 130, bottom + 158,
                          self._ink(alpha, (120, 82, 60)), font_size=24,
                          anchor_x="right", font_name=font)
-        arcade.draw_text("Mama & Papa", right - 130, bottom + 104, accent,
+        _draw_text("Mama & Papa", right - 130, bottom + 104, accent,
                          font_size=34, anchor_x="right", font_name=font)
         self._draw_pixel_heart(right - 104, bottom + 122, accent)
         self._draw_hint(cx, bottom, alpha, font)
@@ -240,10 +248,10 @@ class DocumentPopup:
         if highlight:
             arcade.draw_ellipse_outline(x, y, w + 40 + pulse, h + 32 + pulse * 0.6,
                                         (247, 214, 138, alpha), 5)
-        arcade.draw_text(label, x, y - h / 2 - 34, self._ink(alpha), font_size=20,
+        _draw_text(label, x, y - h / 2 - 34, self._ink(alpha), font_size=20,
                          anchor_x="center", bold=True)
         if note:
-            arcade.draw_text(note, x, y - h / 2 - 60,
+            _draw_text(note, x, y - h / 2 - 60,
                              self._ink(alpha, (150, 60, 50)), font_size=15,
                              anchor_x="center", bold=True)
 
@@ -301,7 +309,7 @@ class DocumentPopup:
                                     home[1] + 70, home[0], home[1] + 44,
                                     (190, 50, 46, alpha))
         arcade.draw_circle_filled(home[0], home[1] + 78, 12, (190, 50, 46, alpha))
-        arcade.draw_text("You are here", home[0], home[1] + 100,
+        _draw_text("You are here", home[0], home[1] + 100,
                          self._ink(alpha, (150, 60, 50)), font_size=15,
                          anchor_x="center", bold=True)
 
@@ -349,7 +357,8 @@ class DocumentPopup:
         pulsing gold frame to mark the next destination."""
         size = 15 if small else 18
         text = arcade.Text(label, x, y, self._ink(alpha), font_size=size,
-                           anchor_x="center", anchor_y="center", bold=True)
+                           anchor_x="center", anchor_y="center", bold=True,
+                           font_name=game_font())
         half_w = text.content_width / 2 + 14
         lines = 2 if note else 1
         half_h = (size + 10) * lines / 2 + 2
@@ -365,7 +374,7 @@ class DocumentPopup:
                                            (120, 85, 55, alpha), 2)
         text.draw()
         if note:
-            arcade.draw_text(note, x, y - size - 8, self._ink(alpha, (150, 60, 50)),
+            _draw_text(note, x, y - size - 8, self._ink(alpha, (150, 60, 50)),
                              font_size=13, anchor_x="center", anchor_y="center", bold=True)
 
     # -- the checklist --------------------------------------------------------
@@ -394,24 +403,26 @@ class DocumentPopup:
         right = cx + width / 2 - 80
         y = cy + height / 2 - 150
         for heading, rows in self._sections():
-            arcade.draw_text(heading, left, y, self._ink(alpha, (150, 60, 50)),
+            _draw_text(heading, left, y, self._ink(alpha, (150, 60, 50)),
                              font_size=22, bold=True)
             y -= 14
             arcade.draw_line(left, y, right, y, (190, 165, 135, alpha), 2)
             y -= 40
             for label, count in rows:
-                box = 15
-                arcade.draw_lrbt_rectangle_outline(left + 10, left + 10 + box * 2,
-                                                   y - 2, y - 2 + box * 2,
-                                                   self._ink(alpha), 3)
-                if count:
+                done = count > 0
+                panel.draw_rounded(left + 8, y - 4, left + 40, y + 28, 8,
+                                   (*panel.TIMBER, alpha))
+                panel.draw_rounded(left + 11, y - 1, left + 37, y + 25, 6,
+                                   (*((214, 240, 196) if done else panel.PAPER), alpha))
+                if done:
                     arcade.draw_line(left + 15, y + 12, left + 22, y + 4,
-                                     (60, 130, 70, alpha), 5)
-                    arcade.draw_line(left + 22, y + 4, left + 36, y + 24,
-                                     (60, 130, 70, alpha), 5)
-                arcade.draw_text(label, left + 60, y, self._ink(alpha),
-                                 font_size=22)
-                arcade.draw_text(f"x {count}", right, y, self._ink(alpha),
-                                 font_size=22, anchor_x="right", bold=True)
+                                     (58, 140, 70, alpha), 5)
+                    arcade.draw_line(left + 22, y + 4, left + 35, y + 22,
+                                     (58, 140, 70, alpha), 5)
+                _draw_text(label, left + 60, y + 1, self._ink(alpha), font_size=22)
+                pill = (214, 240, 196) if done else (240, 228, 204)
+                panel.draw_rounded(right - 62, y - 6, right, y + 28, 17, (*pill, alpha))
+                _draw_text(f"\u00d7 {count}", right - 31, y + 11, self._ink(alpha),
+                           font_size=19, anchor_x="center", anchor_y="center")
                 y -= 46
             y -= 22

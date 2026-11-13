@@ -27,42 +27,14 @@ Advanced by elapsed seconds, so it plays at the same pace at any frame rate.
 """
 
 import math
-import os
 import random
 
 import arcade
 
 from game.shared.audio import get_collected_sound
-from game.app.constants import PIXEL_FONT, PIXEL_FONT_NAME, SCREEN_HEIGHT, SCREEN_WIDTH
+from game.app.constants import SCREEN_HEIGHT, SCREEN_WIDTH
+from game.shared.text import draw_outlined
 from game.shared.widgets.sparkle import draw_sparkle
-
-_pixel_font_loaded = False
-
-
-def _pixel_font():
-    """The banner's display face, loaded once per run. Returns the font
-    name to hand arcade.draw_text if the file could be read, or None if it
-    could not - the same graceful-fallback shape game/shared/dialogue/voice.py uses for a
-    missing asset: the banner still reads fine in Arcade's default font,
-    it just does not look like an arcade cabinet doing it.
-
-    Loaded lazily rather than at import time, because arcade.load_font
-    needs a GL context - the same reason textures throughout this project
-    are loaded behind a get_*() function rather than at module scope."""
-    global _pixel_font_loaded
-    if not _pixel_font_loaded:
-        if os.path.isfile(PIXEL_FONT):
-            try:
-                arcade.load_font(PIXEL_FONT)
-            except Exception as unloadable:
-                print(f"cannot load {os.path.basename(PIXEL_FONT)} "
-                      f"({unloadable}) - the collection banner will use the "
-                      "default font.")
-        else:
-            print(f"{PIXEL_FONT} not found - the collection banner will "
-                  "use the default font.")
-        _pixel_font_loaded = True
-    return PIXEL_FONT_NAME if os.path.isfile(PIXEL_FONT) else None
 
 
 class CollectionPopup:
@@ -76,20 +48,11 @@ class CollectionPopup:
     POP_OVERSHOOT = 1.18    # icon grows slightly past full size before settling
     ICON_Y = SCREEN_HEIGHT / 2 + 40
 
-    TEXT_COLOR = (255, 250, 230)
-    SHADOW_COLOR = (10, 14, 18, 220)
-    FONT_SIZE = 34
-
-    # The banner's own text, in the pixel display face rather than the
-    # default font everywhere else in the UI - a punchier, arcade-cabinet
-    # "XXX Collected!" rather than the readable-prose look the rest of the
-    # interface uses. Yellow rather than TEXT_COLOR's warm white: a banner
-    # is a moment to notice, and it is drawn straight over the scene now -
-    # no panel behind it - so the colour is doing the contrast work a dark
-    # plate used to.
+    # The banner's own text: the game font, yellow with a thick dark outline,
+    # drawn straight over the scene with no panel behind it.
     BANNER_TEXT_COLOR = (255, 214, 92)
-    BANNER_SHADOW_COLOR = (74, 46, 18, 235)
-    BANNER_FONT_SIZE = 30
+    BANNER_SHADOW_COLOR = (74, 42, 16)
+    BANNER_FONT_SIZE = 42
 
     SPARKLE_COUNT = 10
     SPARKLE_COLOR = (255, 232, 140)
@@ -224,21 +187,11 @@ class CollectionPopup:
 
     def _draw_banner(self, phase, amount, alpha):
         """The label text, floating free over the scene - no panel behind
-        it. The drop shadow is what keeps it readable against whatever
+        it. The thick outline is what keeps it readable against whatever
         backdrop happens to be there (grass, sea, the inside of a barn)
         instead of a plate doing that job."""
         text = f"{self.label} Collected!"
-        font = _pixel_font()
-        font_size = self.BANNER_FONT_SIZE if font else self.FONT_SIZE
         cx = SCREEN_WIDTH / 2
         cy = self.ICON_Y - self.ICON_SIZE / 2 - 60
-
-        text_color = self.BANNER_TEXT_COLOR if font else self.TEXT_COLOR
-        shadow_color = self.BANNER_SHADOW_COLOR if font else self.SHADOW_COLOR
-        kwargs = dict(font_size=font_size, anchor_x="center",
-                      anchor_y="center", bold=font is None)
-        if font:
-            kwargs["font_name"] = font
-        arcade.draw_text(text, cx + 3, cy - 3, (*shadow_color[:3], alpha),
-                         **kwargs)
-        arcade.draw_text(text, cx, cy, (*text_color, alpha), **kwargs)
+        draw_outlined(text, cx, cy, self.BANNER_TEXT_COLOR, self.BANNER_FONT_SIZE,
+                      outline=self.BANNER_SHADOW_COLOR, thickness=4, alpha=alpha)

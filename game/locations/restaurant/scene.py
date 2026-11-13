@@ -32,6 +32,7 @@ is the shared island track that is already playing on the title screen.
 import importlib
 from game.shared.animation import Clip
 import math
+import time
 import random
 
 import arcade
@@ -53,7 +54,9 @@ from dev.collider_editor import ColliderEditor
 from game.shared.dialogue.box import DialogueBox
 from game.shared.interaction import HoldPrompt
 from game.shared.journal.documents import DocumentPopup, LETTER, MAP as MAP_DOC, MENU
-from game.shared.widgets.menu import draw_footer
+from game.shared.text import game_font, label
+from game.shared.widgets import panel
+from game.shared.widgets.hints import draw_key_hints
 from game.locations.restaurant.art import (
     get_delivery_textures,
     get_boat_water_textures,
@@ -825,17 +828,37 @@ class Scene1RestaurantScene(GameplayScene):
             return "Time to go shopping!"
         return "Travel to Momoshima Fishing Island (sign at the dock)."
 
+    OBJECTIVE_SLIDE = 0.35      # seconds for a new objective to slide in
+
     def _draw_objective(self):
-        left, top = 30, SCREEN_HEIGHT - 28
-        width, height = 760, 84
-        arcade.draw_lrbt_rectangle_filled(left, left + width, top - height, top,
-                                          (18, 26, 34, 190))
-        arcade.draw_lrbt_rectangle_outline(left, left + width, top - height, top,
-                                           (150, 170, 186), 2)
-        arcade.draw_text("OBJECTIVE", left + 18, top - 30, (247, 214, 138),
-                         font_size=14, bold=True)
-        arcade.draw_text(self._objective(), left + 18, top - 64, (240, 236, 224),
-                         font_size=22, bold=True)
+        """A small quest card in the top-left corner. When the objective
+        changes, the card slides in again so the player notices."""
+        text = self._objective()
+        if getattr(self, "_objective_label", None) is None:
+            self._objective_heading = label("OBJECTIVE", 0, 0, panel.CORAL, 15,
+                                            anchor_y="center")
+            self._objective_label = label("", 0, 0, panel.INK, 23, anchor_y="center")
+        if self._objective_label.text != text:
+            self._objective_label.text = text
+            self._objective_since = time.perf_counter()
+        t = min(1.0, (time.perf_counter() - self._objective_since) / self.OBJECTIVE_SLIDE)
+        ease = 1 - (1 - t) ** 3
+        left = 26 - (1 - ease) * 80
+        top = SCREEN_HEIGHT - 24
+        width = max(380, self._objective_label.content_width + 120)
+        height = 86
+        panel.draw_panel(left, top - height, left + width, top, radius=20,
+                         rim_width=3)
+        badge_x, badge_y = left + 44, top - height / 2
+        arcade.draw_circle_filled(badge_x, badge_y - 2, 22, (20, 14, 10, 70))
+        arcade.draw_circle_filled(badge_x, badge_y, 21, panel.TIMBER)
+        arcade.draw_circle_filled(badge_x, badge_y, 17, panel.CORAL)
+        arcade.draw_text("!", badge_x, badge_y + 1, panel.PAPER, 22, anchor_x="center",
+                         anchor_y="center", bold=True, font_name=game_font())
+        self._objective_heading.position = (left + 80, top - 30)
+        self._objective_heading.draw()
+        self._objective_label.position = (left + 80, top - 60)
+        self._objective_label.draw()
 
     def _draw_lanterns(self):
         lamps = self.HOUSE_LANTERNS + self.PATH_LANTERNS
@@ -871,8 +894,9 @@ class Scene1RestaurantScene(GameplayScene):
                                           (178, 130, 84))
         arcade.draw_lrbt_rectangle_outline(x - 44, x + 44, y + 70, y + 108,
                                            (85, 55, 33), 3)
-        arcade.draw_text("MOMOSHIMA", x, y + 83, (58, 38, 24), font_size=12,
-                         anchor_x="center", anchor_y="center", bold=True)
+        arcade.draw_text("MOMOSHIMA", x, y + 89, (58, 38, 24), font_size=13,
+                         anchor_x="center", anchor_y="center", bold=True,
+                         font_name=game_font())
         arcade.draw_triangle_filled(x - 14, y + 128 + bob, x + 14, y + 128 + bob,
                                     x, y + 110 + bob, (247, 214, 138))
 
@@ -917,7 +941,7 @@ class Scene1RestaurantScene(GameplayScene):
                 self.mask_overlay.draw()
 
             self._draw_objective()
-            draw_footer(self.FOOTER)
+            draw_key_hints(self.FOOTER)
             if self.document is not None:
                 self.document.draw()
             elif self.talking:

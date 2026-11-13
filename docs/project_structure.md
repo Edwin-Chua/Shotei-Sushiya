@@ -79,7 +79,10 @@ Shotei-Sushiya/
 │   │   ├── widgets/
 │   │   │   ├── menu.py             # Buttons, labels, panels, fallback scenery
 │   │   │   ├── collection.py       # Item collection banner
+│   │   │   ├── panel.py            # Rounded panels, pills and keycaps (UI style)
+│   │   │   ├── hints.py            # In-game control hints drawn as keycaps
 │   │   │   └── sparkle.py
+│   │   ├── text.py                 # Game font (Fredoka), outlined text, location titles
 │   │   ├── interaction.py          # HoldPrompt, shared by NPCs/doors/stations
 │   │   ├── art.py                  # Generic textures and image-mask helpers
 │   │   ├── audio.py                # Music, one-shot and looping effects

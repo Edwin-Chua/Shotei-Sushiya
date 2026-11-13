@@ -30,7 +30,8 @@ from game.shared.player.character import DirectionalCharacter
 from game.shared.player.art import get_character_art
 from game.app.session import GameState
 from game.shared.interaction import HoldPrompt
-from game.shared.widgets.menu import draw_footer, draw_readable_text
+from game.shared.text import draw_location_title
+from game.shared.widgets.hints import draw_key_hints
 
 BARN_INTERIOR_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR),
                                         "inside_barn.png")
@@ -152,8 +153,6 @@ class BarnInteriorScene(GameplayScene):
             self.characters.draw()
 
             self.prompt.draw(SCREEN_WIDTH / 2, self.EXIT_ZONE[3] + 30)
-            draw_readable_text("Barn", SCREEN_WIDTH / 2, SCREEN_HEIGHT - 70,
-                               (255, 250, 230), font_size=26,
-                               anchor_x="center")
-            draw_footer(self.FOOTER)
+            draw_location_title("Barn")
+            draw_key_hints(self.FOOTER)
             self.pause.draw()

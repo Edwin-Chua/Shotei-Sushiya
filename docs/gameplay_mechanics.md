@@ -2,12 +2,26 @@
 
 Implementation details retained during the October 2026 source reorganization. See [project_structure.md](project_structure.md) for package ownership, launch commands, and current integration status.
 
+### Game font and in-game UI style
+
+Player-facing text uses **Fredoka** (`assets/fonts/Fredoka-Variable.ttf`, SIL Open Font License in `Fredoka-OFL.txt`), mostly in its bold weight. `game/shared/text.py` loads it lazily (`game_font()`), builds text in it (`label()`), draws outlined text for words placed straight on the artwork (`draw_outlined()`, cached per string), and draws location titles (`draw_location_title()`). If the file is missing, Arcade's default font is used. Fredoka is a variable font; Arcade's Windows text engine draws its bold weight correctly, other platforms are untested. Developer overlays (F1/F3/F4/F6, collider editor) keep the default font on purpose. The front menus (title, settings, guide, pause, About, character select) have not been restyled yet.
+
+`game/shared/widgets/panel.py` holds the shared shapes: rounded panels (soft shadow, timber border, light rim, warm paper), capsules, and keyboard keycaps, all drawn as single polygons so translucent fills never double up. In-game elements built from them:
+- **Hold E prompt** (`interaction.py`): an E keycap inside a ring that fills as the key is held, beside a paper capsule label.
+- **Control hints** (`widgets/hints.py`): `draw_key_hints(FOOTER)` turns a scene's footer string ("WASD walk - Hold E to interact - ESCAPE pause") into keycap + word pairs on a dark strip; developer keys F1-F10 are hidden from the player but still work. Used by the restaurant, farm and barn; menus still use `draw_footer`.
+- **Objective card** (restaurant): a rounded card with a coral "!" badge that slides in whenever the objective changes (real-time clock, so it also animates while a document is open).
+- **Collection banner**: Fredoka with a thick outline.
+
 ### Shared speaking dialogue presentation
 
-`game/shared/dialogue/box.py` uses a centered 1440-pixel-wide parchment panel raised
-115 pixels above the canvas bottom, with a layered timber frame, brass accents,
-and a separate speaker nameplate. Body text is 24-point with 44-pixel line
-spacing. Complete messages are word-wrapped once using actual font metrics;
+`game/shared/dialogue/box.py` uses a centered 1440-pixel-wide rounded paper panel raised
+110 pixels above the canvas bottom, with a timber border. The speaker's name sits on a
+coloured tab across the top edge (colour per speaker: postman blue, player coral, others
+from a small palette). Body text is Fredoka bold, 25-point, with 44-pixel line spacing.
+A finished line shows an Enter keycap and a bobbing arrow. Choices sit in a matching
+rounded panel above the box's right end, with a honey highlight and a coral pointer.
+The class's `PAPER`/`SHADE`/`INK`/`PICKED` colours are unchanged because the menus
+borrow them. Complete messages are word-wrapped once using actual font metrics;
 cached `arcade.Text` objects reveal each line at fixed positions to prevent
 overlap or changing word positions during typewriter playback. Panel height
 expands for additional lines. Choice labels have larger text and measured
@@ -121,7 +135,7 @@ idle and game previews into `generated_assets/about-preview/` for visual checks.
 
 ### Family letter artwork
 
-The family letter is drawn on pixel-art paper from `game/shared/journal/letter_art.py`. Pillow paints the sheet once at one-third resolution and upscales it with nearest-neighbour sampling: a warm vignette with grain and fibres, deckled edges, a dashed inner border, a cherry-blossom sprig, a postage stamp of the home island with a postmark, and a scalloped wax seal with ribbon tails. `documents.py` sets the text in the bundled Pixelify Sans font (greeting, body, "With love," and the signature with a pixel heart). The map and checklist keep the wooden parchment frame.
+The family letter is drawn on pixel-art paper from `game/shared/journal/letter_art.py`. Pillow paints the sheet once at one-third resolution and upscales it with nearest-neighbour sampling: a warm vignette with grain and fibres, deckled edges, a dashed inner border, a cherry-blossom sprig, a postage stamp of the home island with a postmark, and a scalloped wax seal with ribbon tails. `documents.py` sets all document text in the game font, Fredoka (greeting, body, "With love," and the signature with a pixel heart). The map and checklist keep the wooden parchment frame; the checklist has rounded tick boxes and count pills.
 
 ### Archipelago map artwork
 

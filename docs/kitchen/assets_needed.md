@@ -208,10 +208,10 @@ Use case: style-matched game illustration. Asset: a pixel-art ENDING ILLUSTRATIO
 | What | Path | Made by | Phase |
 | --- | --- | --- | :-: |
 | Particle texture sheet: steam ×4, smoke ×4, spark ×3, droplet ×2, grain ×2, petal ×2, heart, glint ×2, cube, foam ×2, mote; 16×16 cells; palette sampled from `kitchen.jpg` | `assets/effects/kitchen/particles.png` + `particles.json` | `tools/make_kitchen_fx_textures.py` | 04 |
-| Front-piece overlays cut from the painting (counter, table, stove row, rice platforms) so the player can walk behind them | `assets/items/overlays/kitchen_*_overlay.png` | `tools/cut_kitchen_overlays.py` | 01 |
+| Furniture depth pieces cut from the painting (counter, table, screen, posts, tubs, jars) so the player can walk behind them | Cut at load time, no files | `game/locations/kitchen/depth.py`, outlines in `layout.py` | 01 |
 | Rice ball, rice mound on the map hangiri, scrambled egg bits, egg white and yolk, diced vegetables, geta platter composite, tray composite, light pools, sunbeams | Drawn in code at run time | Kitchen `art.py` / `fx` | 06–15 |
 
-Both script outputs are committed as real assets. For the report, they count as procedurally generated textures.
+The particle sheet is committed as a real asset. The depth pieces are re-cut from the painting every run, so they can never drift from it. For the report, both count as procedurally generated textures.
 
 ---
 

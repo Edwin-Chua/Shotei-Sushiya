@@ -29,3 +29,28 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
 ---
 
 <!-- Phases append below this line. -->
+
+## Phase 01 — Walkable kitchen (2026-11-13)
+
+- **What was built:** The painted kitchen fills the 1920×1080 canvas. The player walks only on the wooden floor and the entrance landing, drawn half as large again as on the islands. He disappears correctly behind the counter, the table, the folding screen, the posts and the jars, and never while standing in front of them. F1 shows the walkable mask and every layout point; F4 edits the small props.
+- **Techniques:**
+  - **Cover-crop.** The 2752×1536 painting is scaled to cover the virtual canvas and cropped (zoom 0.703125, 7 px trimmed from the left), the same transform every location uses.
+  - **Polygon walkable mask.** The floor perimeter and the furniture footprints are polygons in picture coordinates, rasterised once into a boolean mask (Pillow `ImageDraw.polygon` → numpy). Each step tests a five-point foot box against it, so the boots, not the hat, decide where the player fits.
+  - **Tracing tool chain.** No image library was available in the build shell, so the painting was decoded with a small pure-Python baseline-JPEG decoder (Huffman tables, DC prediction, a separable 8×8 inverse DCT, 4:2:0 chroma). It was re-rendered in canvas coordinates under a labelled grid, and the outlines were traced against it. Each outline was then drawn back over the art to verify the fit before any game code ran.
+  - **Line-sorted depth.** Furniture the player can walk behind is cut from the painting at load time (polygon alpha mask) and drawn over him when his feet are above the piece's front line at his own x. A single horizontal ground line, as the farm uses, gets diagonal furniture wrong. With it, the player standing at the cutting board counts as "behind" the counter.
+  - **Scaled character without touching shared code.** The shared player is wrapped so every measurement taken off a pose (boot offset, ground drop, shadow width) is multiplied by the same 1.5 as the sprite. Collision, the shadow and depth stay consistent, and the art is drawn with nearest-neighbour sampling (`pixelated=True`).
+- **Arcade / Python features used:** `arcade.Camera2D` canvas camera, `SpriteList.draw(pixelated=True)`, `arcade.Texture` from Pillow images, a `Backdrop` subclass with `LAND_OUTLINE` and `blocked_regions`, `ColliderLayer` / `ColliderEditor`, a `GameplayScene` subclass with the shared pause overlay.
+- **Effect → brief category:** groundwork for effects. Correct depth sorting is what makes later steam and lighting read as part of the room.
+- **Requirement IDs:** S4-F01 (launcher), S4-F02, S4-F03, S4-F04, S4-F24, S4-F25, S4-T01–T03, S4-T06, S4-D01.
+- **Files:**
+  - `game/locations/kitchen/{scene,layout,geometry,backdrop,depth,character,art}.py`
+  - `assets/data/kitchen_outline.json`, `assets/data/kitchen_obstacles.json`
+  - `dev/run_kitchen.py`, `tools/check_kitchen.py`, `tests/test_kitchen_layout.py`
+- **Screenshots:** `generated_assets/kitchen-preview/01_walkable.png`, `01_mask.png`, `01_front_female.png`, `01_behind_female.png`, and the `_male` versions.
+- **Problems and fixes:**
+  - The phase plan expected PNG overlays sorted by the shared ground-line test. That puts the player behind the diagonal counter at the cutting board, so it was replaced by front-line sorting.
+  - The first traced serve spot stood on the table top, and the first entrance spawn put the foot box over the landing's edge. Both were found by drawing the spots over the art and testing the foot box, then moved.
+- **Numbers:**
+  - The player is about 130 px tall (86 px × 1.5); the foot box is 44 × 19 px.
+  - The reachability search covers about 7,400 grid points (8 px apart) of floor from the door.
+  - There are 12 depth pieces, 3 furniture footprints and 9 props.

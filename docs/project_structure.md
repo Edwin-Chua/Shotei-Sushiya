@@ -38,7 +38,7 @@ This guide describes the code that exists in the repository after the feature/lo
 | Restaurant / Scene 1 | Opening story, postman delivery, documents, player exploration, effects, and departure interaction are implemented. Scene 1 remains in progress. |
 | Fishing / Scene 2 | Only the existing fishing backdrop configuration is present. `game.locations.fishing.scene` and `FishIslandScene` are not implemented in this checkout. Restaurant departure displays a message and stays in place. |
 | Farm / Scene 3 | Exploration, poultry/egg collection, crops, rice mill, and barn interior are implemented and accessible with the developer launcher. This is not yet connected through Scene 2. |
-| Kitchen / Scene 4 | Package and `KitchenScene` placeholder exist; gameplay and navigation are pending. |
+| Kitchen / Scene 4 | Package and `KitchenScene` placeholder exist; gameplay and navigation are pending. The approved design, asset and audio request lists, and a 20-phase build plan are in [`docs/kitchen/`](kitchen/README.md). |
 | Persistence | One in-memory `GameState` carries inventory and flags between views. Disk saves and restoration of local crop/story progress are not implemented. |
 
 ## 4. Directory layout
@@ -139,6 +139,7 @@ Shotei-Sushiya/
 └── docs/
     ├── project_structure.md        # This architecture/ownership guide
     ├── gameplay_mechanics.md       # Detailed rendering and gameplay notes
+    ├── kitchen/                    # Scene 4 design: proposal, asset/audio lists, build phases
     └── Scene1_Req.md               # Restaurant requirements
 ```
 

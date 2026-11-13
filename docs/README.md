@@ -16,6 +16,7 @@ With uv, use `uv run main.py` or `uv run python -m dev.run_farm`.
 - [Project structure and team ownership](docs/project_structure.md)
 - [Gameplay and artwork implementation notes](docs/gameplay_mechanics.md)
 - [Scene 1 requirements](docs/Scene1_Req.md)
+- [Scene 4 kitchen design and build phases](docs/kitchen/README.md)
 
 Shared features live in `game/shared/`, application screens in `game/screens/`,
 and each location's implementation in `game/locations/`. Start with

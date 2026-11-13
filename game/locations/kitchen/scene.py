@@ -10,20 +10,26 @@ from dev.collider_editor import ColliderEditor
 from game.app.constants import SCREEN_HEIGHT, SCREEN_WIDTH
 from game.app.session import GameState
 from game.gameplay import GameplayScene
-from game.locations.kitchen import layout
+from game.locations.kitchen import art, layout
+from game.locations.kitchen import events as ev
+from game.locations.kitchen import progress as pr
 from game.locations.kitchen.backdrop import get_kitchen_backdrop
+from game.locations.kitchen.banner import DishBanner
 from game.locations.kitchen.camera import WorldCamera
 from game.locations.kitchen.character import KitchenCharacter
 from game.locations.kitchen.depth import get_depth_pieces
 from game.locations.kitchen.events import KitchenEvents
 from game.locations.kitchen.geometry import flip_points, foot_box
+from game.locations.kitchen.hud import DISH_ICONS, KitchenHud
 from game.locations.kitchen.panel import PANEL_AREA, PanelView, draw_label
 from game.locations.kitchen.presenter import Presenter
+from game.locations.kitchen.scoring import StepResult
 from game.locations.kitchen.stations.demo import PracticeStation
 from game.shared.interaction import HoldPrompt
+from game.shared.journal.documents import MENU, DocumentPopup
 from game.shared.player.art import get_character_art
 from game.shared.player.character import direction_from_vector
-from game.shared.player.controls import JUMP
+from game.shared.player.controls import CHECKLIST, JUMP
 from game.shared.widgets.menu import draw_footer, draw_readable_text
 from game.shared.widgets.sparkle import draw_sparkle
 from game.shared.world.collision import PROP, ColliderLayer
@@ -32,7 +38,7 @@ from game.shared.world.collision import PROP, ColliderLayer
 class KitchenScene(GameplayScene):
     """Scene 4: the restaurant kitchen on the evening of the family dinner."""
 
-    FOOTER = ("WASD walk - Hold E use station - SPACE hop - F1 floor mask - "
+    FOOTER = ("WASD walk - Hold E use station - TAB checklist - SPACE hop - F1 floor mask - "
               "F4 edit props - F7/F8 demo keys - ESCAPE pause")
 
     # Behind the letterboxed canvas, and the whole floor if the picture is
@@ -52,6 +58,15 @@ class KitchenScene(GameplayScene):
 
     # Which station opens at each spot. Spots without one stay quiet.
     STATIONS = {name: PracticeStation for name in layout.STATION_ANCHORS}
+
+    # For starting part-way through: the stations finished (with three stars)
+    # before each stage.
+    STAGE_SHORTCUTS = {
+        "kama": (),
+        "hangiri": ("kama",),
+        "dishes": ("kama", "hangiri"),
+        "dusk": ("kama", "hangiri", "counter", "stove_gyudon", "stove_fried"),
+    }
 
     # F1 debug inks
     PIECE_INK = (110, 170, 255)
@@ -84,10 +99,20 @@ class KitchenScene(GameplayScene):
         self.character.place_feet(*start)
         self.character.update_animation(0.0)
 
-        # Stations: what opens where, which are finished, and the panel open now.
+        # The evening's progress, and the ingredients in the shared inventory.
+        self.progress = pr.KitchenProgress()
+        self.pantry = pr.Pantry(self.state)
+        self.pantry_added = self.pantry.top_up()
+        if self.pantry_added:
+            print("Kitchen pantry topped up: " + ", ".join(
+                f"+{amount} {field}" for field, amount in self.pantry_added.items()))
+        self.hud = KitchenHud()
+        self.banner = DishBanner()
+        self.document = None    # the Tab checklist, while open
+
+        # Stations: what opens where, and the panel open now.
         self.events = KitchenEvents()
         self.world_camera = WorldCamera(self.window)
-        self.completed = set()
         self.panel = None
         self.panel_view = PanelView()
         self.prompts = {name: HoldPrompt(label=f"Hold E - {station.title}")
@@ -132,9 +157,10 @@ class KitchenScene(GameplayScene):
     # Stations
     # ======================================================================
     def available_stations(self):
-        """Spots with a station that has not been used yet, in room order."""
+        """Spots the cooking order allows right now, in room order."""
+        allowed = self.progress.available_stations()
         return [name for name in layout.STATION_ANCHORS
-                if name in self.STATIONS and name not in self.completed]
+                if name in allowed and name in self.STATIONS]
 
     def next_station(self):
         available = self.available_stations()
@@ -155,11 +181,39 @@ class KitchenScene(GameplayScene):
         self.panel = self.STATIONS[name](name, self.events, self.state, PANEL_AREA)
 
     def _close_panel(self):
-        if not self.panel.replayable:
-            self.completed.add(self.panel.station_id)
+        station, results = self.panel.station_id, self.panel.results
         self.panel = None
         self.world_camera.amount = 0.0
         self.controls.clear()
+        self.finish_station(station, results)
+
+    def finish_station(self, station, results, quiet=False):
+        """Record a finished station, use up its ingredients, celebrate, and
+        move the evening on. `quiet` skips the banner."""
+        stage_before = self.progress.stage
+        self.progress.complete_station(station, results)
+        self.pantry.consume(station)
+        dish = pr.DISH_OF_STATION.get(station)
+        if dish is not None:
+            stars = self.progress.dish_stars(dish)
+            self.events.emit(ev.DISH_COMPLETED, dish=dish, stars=stars)
+            if not quiet:
+                self.banner.show(art.prop_texture(DISH_ICONS[dish], 140),
+                                 pr.DISH_NAMES[dish], stars)
+        elif station == "hangiri":
+            self.events.emit(ev.RICE_READY)
+            if not quiet:
+                self.banner.show(art.prop_texture("hangiri", 140), "Rice", suffix="ready!")
+        if self.progress.stage != stage_before:
+            self.events.emit(ev.STAGE_CHANGED, stage=self.progress.stage)
+
+    def skip_to_stage(self, name):
+        """Start part-way through the evening, with three stars for every
+        station skipped."""
+        for station in self.STAGE_SHORTCUTS[name]:
+            if not self.progress.is_done(station):
+                skipped = [StepResult(station, "skipped", 3, True, {"presenter": True})]
+                self.finish_station(station, skipped, quiet=True)
 
     def _update_station_prompts(self, dt):
         """Offer the nearest open station, and open it once E is held long
@@ -183,6 +237,15 @@ class KitchenScene(GameplayScene):
     # Input
     # ======================================================================
     def on_key_press(self, key, modifiers):
+        # The checklist, while open, takes every key. ESCAPE always closes it;
+        # TAB, I, ENTER or E close it once it has unfolded.
+        if self.document is not None:
+            closing_keys = (arcade.key.TAB, arcade.key.I, arcade.key.ENTER,
+                            arcade.key.RETURN, arcade.key.E)
+            if key == arcade.key.ESCAPE or (self.document.can_dismiss and key in closing_keys):
+                self.document = None
+                self.controls.clear()
+            return
         # An open panel takes the keyboard, except ESCAPE (pause) and the
         # presenter keys.
         if self.panel is not None:
@@ -210,8 +273,12 @@ class KitchenScene(GameplayScene):
             return
         if self.presenter.on_key_press(key):
             return
-        if self.controls.on_key_press(key) == JUMP:
+        action = self.controls.on_key_press(key)
+        if action == JUMP:
             self.character.jump()
+        elif action == CHECKLIST and self.state.has_menu:
+            self.controls.clear()
+            self.document = DocumentPopup(MENU, self.state)
 
     def on_key_release(self, key, modifiers):
         super().on_key_release(key, modifiers)
@@ -225,6 +292,11 @@ class KitchenScene(GameplayScene):
             self.panel.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_press(self, x, y, button, modifiers):
+        if self.document is not None:
+            if button == arcade.MOUSE_BUTTON_RIGHT or self.document.can_dismiss:
+                self.document = None
+                self.controls.clear()
+            return
         if self.editor.on_mouse_press(x, y, button, modifiers):
             return
         if self.pause.on_mouse_press(x, y, button, modifiers):
@@ -272,6 +344,14 @@ class KitchenScene(GameplayScene):
             self.toast[1] -= dt
             if self.toast[1] <= 0:
                 self.toast = None
+        self.banner.update(dt)
+        self.hud.update(dt, self.progress.objective(), self.state.inventory)
+
+        if self.document is not None:
+            self.document.update(dt)
+            self.character.walk(0, 0, dt)
+            self.character.update_animation(dt)
+            return
 
         if self.panel is not None:
             # The player waits at the station while its panel is open.
@@ -321,7 +401,12 @@ class KitchenScene(GameplayScene):
                     arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT,
                                                       (12, 8, 6, darkness))
                 self.panel_view.draw(self.panel)
+            else:
+                self.hud.draw(self.progress)
+            self.banner.draw()
             draw_footer(self.FOOTER)
+            if self.document is not None:
+                self.document.draw()
             self._draw_toast()
             self.editor.draw()
             self.pause.draw()

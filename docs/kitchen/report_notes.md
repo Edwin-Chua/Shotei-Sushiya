@@ -71,3 +71,21 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - `scene.py` and `art.py` (updated)
   - `tests/test_kitchen_stations.py`, `tools/check_kitchen.py` (phase 02 check)
 - **Screenshots:** `generated_assets/kitchen-preview/02_glow.png`, `02_zoom.png`, `02_panel_space.png`, `02_result.png`, `02_panel_target.png`, `02_summary.png`
+
+## Phase 03 — Progress, HUD and scoring (2026-11-13)
+
+- **What was built:**
+  - **Cooking order.** Stations open in order: rice at the kama, then the hangiri, then the three dishes in any order, then dusk. Only the station that is next glows.
+  - **Ingredients.** Each finished station uses its ingredients from the shared inventory and adds its dish, with a "Gyudon complete!" banner showing the dish's stars.
+  - **HUD.** The HUD shows the objective, the three dishes with stars, the rice left and the pantry counts. Tab opens the family checklist.
+- **Gamification model:**
+  - Step stars feed a rice-quality score.
+  - Each dish's stars are its own steps averaged together with the rice (halves round up, in the player's favour).
+  - The three dishes add up to a Happiness score of 3–9, which picks the Feast Rank.
+  - Four hidden badges are earned by perfect steps.
+- **Techniques:** pure-logic modules (scoring, progress) tested without a window; a stage machine; a HUD that slides the objective in and flicks a count when it changes.
+- **Files:**
+  - `game/locations/kitchen/{scoring,progress,hud,banner}.py`
+  - `scene.py` (updated)
+  - `tests/test_kitchen_progress.py`, `tools/check_kitchen.py` (phase 03 check)
+- **Screenshots:** `03_hud_start.png`, `03_banner.png`, `03_hud_mid.png`, `03_hud_dusk.png`, `03_checklist.png`

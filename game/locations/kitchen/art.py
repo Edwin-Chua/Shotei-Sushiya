@@ -25,6 +25,16 @@ KITCHEN_IMAGES = {
     "closeup_rice": os.path.join(str(BACKGROUNDS_DIR), "kitchen_closeup_rice.png"),
     "closeup_counter": os.path.join(str(BACKGROUNDS_DIR), "kitchen_closeup_counter.png"),
     "closeup_stove": os.path.join(str(BACKGROUNDS_DIR), "kitchen_closeup_stove.png"),
+    # HUD icons: finished dishes, the rice tub and the pantry ingredients.
+    "dish_nigiri": os.path.join(KITCHEN_ITEMS_DIR, "salmon_sushi.png"),
+    "dish_gyudon": os.path.join(KITCHEN_ITEMS_DIR, "gyudon.png"),
+    "dish_fried_rice": os.path.join(KITCHEN_ITEMS_DIR, "fried_rice.png"),
+    "hangiri": os.path.join(KITCHEN_ITEMS_DIR, "hangiri.png"),
+    "icon_rice": os.path.join(str(ITEMS_DIR), "plant", "rice.png"),
+    "icon_fish": os.path.join(KITCHEN_ITEMS_DIR, "salmon_slices.png"),
+    "icon_beef": os.path.join(KITCHEN_ITEMS_DIR, "beef.png"),
+    "icon_egg": os.path.join(str(ITEMS_DIR), "animal", "egg.png"),
+    "icon_veg": os.path.join(str(ITEMS_DIR), "plant", "carrot.png"),
 }
 
 # A stand-in should look like one: a loud checker, not a quiet grey box that

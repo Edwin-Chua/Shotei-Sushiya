@@ -148,7 +148,6 @@ class StationPanel:
 
     title = "Station"
     backdrop = "closeup_rice"   # image name in the kitchen art manifest
-    replayable = False          # True: the spot stays open after a visit
 
     ZOOM_SECONDS = 0.45         # camera zooming in
     POP_SECONDS = 0.25          # panel popping up after the zoom

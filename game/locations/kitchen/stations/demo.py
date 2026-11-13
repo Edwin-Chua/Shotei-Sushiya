@@ -1,7 +1,7 @@
 """A practice station with two tiny steps.
 
 It stands in at every station spot until the real cooking stations exist,
-so the whole open-play-score-close cycle can be tried, as often as you like.
+so the whole evening can be played through in cooking order.
 """
 
 import math
@@ -71,7 +71,6 @@ BACKDROPS = {
 
 class PracticeStation(StationPanel):
     title = "Practice"
-    replayable = True
 
     @property
     def backdrop(self):

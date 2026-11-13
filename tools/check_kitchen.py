@@ -236,15 +236,10 @@ def check_phase_02(window):
     assert closed == ["kama"]
     assert scene.world_camera.amount == 0.0
 
-    # Practice stations can be played again.
-    scene.on_key_press(arcade.key.E, 0)
-    run_until(scene, lambda: scene.panel is not None, 2.0, "the kama to open again")
-    scene.on_key_release(arcade.key.E, 0)
-    run_until(scene, lambda: scene.panel.accepts_input, 2.0, "the replayed step")
-    for _ in range(8):
-        tap(scene, arcade.key.F8)
-        run(scene, 0.05)
-    run_until(scene, lambda: scene.panel is None, 3.0, "the replay to close")
+    # The finished kama stays shut; the hangiri is next.
+    hold(scene, arcade.key.E, 1.0)
+    assert scene.panel is None, "the finished kama opened again"
+    assert scene.available_stations() == ["hangiri"]
 
     # Presenter keys, and pause in the middle of a panel.
     scene = KitchenScene(seeded_state("male"))
@@ -275,11 +270,69 @@ def check_phase_02(window):
     assert [result.stars for result in panel.results] == [3, 3]
     print("PASS phase 02: kama glows and opens on a held E, camera zooms in and out, "
           "both practice steps score by keyboard and mouse, ghost demo, result and "
-          "summary beats, practice station replays, pause freezes the panel, "
+          "summary beats, finished station stays shut, pause freezes the panel, "
           "F7 opens the next station, F8 finishes steps")
 
 
-CHECKS = {"01": check_phase_01, "02": check_phase_02}
+def play_station(scene, name):
+    """Walk to a station, hold E to open it, and rush it with F8."""
+    place(scene, layout.STAND_SPOTS[name])
+    scene.on_key_press(arcade.key.E, 0)
+    run_until(scene, lambda: scene.panel is not None, 2.0, f"{name} to open")
+    scene.on_key_release(arcade.key.E, 0)
+    for _ in range(200):
+        if scene.panel is None:
+            return
+        tap(scene, arcade.key.F8)
+        run(scene, 0.05)
+    raise AssertionError(f"{name} never closed")
+
+
+def check_phase_03(window):
+    state = seeded_state("female")
+    state.inventory.eggs = 0
+    scene = KitchenScene(state)
+    window.show_view(scene)
+    assert state.inventory.eggs == 2, "the pantry top-up did not refill the real inventory"
+    assert scene.available_stations() == ["kama"]
+    run(scene, 0.5)
+    save(scene, "03_hud_start.png")
+
+    # Rice first, then the dishes in an order of the player's choosing.
+    for name in ("kama", "hangiri", "stove_fried", "counter"):
+        assert name in scene.available_stations(), f"{name} should be open now"
+        play_station(scene, name)
+    run(scene, 0.4)
+    save(scene, "03_banner.png")
+    run(scene, 3.0)
+    save(scene, "03_hud_mid.png")
+    play_station(scene, "stove_gyudon")
+    run(scene, 3.0)
+
+    assert scene.progress.stage == "dusk" and scene.available_stations() == []
+    assert "lanterns" in scene.progress.objective()
+    inv = state.inventory
+    assert (inv.processed_rice, inv.sushi_fish, inv.beef, inv.eggs, inv.vegetables) == (0, 0, 0, 0, 0)
+    assert (inv.dish_nigiri_sushi, inv.dish_gyudon, inv.dish_fried_rice) == (1, 1, 1)
+    assert all(scene.progress.dish_stars(dish) == 3 for dish in ("nigiri", "gyudon", "fried_rice"))
+    save(scene, "03_hud_dusk.png")
+
+    tap(scene, arcade.key.TAB)
+    assert scene.document is not None, "TAB did not open the checklist"
+    run(scene, 1.5)
+    save(scene, "03_checklist.png")
+    tap(scene, arcade.key.ESCAPE)
+    assert scene.document is None and not scene.pause.active
+
+    scene = KitchenScene(seeded_state("male"))
+    scene.skip_to_stage("dishes")
+    assert scene.progress.rice_ready and scene.progress.stage == "dishes"
+    print("PASS phase 03: pantry top-up uses the real inventory, rice first then dishes "
+          "in any order, ingredients used up, dishes recorded with stars, dusk "
+          "objective, Tab checklist, skip to a stage")
+
+
+CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03}
 
 
 def main(argv=None):

@@ -22,8 +22,11 @@ import arcade
 from dev.run_kitchen import seeded_state
 from game.app.constants import GENERATED_DIR
 from game.app.window import GameWindow
+from game.locations.kitchen import events as kitchen_events
 from game.locations.kitchen import geometry, layout
 from game.locations.kitchen.scene import KitchenScene
+from game.locations.kitchen.stations import base as station_base
+from game.locations.kitchen.stations.demo import ClickTargetStep
 from tools.check_gameplay import check_pause
 
 OUT = Path(GENERATED_DIR) / "kitchen-preview"
@@ -157,7 +160,126 @@ def check_phase_01(window):
           "F1 mask; F4 editor opens and closes")
 
 
-CHECKS = {"01": check_phase_01}
+def run(scene, seconds):
+    for _ in range(round(seconds / STEP)):
+        scene.on_update(STEP)
+
+
+def run_until(scene, condition, limit=10.0, what="condition"):
+    for _ in range(round(limit / STEP)):
+        if condition():
+            return
+        scene.on_update(STEP)
+    raise AssertionError(f"timed out waiting for {what}")
+
+
+def tap(scene, key):
+    scene.on_key_press(key, 0)
+    scene.on_key_release(key, 0)
+
+
+def hold(scene, key, seconds):
+    scene.on_key_press(key, 0)
+    run(scene, seconds)
+    scene.on_key_release(key, 0)
+
+
+def check_phase_02(window):
+    scene = KitchenScene(seeded_state("female"))
+    window.show_view(scene)
+    finished, closed = [], []
+    scene.events.subscribe(kitchen_events.STEP_FINISHED,
+                           lambda **data: finished.append(data["result"]))
+    scene.events.subscribe(kitchen_events.STATION_CLOSED,
+                           lambda **data: closed.append(data["station"]))
+
+    # Away from every station, holding E does nothing.
+    place(scene, layout.ENTRANCE_INSIDE)
+    hold(scene, arcade.key.E, 1.0)
+    assert scene.panel is None, "a station opened away from any stand spot"
+
+    # At the kama the prompt fills and the practice station opens, zooming in.
+    place(scene, layout.STAND_SPOTS["kama"], "north")
+    run(scene, 0.1)
+    save(scene, "02_glow.png")
+    scene.on_key_press(arcade.key.E, 0)
+    run_until(scene, lambda: scene.panel is not None, 2.0, "the kama to open")
+    scene.on_key_release(arcade.key.E, 0)
+    assert scene.panel.station_id == "kama"
+    run(scene, 0.22)
+    assert 0.0 < scene.panel.zoom_amount < 1.0, "the camera is not mid-zoom"
+    save(scene, "02_zoom.png")
+
+    # Step 1, by keyboard. SPACE goes to the panel, not to the player's hop.
+    panel = scene.panel
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the first step")
+    run(scene, 0.5)
+    assert panel.demo_alpha > 0.0, "no ghost demo at the start of the step"
+    save(scene, "02_panel_space.png")
+    tap(scene, arcade.key.SPACE)
+    run(scene, 0.1)
+    assert panel.phase == station_base.RESULT and panel.results[-1].stars == 3
+    run(scene, 0.6)
+    save(scene, "02_result.png")
+
+    # Step 2, by mouse: a click in the middle of the target.
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the second step")
+    run(scene, 0.5)
+    save(scene, "02_panel_target.png")
+    x, y = panel.context.at(*ClickTargetStep.TARGET)
+    scene.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    scene.on_mouse_release(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    run_until(scene, lambda: panel.phase == station_base.SUMMARY, 3.0, "the summary")
+    save(scene, "02_summary.png")
+    run_until(scene, lambda: scene.panel is None, 4.0, "the panel to close")
+    assert [result.stars for result in finished] == [3, 3]
+    assert closed == ["kama"]
+    assert scene.world_camera.amount == 0.0
+
+    # Practice stations can be played again.
+    scene.on_key_press(arcade.key.E, 0)
+    run_until(scene, lambda: scene.panel is not None, 2.0, "the kama to open again")
+    scene.on_key_release(arcade.key.E, 0)
+    run_until(scene, lambda: scene.panel.accepts_input, 2.0, "the replayed step")
+    for _ in range(8):
+        tap(scene, arcade.key.F8)
+        run(scene, 0.05)
+    run_until(scene, lambda: scene.panel is None, 3.0, "the replay to close")
+
+    # Presenter keys, and pause in the middle of a panel.
+    scene = KitchenScene(seeded_state("male"))
+    window.show_view(scene)
+    place(scene, layout.ENTRANCE_INSIDE)
+    tap(scene, arcade.key.F7)
+    assert scene.panel is not None, "F7 did not open the next station"
+    assert scene.character.feet == layout.STAND_SPOTS["kama"]
+    panel = scene.panel
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the first step")
+    tap(scene, arcade.key.ESCAPE)
+    assert scene.pause.active and scene.panel is panel, "ESCAPE closed the panel"
+    frozen = (panel.timer, panel.current.elapsed)
+    run(scene, 1.0)
+    assert (panel.timer, panel.current.elapsed) == frozen, "the panel ran while paused"
+    tap(scene, arcade.key.ESCAPE)
+    assert not scene.pause.active
+    feet = scene.character.feet
+    hold(scene, arcade.key.W, 0.3)
+    assert scene.character.feet == feet, "the player walked while a panel was open"
+    tap(scene, arcade.key.F8)
+    run(scene, 0.05)
+    assert panel.results[-1].details.get("presenter"), "F8 did not finish the step"
+    for _ in range(6):          # rush the result beat, step 2 and the summary
+        tap(scene, arcade.key.F8)
+        run(scene, 0.05)
+    run_until(scene, lambda: scene.panel is None, 3.0, "the panel to close")
+    assert [result.stars for result in panel.results] == [3, 3]
+    print("PASS phase 02: kama glows and opens on a held E, camera zooms in and out, "
+          "both practice steps score by keyboard and mouse, ghost demo, result and "
+          "summary beats, practice station replays, pause freezes the panel, "
+          "F7 opens the next station, F8 finishes steps")
+
+
+CHECKS = {"01": check_phase_01, "02": check_phase_02}
 
 
 def main(argv=None):

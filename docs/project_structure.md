@@ -38,7 +38,7 @@ This guide describes the code that exists in the repository after the feature/lo
 | Restaurant / Scene 1 | Opening story, postman delivery, documents, player exploration, effects, and departure interaction are implemented. Scene 1 remains in progress. |
 | Fishing / Scene 2 | Only the existing fishing backdrop configuration is present. `game.locations.fishing.scene` and `FishIslandScene` are not implemented in this checkout. Restaurant departure displays a message and stays in place. |
 | Farm / Scene 3 | Exploration, poultry/egg collection, crops, rice mill, and barn interior are implemented and accessible with the developer launcher. This is not yet connected through Scene 2. |
-| Kitchen / Scene 4 | Phase 01 (walkable kitchen) is built and reachable with `python -m dev.run_kitchen`. It covers the painted floor with outline and furniture collision, the player at 1.5x, furniture depth pieces cut from the painting, the F1 mask, the F4 props editor, and graphical checks. Stations, story and navigation follow phases 02–20. The approved design, asset and audio request lists, and the build plan are in [`docs/kitchen/`](kitchen/README.md). |
+| Kitchen / Scene 4 | Phases 01–02 are built and reachable with `python -m dev.run_kitchen`. They cover the walkable painted kitchen (floor and furniture collision, the player at 1.5x, depth pieces) and the station framework. Holding E at a glowing spot zooms in to a close-up panel that runs its steps and scores 1–3 stars; a practice station sits at the kama. F7/F8 are presenter keys. Real cooking stations, story and navigation follow phases 03–20. The approved design, asset and audio request lists, and the build plan are in [`docs/kitchen/`](kitchen/README.md). |
 | Persistence | One in-memory `GameState` carries inventory and flags between views. Disk saves and restoration of local crop/story progress are not implemented. |
 
 ## 4. Directory layout
@@ -118,7 +118,15 @@ Shotei-Sushiya/
 │           ├── backdrop.py         # KitchenBackdrop: kitchen.jpg + floor outline
 │           ├── depth.py            # Furniture pieces cut from the painting, line-sorted
 │           ├── character.py        # KitchenCharacter: the shared player at 1.5x
-│           └── art.py              # Image manifest with labelled stand-ins
+│           ├── art.py              # Image manifest with stand-ins (props, close-up backdrops)
+│           ├── camera.py           # World camera that zooms in on an open station
+│           ├── panel.py            # Station panel drawing: frame, bands, ghost hand, stars
+│           ├── events.py           # Small event bus (stations announce, others listen)
+│           ├── scoring.py          # StepResult (1-3 stars)
+│           ├── presenter.py        # F7 next station, F8 finish step
+│           └── stations/
+│               ├── base.py         # Step and StationPanel timing (no drawing)
+│               └── demo.py         # Practice station at the kama until the real ones exist
 ├── dev/
 │   ├── collider_editor.py          # F4 editor used by restaurant and farm
 │   ├── run_farm.py                 # Direct farm launcher
@@ -134,7 +142,8 @@ Shotei-Sushiya/
 │   └── check_kitchen.py            # Kitchen checks and previews, one function per phase
 ├── tests/
 │   ├── test_architecture.py        # Imports, boundaries, paths, session isolation
-│   └── test_kitchen_layout.py      # Kitchen floor, reachability and depth data (no window)
+│   ├── test_kitchen_layout.py      # Kitchen floor, reachability and depth data (no window)
+│   └── test_kitchen_stations.py    # Station timing, step results, event bus (no window)
 ├── assets/                        # Authored media and saved level data
 │   ├── audio/
 │   ├── sound_effect/

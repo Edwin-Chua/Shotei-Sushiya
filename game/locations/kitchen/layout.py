@@ -15,17 +15,17 @@ from game.app.constants import DATA_DIR
 OUTLINE_JSON = os.path.join(str(DATA_DIR), "kitchen_outline.json")
 OBSTACLES_JSON = os.path.join(str(DATA_DIR), "kitchen_obstacles.json")
 
-# -- the player's boots at 1.5x (proposal §4.2) ------------------------------
+# -- the player's boots at 1.5x ----------------------------------------------
 # The restaurant's 15 / 9 / 4 box, scaled with the sprite.
 FOOT_HALF_WIDTH = 22
 FOOT_AHEAD = 13
 FOOT_BEHIND = 6
 
-# -- arriving (proposal §11.1) -----------------------------------------------
+# -- arriving ----------------------------------------------------------------
 ENTRANCE_OUTSIDE = (170, 310)    # on the entrance landing, by the stone step
 ENTRANCE_INSIDE = (470, 440)     # just past the lantern post, facing the room
 
-# -- stations (proposal §4.3, §5.3) ------------------------------------------
+# -- stations ----------------------------------------------------------------
 # anchor: the prop the camera zooms into. stand: where the boots go to use it.
 STATION_ANCHORS = {
     "kama": (852, 754),           # the front kama on the low bench
@@ -42,7 +42,7 @@ STAND_SPOTS = {
     "stove_fried": (1505, 680),
 }
 
-# -- serving (proposal §11.3) ------------------------------------------------
+# -- serving -----------------------------------------------------------------
 PASS_ANCHOR = (1365, 455)         # the plates at the counter's right-hand end
 PASS_STAND = (1310, 300)
 TABLE_CENTRE = (913, 375)
@@ -50,7 +50,7 @@ SERVE_STAND = (760, 518)          # north-west of the table, facing it
 DISH_SPOTS = ((821, 435), (913, 375), (1005, 315))   # along the long axis
 PARENT_SEATS = {"mum": (999, 446), "dad": (1089, 386)}   # the two cushions
 
-# -- light (proposal §12.4) --------------------------------------------------
+# -- light -------------------------------------------------------------------
 LANTERNS = (
     (342, 387),                           # entrance post, lit by hand at dusk
     (57, 657),                            # left wall, by the railing
@@ -82,13 +82,17 @@ DEPTH_PIECES = {
     "counter": (
         [(1066, 356), (988, 402), (1001, 502), (1380, 786), (1452, 730), (1468, 640)],
         [(1001, 500), (1380, 784), (1452, 730)]),
+    # The table's left end follows its leg (x 684-728), which reaches the
+    # floor at about (707, 752).
     "table": (
-        [(668, 658), (844, 538), (1158, 744), (1132, 844), (974, 936), (712, 756),
-         (668, 690)],
+        [(674, 658), (844, 543), (1153, 745), (1132, 844), (974, 936), (712, 756),
+         (707, 753), (684, 740), (684, 684), (675, 678)],
         [(712, 752), (972, 934), (1132, 844)]),
+    # The painted top edge steps down at a clean 2:1 slope, so the outline
+    # runs along it: floor above it would be pasted over the player's head.
     "screen": (
-        [(630, 734), (840, 816), (842, 996), (628, 900)],
-        [(628, 900), (842, 996)]),
+        [(641, 743), (835, 840), (837, 996), (641, 895)],
+        [(641, 896), (837, 996)]),
     "lantern_post": (
         [(360, 550), (406, 550), (406, 912), (360, 912), (360, 735), (316, 735),
          (316, 640), (360, 600)],

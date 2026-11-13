@@ -2,6 +2,8 @@
 Main kitchen scene
 """
 
+import math
+
 import arcade
 
 from dev.collider_editor import ColliderEditor
@@ -10,19 +12,28 @@ from game.app.session import GameState
 from game.gameplay import GameplayScene
 from game.locations.kitchen import layout
 from game.locations.kitchen.backdrop import get_kitchen_backdrop
+from game.locations.kitchen.camera import WorldCamera
 from game.locations.kitchen.character import KitchenCharacter
 from game.locations.kitchen.depth import get_depth_pieces
+from game.locations.kitchen.events import KitchenEvents
 from game.locations.kitchen.geometry import flip_points, foot_box
+from game.locations.kitchen.panel import PANEL_AREA, PanelView, draw_label
+from game.locations.kitchen.presenter import Presenter
+from game.locations.kitchen.stations.demo import PracticeStation
+from game.shared.interaction import HoldPrompt
 from game.shared.player.art import get_character_art
+from game.shared.player.character import direction_from_vector
 from game.shared.player.controls import JUMP
 from game.shared.widgets.menu import draw_footer, draw_readable_text
+from game.shared.widgets.sparkle import draw_sparkle
 from game.shared.world.collision import PROP, ColliderLayer
 
 
 class KitchenScene(GameplayScene):
     """Scene 4: the restaurant kitchen on the evening of the family dinner."""
 
-    FOOTER = "WASD walk - SPACE hop - F1 floor mask - F4 edit props - ESCAPE pause"
+    FOOTER = ("WASD walk - Hold E use station - SPACE hop - F1 floor mask - "
+              "F4 edit props - F7/F8 demo keys - ESCAPE pause")
 
     # Behind the letterboxed canvas, and the whole floor if the picture is
     # missing.
@@ -34,6 +45,14 @@ class KitchenScene(GameplayScene):
     MASK_KEY = arcade.key.F1
     EDITOR_KEY = arcade.key.F4
 
+    # How close the boots must be to a stand spot for its Hold E prompt.
+    STATION_RANGE = 110
+    # How dark the room gets behind an open panel (0-255).
+    DARKEN = 140
+
+    # Which station opens at each spot. Spots without one stay quiet.
+    STATIONS = {name: PracticeStation for name in layout.STATION_ANCHORS}
+
     # F1 debug inks
     PIECE_INK = (110, 170, 255)
     FRONT_INK = (255, 70, 230)
@@ -42,6 +61,7 @@ class KitchenScene(GameplayScene):
     SPOT_INK = (120, 230, 160)
     LANTERN_INK = (255, 150, 70)
     FEET_INK = (90, 240, 255)
+    GLOW = (255, 220, 130)
 
     def __init__(self, state: GameState = None, spawn=None, facing="north-east"):
         super().__init__(state)
@@ -63,6 +83,17 @@ class KitchenScene(GameplayScene):
         self.characters.append(self.character)
         self.character.place_feet(*start)
         self.character.update_animation(0.0)
+
+        # Stations: what opens where, which are finished, and the panel open now.
+        self.events = KitchenEvents()
+        self.world_camera = WorldCamera(self.window)
+        self.completed = set()
+        self.panel = None
+        self.panel_view = PanelView()
+        self.prompts = {name: HoldPrompt(label=f"Hold E - {station.title}")
+                        for name, station in self.STATIONS.items()}
+        self.presenter = Presenter(self)
+        self.toast = None       # [message, seconds left]
 
     # ======================================================================
     # Lifecycle
@@ -98,9 +129,69 @@ class KitchenScene(GameplayScene):
             x, y, layout.FOOT_HALF_WIDTH, layout.FOOT_AHEAD, layout.FOOT_BEHIND))
 
     # ======================================================================
+    # Stations
+    # ======================================================================
+    def available_stations(self):
+        """Spots with a station that has not been used yet, in room order."""
+        return [name for name in layout.STATION_ANCHORS
+                if name in self.STATIONS and name not in self.completed]
+
+    def next_station(self):
+        available = self.available_stations()
+        return available[0] if available else None
+
+    def open_station(self, name):
+        """Turn to the station, zoom in on it and open its panel."""
+        self.controls.clear()
+        for prompt in self.prompts.values():
+            prompt.reset()
+            prompt.in_range = False
+        feet_x, feet_y = self.character.feet
+        anchor_x, anchor_y = layout.STATION_ANCHORS[name]
+        self.character.face(direction_from_vector(anchor_x - feet_x, anchor_y - feet_y,
+                                                  self.character.art.directions,
+                                                  self.character.facing))
+        self.world_camera.target = (anchor_x, anchor_y)
+        self.panel = self.STATIONS[name](name, self.events, self.state, PANEL_AREA)
+
+    def _close_panel(self):
+        if not self.panel.replayable:
+            self.completed.add(self.panel.station_id)
+        self.panel = None
+        self.world_camera.amount = 0.0
+        self.controls.clear()
+
+    def _update_station_prompts(self, dt):
+        """Offer the nearest open station, and open it once E is held long
+        enough."""
+        feet_x, feet_y = self.character.feet
+        nearest, best = None, self.STATION_RANGE
+        for name in self.available_stations():
+            stand_x, stand_y = layout.STAND_SPOTS[name]
+            distance = math.hypot(feet_x - stand_x, feet_y - stand_y)
+            if distance <= best:
+                nearest, best = name, distance
+        for name, prompt in self.prompts.items():
+            if prompt.update(dt, name == nearest, self.controls.interact_seconds):
+                self.open_station(name)
+                return
+
+    def show_toast(self, message, seconds=1.6):
+        self.toast = [message, seconds]
+
+    # ======================================================================
     # Input
     # ======================================================================
     def on_key_press(self, key, modifiers):
+        # An open panel takes the keyboard, except ESCAPE (pause) and the
+        # presenter keys.
+        if self.panel is not None:
+            if self.pause.on_key_press(key, modifiers):
+                return
+            if self.presenter.on_key_press(key):
+                return
+            self.panel.on_key_press(key, modifiers)
+            return
         # The editor's toggle comes first so it can close itself. While open,
         # the editor owns the keyboard ahead of the pause overlay (ESCAPE
         # closes it), as in the restaurant.
@@ -117,24 +208,45 @@ class KitchenScene(GameplayScene):
         if key == self.MASK_KEY:
             self._toggle_mask()
             return
+        if self.presenter.on_key_press(key):
+            return
         if self.controls.on_key_press(key) == JUMP:
             self.character.jump()
 
+    def on_key_release(self, key, modifiers):
+        super().on_key_release(key, modifiers)
+        if self.panel is not None and not self.pause.active:
+            self.panel.on_key_release(key, modifiers)
+
     def on_mouse_motion(self, x, y, dx, dy):
-        if self.editor.active:
+        if self.editor.active or self.pause.on_mouse_motion(x, y, dx, dy):
             return
-        self.pause.on_mouse_motion(x, y, dx, dy)
+        if self.panel is not None:
+            self.panel.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_press(self, x, y, button, modifiers):
         if self.editor.on_mouse_press(x, y, button, modifiers):
             return
-        self.pause.on_mouse_press(x, y, button, modifiers)
+        if self.pause.on_mouse_press(x, y, button, modifiers):
+            return
+        if self.panel is not None:
+            self.panel.on_mouse_press(x, y, button, modifiers)
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
-        self.editor.on_mouse_drag(x, y, dx, dy, buttons, modifiers)
+        if self.editor.on_mouse_drag(x, y, dx, dy, buttons, modifiers):
+            return
+        if self.panel is not None and not self.pause.active:
+            self.panel.on_mouse_drag(x, y, dx, dy, buttons, modifiers)
 
     def on_mouse_release(self, x, y, button, modifiers):
-        self.editor.on_mouse_release(x, y, button, modifiers)
+        if self.editor.on_mouse_release(x, y, button, modifiers):
+            return
+        if self.panel is not None and not self.pause.active:
+            self.panel.on_mouse_release(x, y, button, modifiers)
+
+    def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
+        if self.panel is not None and not self.pause.active:
+            self.panel.on_mouse_scroll(x, y, scroll_x, scroll_y)
 
     def _ensure_mask_overlay(self):
         """The red tint over the blocked floor, built the first time it is
@@ -156,9 +268,25 @@ class KitchenScene(GameplayScene):
             return
         self.elapsed += dt
         self.controls.update(dt)
+        if self.toast is not None:
+            self.toast[1] -= dt
+            if self.toast[1] <= 0:
+                self.toast = None
+
+        if self.panel is not None:
+            # The player waits at the station while its panel is open.
+            self.panel.update(dt)
+            self.panel_view.update(self.panel)
+            self.character.walk(0, 0, dt)
+            self.character.update_animation(dt)
+            if self.panel.closed:
+                self._close_panel()
+            return
+
         dx, dy = self.controls.direction
         self.character.walk(dx, dy, dt, can_stand=self.can_stand)
         self.character.update_animation(dt)
+        self._update_station_prompts(dt)
 
     def pieces_hiding_player(self):
         """The furniture pieces the player is standing behind right now."""
@@ -167,18 +295,34 @@ class KitchenScene(GameplayScene):
 
     def on_draw(self):
         self.clear()
-        with self.window.canvas_camera.activate():
+        # The room, through the camera that zooms in on an open station.
+        self.world_camera.amount = self.panel.zoom_amount if self.panel else 0.0
+        with self.world_camera.activate():
             if self.backdrop is not None:
                 self.backdrop.draw(self.elapsed)
             else:
                 arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT,
                                                   self.FLOOR)
+            if self.panel is None:
+                self._draw_station_glows()
             self._draw_player_and_furniture()
             if (self.show_mask or self.editor.active) and self.mask_overlay:
                 self.mask_overlay.draw()
             if self.show_mask:
                 self._draw_layout_debug()
+            if self.panel is None:
+                self._draw_station_prompts()
+
+        # Everything on top of the room, fixed to the screen.
+        with self.window.canvas_camera.activate():
+            if self.panel is not None:
+                darkness = int(self.DARKEN * self.panel.zoom_amount)
+                if darkness > 0:
+                    arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT,
+                                                      (12, 8, 6, darkness))
+                self.panel_view.draw(self.panel)
             draw_footer(self.FOOTER)
+            self._draw_toast()
             self.editor.draw()
             self.pause.draw()
 
@@ -195,6 +339,42 @@ class KitchenScene(GameplayScene):
         for piece in hiding:
             piece.draw()
 
+    def _draw_station_glows(self):
+        """A pulsing golden ring and a few sparkles on every station still to
+        do; brighter on the one in reach."""
+        pulse = 0.5 + 0.5 * math.sin(self.elapsed * 3.0)
+        for name in self.available_stations():
+            x, y = layout.STATION_ANCHORS[name]
+            near = self.prompts[name].in_range
+            alpha = int((120 if near else 60) + 70 * pulse)
+            ring_y = y - 24
+            arcade.draw_ellipse_filled(x, ring_y, 150, 54, (*self.GLOW, alpha // 3))
+            arcade.draw_ellipse_outline(x, ring_y, 150, 54, (*self.GLOW, alpha),
+                                        4 if near else 3)
+            for index in range(3):
+                angle = self.elapsed * 1.2 + index * math.tau / 3
+                sparkle_x = x + math.cos(angle) * 72
+                sparkle_y = ring_y + math.sin(angle) * 26 + 34
+                draw_sparkle(sparkle_x, sparkle_y, 6 + 3 * pulse,
+                             (255, 240, 175, min(255, alpha + 40)))
+
+    def _draw_station_prompts(self):
+        for name, prompt in self.prompts.items():
+            x, y = layout.STATION_ANCHORS[name]
+            prompt.draw(x, y + 100)
+
+    def _draw_toast(self):
+        if self.toast is None:
+            return
+        message, seconds = self.toast
+        alpha = int(255 * min(1.0, seconds / 0.3))
+        width = 30 + len(message) * 15
+        middle_x, middle_y = SCREEN_WIDTH / 2, SCREEN_HEIGHT - 90
+        arcade.draw_lrbt_rectangle_filled(middle_x - width / 2, middle_x + width / 2,
+                                          middle_y - 26, middle_y + 26,
+                                          (18, 26, 34, int(215 * alpha / 255)))
+        draw_label(message, middle_x, middle_y, (240, 236, 224, alpha), 22)
+
     # -- F1: everything layout.py knows, over the art -------------------------
     def _draw_layout_debug(self):
         for outline, front in layout.DEPTH_PIECES.values():
@@ -206,6 +386,8 @@ class KitchenScene(GameplayScene):
             stand_x, stand_y = layout.STAND_SPOTS[name]
             arcade.draw_circle_outline(anchor_x, anchor_y, 14, self.ANCHOR_INK, 3)
             arcade.draw_line(anchor_x, anchor_y, stand_x, stand_y, self.ANCHOR_INK, 1)
+            arcade.draw_circle_outline(stand_x, stand_y, self.STATION_RANGE,
+                                       (*self.ANCHOR_INK, 90), 1)
             self._draw_cross(stand_x, stand_y, self.STAND_INK)
             draw_readable_text(name, anchor_x + 18, anchor_y + 6, self.ANCHOR_INK,
                                font_size=13)

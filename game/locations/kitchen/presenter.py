@@ -1,0 +1,41 @@
+"""Keys for showing the kitchen off in a demo.
+
+F7 walks the player to the next station that is still open and opens it.
+F8 finishes the step being played with three stars, or skips the beat on
+screen.
+"""
+
+import arcade
+
+from game.locations.kitchen import layout
+
+
+class Presenter:
+    JUMP_KEY = arcade.key.F7
+    FINISH_KEY = arcade.key.F8
+
+    def __init__(self, scene):
+        self.scene = scene
+
+    def on_key_press(self, key):
+        """True if the key was one of the presenter's."""
+        if key == self.JUMP_KEY:
+            self.jump_to_next_station()
+            return True
+        if key == self.FINISH_KEY:
+            if self.scene.panel is not None:
+                self.scene.panel.force_perfect()
+            return True
+        return False
+
+    def jump_to_next_station(self):
+        scene = self.scene
+        if scene.panel is not None:
+            return
+        name = scene.next_station()
+        if name is None:
+            scene.show_toast("No station left to open")
+            return
+        scene.character.place_feet(*layout.STAND_SPOTS[name])
+        scene.character.update_animation(0.0)
+        scene.open_station(name)

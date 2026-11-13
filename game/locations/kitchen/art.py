@@ -1,16 +1,16 @@
-"""Scene 4 image manifest: every picture the kitchen draws, by name.
+"""Every picture the kitchen draws, by name.
 
-Placeholder-first (docs/kitchen/README.md, rule 4). Code asks for an image
-by its logical name, never by its path. If the file is not there yet, a
-labelled stand-in is drawn and one line is printed. The scene therefore runs
-before the art exists, and it picks the art up as soon as the file appears.
-Later phases add their entries from docs/kitchen/assets_needed.md.
+Code asks for an image by its logical name, never by its path. If the file
+is not there yet, a stand-in is drawn and one line is printed. The scene
+therefore runs before the art exists, and it picks the art up as soon as the
+file appears.
 
 Nothing here opens a file or touches OpenGL until a texture is asked for, so
 importing this module is free.
 """
 
 import os
+import random
 
 import arcade
 from PIL import Image, ImageDraw, ImageFont
@@ -22,6 +22,9 @@ KITCHEN_ITEMS_DIR = os.path.join(str(ITEMS_DIR), "kitchen")
 # Logical name -> file.
 KITCHEN_IMAGES = {
     "kitchen": os.path.join(str(BACKGROUNDS_DIR), "kitchen.jpg"),
+    "closeup_rice": os.path.join(str(BACKGROUNDS_DIR), "kitchen_closeup_rice.png"),
+    "closeup_counter": os.path.join(str(BACKGROUNDS_DIR), "kitchen_closeup_counter.png"),
+    "closeup_stove": os.path.join(str(BACKGROUNDS_DIR), "kitchen_closeup_stove.png"),
 }
 
 # A stand-in should look like one: a loud checker, not a quiet grey box that
@@ -113,3 +116,69 @@ def prop_texture(name, height):
             image = stand_in_image(name, (height, height))
         _props[key] = arcade.Texture(image, hash=f"kitchen-prop-{name}-{height}")
     return _props[key]
+
+
+_backdrops = {}
+
+
+def panel_backdrop(name, width, height):
+    """A station's close-up backdrop for a panel of `width` x `height`.
+
+    The real picture is cover-cropped to that shape. While the picture is
+    missing, a stand-in wooden worktop is drawn at quarter size in chunky
+    pixels. Either way, draw it stretched over the panel with pixelated=True."""
+    width, height = max(1, int(width)), max(1, int(height))
+    key = (name, width, height)
+    if key not in _backdrops:
+        if exists(name):
+            image = _cover_crop(Image.open(path(name)).convert("RGBA"), width / height)
+        else:
+            _report_missing(name)
+            image = _worktop_image(name, max(1, width // 4), max(1, height // 4))
+        _backdrops[key] = arcade.Texture(image, hash=f"kitchen-backdrop-{name}-{width}x{height}")
+    return _backdrops[key]
+
+
+def _cover_crop(image, aspect):
+    """The largest centred piece of `image` with this width/height ratio."""
+    if image.width / image.height > aspect:
+        width = round(image.height * aspect)
+        left = (image.width - width) // 2
+        return image.crop((left, 0, left + width, image.height))
+    height = round(image.width / aspect)
+    top = (image.height - height) // 2
+    return image.crop((0, top, image.width, top + height))
+
+
+def _worktop_image(name, width, height):
+    """A stand-in close-up: a shoji back wall over a planked worktop.
+
+    It is seeded by name, so each station's stand-in looks the same every
+    run."""
+    rng = random.Random(name)
+    image = Image.new("RGBA", (width, height))
+    pixels = image.load()
+    wall = int(height * 0.32)
+    tones = [(150, 101, 62), (139, 92, 56), (160, 109, 68)]
+    for y in range(height):
+        for x in range(width):
+            if y < wall:
+                beam = x % 46 < 3 or y < 2 or y >= wall - 2
+                lattice = x % 12 == 0 or y % 9 == 0
+                if beam:
+                    colour = (84, 54, 36)
+                elif lattice:
+                    colour = (206, 188, 152)
+                else:
+                    colour = (236, 222, 188)
+            else:
+                row = y - wall
+                if row % 8 == 0:
+                    colour = (96, 62, 38)        # seam between planks
+                else:
+                    tone = tones[(row // 8) % len(tones)]
+                    roll = rng.random()
+                    shade = -12 if roll < 0.08 else (9 if roll > 0.95 else 0)
+                    colour = tuple(max(0, min(255, c + shade)) for c in tone)
+            pixels[x, y] = (*colour, 255)
+    return image

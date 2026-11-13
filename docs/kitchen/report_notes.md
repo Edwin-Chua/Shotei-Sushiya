@@ -54,3 +54,20 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - The player is about 130 px tall (86 px × 1.5); the foot box is 44 × 19 px.
   - The reachability search covers about 7,400 grid points (8 px apart) of floor from the door.
   - There are 12 depth pieces, 3 furniture footprints and 9 props.
+
+## Phase 02 — Station framework (2026-11-13)
+
+- **What was built:** Stations glow with a pulsing golden ring and sparkles. Holding E at one zooms the camera in on it while the room darkens, then a wooden close-up panel pops up. The panel plays its steps one by one: a ghost hand shows what to do, each step ends with 1–3 stars landing with rising dings, and a summary closes it. A practice station (press Space, click a target) stands in at the kama.
+- **Techniques:**
+  - **State machine.** A visit runs entering → running → result → summary → exiting → closed, all timed from frame dt, so pausing freezes it.
+  - **Camera zoom.** A second `Camera2D` eases from 1.0× to 1.8× onto the station, kept inside the painting so no black edge shows. The window's own camera stays untouched, so mouse clicks keep their canvas coordinates.
+  - **Observer pattern.** Stations announce events (step finished, station closed) on a small event bus, so later reactions (parents, sound, lighting) need no changes to station code.
+  - **Easing.** Smoothstep for the camera, ease-out-back for the star pop.
+  - **Procedural pixel art.** The ghost hand and the stand-in backdrop are drawn pixel by pixel in code and scaled with nearest-neighbour.
+- **Effect → brief category:** animated transitions (zoom and dim into a station); glowing (station rings); sound (rising star dings).
+- **Files:**
+  - `game/locations/kitchen/{events,scoring,camera,panel,presenter}.py`
+  - `game/locations/kitchen/stations/{base,demo}.py`
+  - `scene.py` and `art.py` (updated)
+  - `tests/test_kitchen_stations.py`, `tools/check_kitchen.py` (phase 02 check)
+- **Screenshots:** `generated_assets/kitchen-preview/02_glow.png`, `02_zoom.png`, `02_panel_space.png`, `02_result.png`, `02_panel_target.png`, `02_summary.png`

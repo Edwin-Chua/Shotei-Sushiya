@@ -17,6 +17,8 @@ Thumbs.db
 # Editors
 .vscode/
 .idea/
+.claude/
+.kiro/
 
 # Runtime generated cache
 generated_assets/

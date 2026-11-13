@@ -98,6 +98,7 @@ Shotei-Sushiya/
 │   │   ├── guide.py
 │   │   ├── about.py
 │   │   ├── card_art.py          # Pre-painted About and character-select cards (Pillow)
+│   │   ├── showcase.py          # Wood-and-brass frame art, used by the kitchen panels
 │   └── locations/
 │       ├── restaurant/
 │       │   ├── scene.py            # Restaurant lifecycle, story orchestration,
@@ -263,7 +264,7 @@ Generated previews are in `generated_assets/about-preview/` and `generated_asset
 | `ui/menu.py` | `game/shared/widgets/menu.py`, `game/shared/pause/menu.py`, `game/screens/background.py` |
 | `ui/document_popup.py` | `game/shared/journal/documents.py` |
 | `ui/collection_popup.py`, `ui/sparkle.py` | `game/shared/widgets/` |
-| `ui/showcase.py` | Removed; About now uses `game/shared/widgets/panel.py` and `game/screens/card_art.py` |
+| `ui/showcase.py` | `game/screens/showcase.py` (now used only by the kitchen panels; About uses `game/shared/widgets/panel.py` and `game/screens/card_art.py`) |
 | `ui/collider_editor.py` | `dev/collider_editor.py` |
 | `scenes/main_menu.py` | `game/screens/base.py`, `title.py`, `settings.py`, `guide.py` |
 | `scenes/character_select.py`, `scenes/about.py` | `game/screens/` |

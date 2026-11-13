@@ -242,3 +242,9 @@ ANIMALESE_WAV = os.path.join(str(AUDIO_DIR), "animalese.wav")
 # game.shared.text.game_font(). Developer overlays keep the default font.
 GAME_FONT = os.path.join(str(FONTS_DIR), "Fredoka-Variable.ttf")
 GAME_FONT_NAME = "Fredoka"
+
+# Pixelify Sans (SIL Open Font License, assets/fonts/PixelifySans-OFL.txt),
+# the pixel typeface the kitchen (Scene 4) uses for its panels and HUD.
+# The rest of the game uses GAME_FONT above.
+PIXEL_FONT = os.path.join(str(FONTS_DIR), "PixelifySans-Bold.ttf")
+PIXEL_FONT_NAME = "Pixelify Sans"

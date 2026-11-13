@@ -15,6 +15,8 @@ from game.shared.audio import (
     get_mythical_music,
 )
 from game.screens.background import draw_menu_backdrop
+from game.shared.text import label
+from game.shared.widgets import panel
 
 
 from game.screens.base import FrontScene
@@ -23,7 +25,7 @@ from game.screens.title import TitleScene
 
 class SettingsScene(FrontScene):
     """High-fidelity Settings scene using hand-painted sprites:
-    - settings_board.png: Hanging ropes, timber frame, washi paper
+    - A code-drawn rounded paper panel with a ribbon heading (same as Guide/About)
     - slider_bamboo.png: Bamboo slider tracks for Music and Sound
     - knob_coin.png: Round gold coin slider thumb for Music
     - knob_shell.png: Seashell slider thumb for Sound
@@ -32,8 +34,9 @@ class SettingsScene(FrontScene):
     - Stylized Amber Back Button (skipping the sprite sheet's back button per user request)
     """
 
-    TITLE = ""
-    FOOTER = "W/S to pick row - A/D or Click/Drag to adjust - ENTER/SPACE to toggle - ESCAPE to Back"
+    FOOTER = "W/S row - A/D adjust - ENTER toggle - ESCAPE back"
+    ROW_NAMES = ("Music", "Sound", "Display")
+    PANEL = (350, 130, 1570, 730)   # left, bottom, right, top
     BACK = "Back"
 
     STEP = 5                     # Level change per keypress
@@ -49,16 +52,12 @@ class SettingsScene(FrontScene):
         # Auto-heal UI slices if missing from generated_assets/ui/
         ensure_settings_slices()
         ui_dir = os.path.join(GENERATED_DIR, "ui")
-        self.board_tex = arcade.load_texture(os.path.join(ui_dir, "settings_board.png"))
         self.bamboo_tex = arcade.load_texture(os.path.join(ui_dir, "slider_bamboo.png"))
         self.coin_tex = arcade.load_texture(os.path.join(ui_dir, "knob_coin.png"))
         self.shell_tex = arcade.load_texture(os.path.join(ui_dir, "knob_shell.png"))
         self.lantern_tex = arcade.load_texture(os.path.join(ui_dir, "icon_lantern.png"))
 
         # Main Board Sprite (centered on 1920x1080 canvas)
-        self.board_sprite = arcade.Sprite(self.board_tex, scale=1.35)
-        self.board_sprite.center_x = SCREEN_WIDTH / 2
-        self.board_sprite.center_y = 560
 
         # Bamboo tracks (Music & Sound)
         self.bamboo_x = 1040
@@ -83,7 +82,6 @@ class SettingsScene(FrontScene):
 
         # SpriteLists for efficient GPU batch drawing (Arcade 3.x)
         self.static_sprites = arcade.SpriteList()
-        self.static_sprites.append(self.board_sprite)
         self.static_sprites.append(self.bamboo_music)
         self.static_sprites.append(self.bamboo_sound)
 
@@ -138,51 +136,72 @@ class SettingsScene(FrontScene):
             self.window.set_fullscreen(not self.window.fullscreen)
         get_click_sound().play()
 
+    def _text(self, key, text, size, color=panel.INK, **kwargs):
+        """A cached label, its string updated in place."""
+        cache = self.__dict__.setdefault("_texts", {})
+        item = cache.get(key)
+        if item is None:
+            item = label(text, 0, 0, color, size, **kwargs)
+            cache[key] = item
+        if item.text != text:
+            item.text = text
+        if tuple(item.color[:3]) != tuple(color[:3]):
+            item.color = color
+        return item
+
     def _draw_back_button(self):
-        b_left, b_bottom, b_right, b_top = self.back_btn_rect
-        picked = (self.row == 3)
+        left, bottom, right, top = self.back_btn_rect
+        panel.draw_button(left, bottom, right, top, self.BACK, self.row == 3)
 
-        # Soft drop shadow
-        arcade.draw_lrbt_rectangle_filled(b_left + 4, b_right + 4, b_bottom - 6, b_top - 6, (12, 18, 24, 140))
+    def _draw_row_band(self):
+        """A soft honey band behind the selected row."""
+        if self.row not in (0, 1, 2):
+            return
+        y = self.row_y[self.row]
+        panel.draw_rounded(400, y - 42, 1530, y + 42, 26, (255, 214, 120, 70))
 
-        # Outer wooden border
-        frame_color = (255, 215, 140) if picked else (118, 64, 28)
-        border_thick = 4 if picked else 3
-        arcade.draw_lrbt_rectangle_outline(b_left, b_right, b_bottom, b_top, frame_color, border_thick)
+    def _draw_value(self, y, value):
+        left, right = 1395, 1505
+        panel.draw_pill(left, y - 24, right, y + 24, panel.PAPER, panel.TIMBER, 3)
+        text = self._text(("value", y), f"{value}%", 22, anchor_x="center",
+                          anchor_y="center")
+        text.position = ((left + right) / 2, y + 1)
+        text.draw()
 
-        # Warm amber gradient fill
-        fill_color = (248, 165, 62) if picked else (228, 134, 46)
-        arcade.draw_lrbt_rectangle_filled(b_left, b_right, b_bottom, b_top, fill_color)
-
-        # Top bevel highlight line
-        arcade.draw_line(b_left + 4, b_top - 3, b_right - 4, b_top - 3, (255, 215, 130), 2)
-
-        # Text
-        arcade.draw_text("Back", SCREEN_WIDTH / 2 + 2, self.back_btn_y - 9, (20, 12, 6, 200),
-                         font_size=23, anchor_x="center", bold=True)
-        arcade.draw_text("Back", SCREEN_WIDTH / 2, self.back_btn_y - 7, (255, 252, 240),
-                         font_size=23, anchor_x="center", bold=True)
-
-        if picked:
-            arcade.draw_triangle_filled(b_left + 22, self.back_btn_y + 8,
-                                        b_left + 22, self.back_btn_y - 8,
-                                        b_left + 35, self.back_btn_y, (255, 252, 240))
+    def _draw_display_switch(self, y, is_full):
+        """A two-way switch; the honey knob slides to the active side."""
+        left, right = self.win_btn_rect[0], self.full_btn_rect[2]
+        middle = (left + right) / 2
+        panel.draw_pill(left, y - 30, right, y + 30, (236, 222, 196), panel.TIMBER, 4)
+        target = 1.0 if is_full else 0.0
+        self._switch = getattr(self, "_switch", target)
+        self._switch += (target - self._switch) * 0.25
+        knob_left = left + 6 + (middle - left) * self._switch
+        panel.draw_pill(knob_left, y - 24, knob_left + (middle - left) - 12, y + 24,
+                        panel.HONEY, panel.TIMBER_LIGHT, 2)
+        for name, centre, active in (("Windowed", (left + middle) / 2, not is_full),
+                                     ("Fullscreen", (middle + right) / 2, is_full)):
+            colour = panel.INK if active else (150, 128, 104)
+            text = self._text(("switch", name), name, 22, colour,
+                              anchor_x="center", anchor_y="center")
+            text.position = (centre, y + 1)
+            text.draw()
 
     def draw_behind(self):
         draw_menu_backdrop(self.elapsed)
 
-        # 1. Hand-painted Wooden Settings Board & Bamboo Tracks
+        # Rounded paper panel with a ribbon heading, then the bamboo tracks.
+        panel.draw_panel(*self.PANEL, radius=34, rim_width=5)
+        panel.draw_ribbon(SCREEN_WIDTH / 2, self.PANEL[3] + 6, "Settings", size=32)
         self.static_sprites.draw()
+        self._draw_row_band()
 
-        # 2. Update and draw dynamic knobs & indicator
         music_vol = self.levels[0][1]
+        sound_vol = self.levels[1][1]
         self.coin_sprite.center_x = self.track_left + self.track_width * (music_vol / 100)
         self.coin_sprite.center_y = self.row_y[0]
-
-        sound_vol = self.levels[1][1]
         self.shell_sprite.center_x = self.track_left + self.track_width * (sound_vol / 100)
         self.shell_sprite.center_y = self.row_y[1]
-
         if self.row in (0, 1, 2):
             self.lantern_sprite.visible = True
             bob = math.sin(self.elapsed * 4.0) * 3.5
@@ -190,48 +209,17 @@ class SettingsScene(FrontScene):
             self.lantern_sprite.center_y = self.row_y[self.row] + bob
         else:
             self.lantern_sprite.visible = False
-
         self.dynamic_sprites.draw()
 
-        # 3. Text Labels & Level Numbers
-        arcade.draw_text("Music", 520, self.row_y[0], (45, 30, 20),
-                         font_size=28, anchor_y="center", bold=True)
-        arcade.draw_text(f"{music_vol:>3}", 1410, self.row_y[0], (45, 30, 20),
-                         font_size=26, anchor_y="center", bold=True)
-
-        arcade.draw_text("Sound", 520, self.row_y[1], (45, 30, 20),
-                         font_size=28, anchor_y="center", bold=True)
-        arcade.draw_text(f"{sound_vol:>3}", 1410, self.row_y[1], (45, 30, 20),
-                         font_size=26, anchor_y="center", bold=True)
-
-        # 4. Display Mode (Row 2)
-        disp_y = self.row_y[2]
-        arcade.draw_text("Display", 520, disp_y, (45, 30, 20),
-                         font_size=28, anchor_y="center", bold=True)
-
-        is_full = bool(getattr(self.window, "fullscreen", False))
-        w1_left, w1_bottom, w1_right, w1_top = self.win_btn_rect
-        w2_left, w2_bottom, w2_right, w2_top = self.full_btn_rect
-
-        # Windowed Button
-        w1_bg = (247, 214, 138) if not is_full else (228, 218, 202)
-        w1_border = (140, 98, 55) if not is_full else (175, 160, 140)
-        arcade.draw_lrbt_rectangle_filled(w1_left, w1_right, w1_bottom, w1_top, w1_bg)
-        arcade.draw_lrbt_rectangle_outline(w1_left, w1_right, w1_bottom, w1_top, w1_border, 3 if not is_full else 1)
-        arcade.draw_text("Windowed (720p)", (w1_left + w1_right) / 2, disp_y,
-                         (45, 32, 22) if not is_full else (120, 105, 90),
-                         font_size=20, anchor_x="center", anchor_y="center", bold=True)
-
-        # Fullscreen Button
-        w2_bg = (247, 214, 138) if is_full else (228, 218, 202)
-        w2_border = (140, 98, 55) if is_full else (175, 160, 140)
-        arcade.draw_lrbt_rectangle_filled(w2_left, w2_right, w2_bottom, w2_top, w2_bg)
-        arcade.draw_lrbt_rectangle_outline(w2_left, w2_right, w2_bottom, w2_top, w2_border, 3 if is_full else 1)
-        arcade.draw_text("Fullscreen (F11)", (w2_left + w2_right) / 2, disp_y,
-                         (45, 32, 22) if is_full else (120, 105, 90),
-                         font_size=20, anchor_x="center", anchor_y="center", bold=True)
-
-        # 5. Stylized Amber Back Button
+        for index, name in enumerate(self.ROW_NAMES):
+            colour = (150, 60, 44) if index == self.row else panel.INK
+            text = self._text(("name", index), name, 30, colour, anchor_y="center")
+            text.position = (520, self.row_y[index] + 1)
+            text.draw()
+        self._draw_value(self.row_y[0], music_vol)
+        self._draw_value(self.row_y[1], sound_vol)
+        self._draw_display_switch(self.row_y[2],
+                                  bool(getattr(self.window, "fullscreen", False)))
         self._draw_back_button()
 
     def taken(self, chosen):

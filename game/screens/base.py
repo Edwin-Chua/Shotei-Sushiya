@@ -4,7 +4,7 @@ import arcade
 
 from game.app.session import GameState
 from game.shared.audio import get_island_music, get_click_sound
-from game.shared.widgets.menu import draw_scene_title, draw_footer
+from game.shared.widgets.hints import draw_key_hints
 from game.screens.background import draw_menu_backdrop
 
 
@@ -13,8 +13,8 @@ class FrontScene(arcade.View):
     island BGM, activates the 1920x1080 canvas camera, and forwards events
     to the active menu."""
 
-    TITLE = ""
-    FOOTER = "W/S or mouse to choose - ENTER to select - F11 for Fullscreen"
+    # Drawn as keycap hints, so it must read "KEY action - KEY action - ...".
+    FOOTER = "W/S choose - ENTER select - F11 fullscreen"
 
     def __init__(self, state: GameState = None):
         super().__init__()
@@ -34,8 +34,6 @@ class FrontScene(arcade.View):
 
     def draw_behind(self):
         draw_menu_backdrop(self.elapsed)
-        if self.TITLE:
-            draw_scene_title(self.TITLE)
 
     def on_draw(self):
         self.clear()
@@ -44,7 +42,7 @@ class FrontScene(arcade.View):
             self.draw_behind()
             if self.menu:
                 self.menu.draw()
-            draw_footer(self.FOOTER)
+            draw_key_hints(self.FOOTER)
 
     def taken(self, chosen):
         """Called when a menu button is selected."""

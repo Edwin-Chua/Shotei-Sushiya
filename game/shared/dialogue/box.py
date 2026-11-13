@@ -42,13 +42,6 @@ class DialogueBox:
     TEXT_PAD = 48
     OPTION_WIDTH = 300
     OPTION_HEIGHT = 52
-    # Menu colours. Also borrowed by game.shared.widgets.menu and the guide
-    # screen, so they stay as they were; the box itself uses the style below.
-    PAPER = (250, 246, 232)
-    SHADE = (214, 202, 176)
-    INK = (52, 40, 32)
-    PICKED = (247, 214, 138)
-
     # The box's own look: rounded timber-and-paper panel, warm brown ink,
     # and a coloured name tab per speaker.
     TEXT_INK = (74, 50, 36)
@@ -164,11 +157,6 @@ class DialogueBox:
         """Whether the whole line is on screen."""
         return self.revealed >= len(self.text)
 
-    @property
-    def shown(self):
-        """The part of the line that has arrived so far."""
-        return self.text[:int(self.revealed)]
-
     def skip(self):
         """Put the rest of the line up at once, for the player who has read
         ahead. No blips for the letters jumped over: a line's worth of them
@@ -222,11 +210,9 @@ class DialogueBox:
         self._speaker_text.draw()
 
     def _draw_more(self):
-        """A bobbing arrow beside an Enter key: the line is done."""
+        """A bobbing arrow: the line is done."""
         bob = abs(math.sin(self.elapsed * 4.0)) * 6
         x, y = self.RIGHT - 56, self.BOTTOM + 36
-        width = panel.keycap_width("Enter", 15)
-        panel.draw_keycap(x - width - 22, y, "Enter", 15, 28)
         arcade.draw_triangle_filled(x - 13, y + 9 - bob, x + 13, y + 9 - bob,
                                     x, y - 9 - bob, panel.TIMBER)
         arcade.draw_triangle_filled(x - 8, y + 6 - bob, x + 8, y + 6 - bob,

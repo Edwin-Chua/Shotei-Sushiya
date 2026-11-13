@@ -28,22 +28,25 @@ SEAL_EMBLEM = (128, 24, 30)
 SEAL_SHINE = (220, 92, 80)
 POSTMARK = (96, 84, 100)
 
-_texture = None
+_textures = {}
 
 
-def letter_paper(width, height):
-    """The cached paper texture, sized for a width x height sheet."""
-    global _texture
-    if _texture is None:
-        _texture = arcade.Texture(_paint(width, height), hash="letter-paper")
-    return _texture
+def letter_paper(width, height, keepsakes=True):
+    """The cached paper texture for a width x height sheet. `keepsakes` adds
+    the postage stamp and wax seal (the family letter); without them it is
+    plain decorated paper (the archipelago map)."""
+    key = (width, height, keepsakes)
+    if key not in _textures:
+        _textures[key] = arcade.Texture(_paint(width, height, keepsakes),
+                                        hash=f"letter-paper-{key}")
+    return _textures[key]
 
 
 def _seal_centre_low(w, h):
     return 40, h - 36
 
 
-def _paint(width, height):
+def _paint(width, height, keepsakes=True):
     w, h = width // PIXEL, height // PIXEL
     rng = np.random.default_rng(11)
     yy, xx = np.mgrid[0:h, 0:w]
@@ -69,8 +72,9 @@ def _paint(width, height):
     img = np.dstack([np.clip(rgb, 0, 255), alpha]).astype(np.uint8)
     _border(img, 7)
     _sprig(img, 9, 10)
-    _stamp(img, w - 44, 9)
-    _seal(img, *_seal_centre_low(w, h))
+    if keepsakes:
+        _stamp(img, w - 44, 9)
+        _seal(img, *_seal_centre_low(w, h))
     image = Image.fromarray(img)
     return image.resize((w * PIXEL, h * PIXEL), Image.Resampling.NEAREST)
 

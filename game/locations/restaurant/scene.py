@@ -846,7 +846,7 @@ class Scene1RestaurantScene(GameplayScene):
         left = 26 - (1 - ease) * 80
         top = SCREEN_HEIGHT - 24
         width = max(380, self._objective_label.content_width + 120)
-        height = 86
+        height = 100
         panel.draw_panel(left, top - height, left + width, top, radius=20,
                          rim_width=3)
         badge_x, badge_y = left + 44, top - height / 2
@@ -855,9 +855,9 @@ class Scene1RestaurantScene(GameplayScene):
         arcade.draw_circle_filled(badge_x, badge_y, 17, panel.CORAL)
         arcade.draw_text("!", badge_x, badge_y + 1, panel.PAPER, 22, anchor_x="center",
                          anchor_y="center", bold=True, font_name=game_font())
-        self._objective_heading.position = (left + 80, top - 30)
+        self._objective_heading.position = (left + 80, top - 31)
         self._objective_heading.draw()
-        self._objective_label.position = (left + 80, top - 60)
+        self._objective_label.position = (left + 80, top - 65)
         self._objective_label.draw()
 
     def _draw_lanterns(self):

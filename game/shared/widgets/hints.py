@@ -15,6 +15,7 @@ from game.shared.text import label
 from game.shared.widgets import panel
 
 KEY_NAMES = {"ESCAPE": "Esc", "ESC": "Esc", "SPACE": "Space", "ENTER": "Enter",
+             "MOUSE": "Mouse",
              "TAB/I": "Tab / I", "TAB": "Tab", "SHIFT": "Shift"}
 DEV_KEY = re.compile(r"^F([1-9]|10)\b")
 KEY_TOKEN = re.compile(r"^[A-Z0-9/+]+$")

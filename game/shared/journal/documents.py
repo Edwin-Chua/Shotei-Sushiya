@@ -85,11 +85,6 @@ class DocumentPopup:
         MENU: "Ingredient Checklist",
     }
 
-    SEA = (86, 170, 190)
-    SEA_DARK = (62, 140, 164)
-    SAND = (232, 208, 150)
-    GRASS = (120, 168, 84)
-
     def __init__(self, kind, state):
         if kind not in KINDS:
             raise ValueError(f"unknown document kind: {kind!r}")
@@ -133,8 +128,8 @@ class DocumentPopup:
 
         arcade.draw_lrbt_rectangle_filled(left + 10, right + 10, bottom - 12,
                                           top - 12, (10, 16, 24, 150))
-        if self.kind == LETTER:
-            arcade.draw_texture_rect(letter_paper(width, height),
+        if self.kind in (LETTER, MAP):
+            arcade.draw_texture_rect(letter_paper(width, height, self.kind == LETTER),
                                      arcade.LRBT(left, right, bottom, top),
                                      pixelated=True)
         else:
@@ -149,7 +144,7 @@ class DocumentPopup:
             for fraction in (0.33, 0.66):
                 y = bottom + (top - bottom) * fraction
                 arcade.draw_line(left, y, right, y, (150, 125, 90, crease), 2)
-        if self.kind != LETTER:
+        if self.kind not in (LETTER, MAP):
             arcade.draw_lrbt_rectangle_outline(left + 10, right - 10, bottom + 10,
                                                top - 10, (180, 150, 120, 150), 2)
 
@@ -159,11 +154,13 @@ class DocumentPopup:
         if self.kind == LETTER:
             self._draw_letter(left, right, bottom, top, alpha)
             return
-        self._draw_title(cx, top, alpha)
         if self.kind == MAP:
+            self._draw_fancy_title(MAP, cx, top - 64, top - 86, alpha)
             self._draw_map(cx, cy, width, height, alpha)
-        else:
-            self._draw_menu(cx, cy, width, height, alpha)
+            self._draw_hint(cx, bottom, alpha)
+            return
+        self._draw_title(cx, top, alpha)
+        self._draw_menu(cx, cy, width, height, alpha)
         self._draw_hint(cx, bottom, alpha)
 
     @staticmethod
@@ -191,6 +188,18 @@ class DocumentPopup:
     LETTER_INK = (58, 36, 26)
     LETTER_ACCENT = (150, 52, 44)
 
+    def _draw_fancy_title(self, kind, cx, title_y, rule_y, alpha):
+        """The letter-paper heading: red title over a rule with a diamond."""
+        accent = self._ink(alpha, self.LETTER_ACCENT)
+        _draw_text(self.TITLES[kind], cx, title_y, accent, font_size=32, anchor_x="center")
+        for side in (-1, 1):
+            arcade.draw_line(cx + side * 26, rule_y, cx + side * 190, rule_y,
+                             self._ink(alpha, (196, 158, 110)), 3)
+            arcade.draw_circle_filled(cx + side * 204, rule_y, 4,
+                                      self._ink(alpha, (214, 120, 146)))
+        arcade.draw_polygon_filled([(cx, rule_y + 10), (cx + 10, rule_y),
+                                    (cx, rule_y - 10), (cx - 10, rule_y)], accent)
+
     def _draw_letter(self, left, right, bottom, top, alpha):
         """Pixel-art paper (letter_art.py) with the message set in the game's
         pixel font: title, greeting, body, and a signed closing."""
@@ -199,16 +208,7 @@ class DocumentPopup:
         ink = self._ink(alpha, self.LETTER_INK)
         accent = self._ink(alpha, self.LETTER_ACCENT)
 
-        _draw_text(self.TITLES[LETTER], cx, top - 82, accent, font_size=32,
-                         anchor_x="center", font_name=font)
-        rule_y = top - 104
-        for side in (-1, 1):
-            arcade.draw_line(cx + side * 26, rule_y, cx + side * 190, rule_y,
-                             self._ink(alpha, (196, 158, 110)), 3)
-            arcade.draw_circle_filled(cx + side * 204, rule_y, 4,
-                                      self._ink(alpha, (214, 120, 146)))
-        arcade.draw_polygon_filled([(cx, rule_y + 10), (cx + 10, rule_y),
-                                    (cx, rule_y - 10), (cx - 10, rule_y)], accent)
+        self._draw_fancy_title(LETTER, cx, top - 82, top - 104, alpha)
 
         greeting, _, body = LETTER_TEXT.partition(", ")
         body = body[:1].upper() + body[1:]
@@ -238,80 +238,20 @@ class DocumentPopup:
                     arcade.draw_lrbt_rectangle_filled(px, px + cell, py, py + cell, colour)
 
     # -- the map --------------------------------------------------------------
-    def _draw_island(self, x, y, w, h, label, alpha, note=None, highlight=False,
-                     pulse=0.0):
-        arcade.draw_ellipse_filled(x, y, w + 26, h + 20,
-                                   (255, 255, 255, int(alpha * 0.45)))
-        arcade.draw_ellipse_filled(x, y, w, h, (*self.SAND, alpha))
-        arcade.draw_ellipse_filled(x, y + 4, w * 0.78, h * 0.72,
-                                   (*self.GRASS, alpha))
-        if highlight:
-            arcade.draw_ellipse_outline(x, y, w + 40 + pulse, h + 32 + pulse * 0.6,
-                                        (247, 214, 138, alpha), 5)
-        _draw_text(label, x, y - h / 2 - 34, self._ink(alpha), font_size=20,
-                         anchor_x="center", bold=True)
-        if note:
-            _draw_text(note, x, y - h / 2 - 60,
-                             self._ink(alpha, (150, 60, 50)), font_size=15,
-                             anchor_x="center", bold=True)
-
-    _map_art = None         # cached texture; False once a load has failed
+    _map_art = None         # cached texture
 
     @classmethod
     def _map_texture(cls):
-        """The painted map, loaded on first use. None if the file is missing,
-        in which case the procedural map below is drawn instead."""
+        """The painted map (assets/backgrounds/archipelago_map.png), loaded on
+        first use - loading needs a GL context, so never at import time."""
         if cls._map_art is None:
-            try:
-                cls._map_art = arcade.load_texture(ARCHIPELAGO_MAP)
-            except (FileNotFoundError, OSError) as error:
-                print(f"Archipelago map art unavailable ({error}); drawing the plain map.")
-                cls._map_art = False
-        return cls._map_art or None
+            cls._map_art = arcade.load_texture(ARCHIPELAGO_MAP)
+        return cls._map_art
 
     def _draw_map(self, cx, cy, width, height, alpha):
         inner_w, inner_h = width - 120, height - 190
         left, bottom = cx - inner_w / 2, cy - inner_h / 2 - 20
-        texture = self._map_texture()
-        if texture is not None:
-            self._draw_map_art(texture, left, bottom, inner_w, inner_h, alpha)
-            return
-        arcade.draw_lrbt_rectangle_filled(left, left + inner_w, bottom,
-                                          bottom + inner_h, (*self.SEA, alpha))
-        arcade.draw_lrbt_rectangle_outline(left, left + inner_w, bottom,
-                                           bottom + inner_h, (90, 60, 40, alpha), 5)
-        # Faint wave marks.
-        for i in range(14):
-            wx = left + 60 + (i * 83) % (inner_w - 120)
-            wy = bottom + 40 + (i * 57) % (inner_h - 80)
-            arcade.draw_line(wx, wy, wx + 30, wy, (*self.SEA_DARK, alpha), 3)
-
-        home = (cx - 20, bottom + inner_h * 0.26)
-        fishing = (cx - inner_w * 0.28, bottom + inner_h * 0.70)
-        farming = (cx + inner_w * 0.28, bottom + inner_h * 0.66)
-
-        # The route home -> Momoshima, dotted.
-        steps = 14
-        for i in range(1, steps):
-            f = i / steps
-            px = home[0] + (fishing[0] - home[0]) * f
-            py = home[1] + (fishing[1] - home[1]) * f + math.sin(f * math.pi) * 36
-            arcade.draw_circle_filled(px, py, 5, (150, 60, 50, alpha))
-
-        pulse = math.sin(self.age * 4.0) * 6.0
-        self._draw_island(*home, 230, 110, "Shotei Sushiya (Home)", alpha)
-        self._draw_island(*fishing, 250, 130, "Momoshima Fishing Island", alpha,
-                          note="NEXT DESTINATION", highlight=True, pulse=pulse)
-        self._draw_island(*farming, 250, 130, "Farming Island", alpha,
-                          note="Later")
-        # "You are here" pin over the home island.
-        arcade.draw_triangle_filled(home[0] - 12, home[1] + 70, home[0] + 12,
-                                    home[1] + 70, home[0], home[1] + 44,
-                                    (190, 50, 46, alpha))
-        arcade.draw_circle_filled(home[0], home[1] + 78, 12, (190, 50, 46, alpha))
-        _draw_text("You are here", home[0], home[1] + 100,
-                         self._ink(alpha, (150, 60, 50)), font_size=15,
-                         anchor_x="center", bold=True)
+        self._draw_map_art(self._map_texture(), left, bottom, inner_w, inner_h, alpha)
 
     MAP_LABELS = {          # island -> (name, note or None, highlighted)
         "home": ("Shotei Sushiya (Home)", None, False),
@@ -324,8 +264,18 @@ class DocumentPopup:
         it from MAP_ISLANDS so they always line up with the artwork."""
         arcade.draw_texture_rect(texture, arcade.LBWH(left, bottom, inner_w, inner_h),
                                  alpha=alpha)
-        arcade.draw_lrbt_rectangle_outline(left, left + inner_w, bottom,
-                                           bottom + inner_h, (90, 60, 40, alpha), 5)
+        # A timber frame with a cream inner line and small corner brackets.
+        right, top = left + inner_w, bottom + inner_h
+        arcade.draw_lrbt_rectangle_outline(left - 4, right + 4, bottom - 4, top + 4,
+                                           (92, 58, 36, alpha), 8)
+        arcade.draw_lrbt_rectangle_outline(left + 3, right - 3, bottom + 3, top - 3,
+                                           (255, 246, 226, int(alpha * 0.55)), 2)
+        for x, y, sx, sy in ((left, bottom, 1, 1), (right, bottom, -1, 1),
+                             (left, top, 1, -1), (right, top, -1, -1)):
+            arcade.draw_line(x - sx * 8, y - sy * 8, x + sx * 26, y - sy * 8,
+                             (214, 170, 96, alpha), 4)
+            arcade.draw_line(x - sx * 8, y - sy * 8, x - sx * 8, y + sy * 26,
+                             (214, 170, 96, alpha), 4)
 
         def place(name):
             fx, fy, fw, fh, label_y = MAP_ISLANDS[name]

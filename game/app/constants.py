@@ -67,17 +67,13 @@ SCREEN_HEIGHT = 1080  # Standard 16:9 Full HD
 WINDOW_WIDTH = 1280
 WINDOW_HEIGHT = 720
 SCREEN_TITLE = "Shōtei Sushiya"
-FPS = 60
 TEX_SCALE = 6
 
 # =============================================
 # 3. COLOR PALETTE TOKENS - doc's named tokens (RGB Tuples)
 # =============================================
 WOOD_DARK = (58, 38, 24)
-INK_COLOR = (24, 20, 16)
 PARCHMENT_BG = (250, 246, 232)
-WHITE = (255, 255, 255)
-BLACK = (0, 0, 0)
 
 # =============================================
 # 4. COLOR PALETTE TOKENS - prototype's own palette (scene2/run.py)

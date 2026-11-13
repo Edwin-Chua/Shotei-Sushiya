@@ -1,0 +1,98 @@
+# Shōtei Sushiya
+
+An interactive dining adventure built with [Python Arcade](https://api.arcade.academy/)
+and Pillow, for the CT029-3-2 Imaging and Special Effects group assignment (APU 2026).
+
+Shōtei runs a little restaurant on a tranquil island. A postman arrives by boat with a
+letter from her family, a map, and an ingredient checklist. She island-hops across the
+fishing island and the farm, then returns to her kitchen to cook a feast.
+
+**Current state:** the title screens and the restaurant opening (Scene 1) are playable.
+The farm (Scene 3) is playable through a developer launcher. Fishing (Scene 2) and the
+kitchen (Scene 4) are not finished yet. See
+[docs/project_structure.md](docs/project_structure.md#3-current-implementation-status).
+
+## Requirements
+
+- **Python 3.11, 3.12 or 3.13.** Python 3.14 is not supported (`pyproject.toml` pins
+  `>=3.11, <3.14`).
+- A desktop with working OpenGL, and audio output.
+- Dependencies: `arcade`, `pillow`, `numpy`.
+
+## Setup and run
+
+Run everything from the repository root. Pick **one** of the two ways below.
+
+### Option A: uv (uses `pyproject.toml` and `uv.lock`)
+
+```powershell
+uv sync
+uv run main.py
+```
+
+`uv sync` creates `.venv` and installs the locked versions. If you have an older `.venv`
+built on a different Python version, uv rebuilds it automatically.
+
+### Option B: pip (uses `requirements.txt`)
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python main.py
+```
+
+> `requirements.txt` is a full `pip freeze`. The game itself only imports `arcade`,
+> `pillow` and `numpy`, so the other packages in it are not needed to play.
+
+## Run the farm directly
+
+The farm is not yet reachable through the normal story flow. Launch it directly:
+
+```powershell
+python -m dev.run_farm          # or: uv run python -m dev.run_farm
+python run_farm.py              # older shortcut, same thing
+```
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| `W` `A` `S` `D` | Walk |
+| `Space` | Hop |
+| Hold `E` | Interact (talk, open doors, use stations) |
+| `Q` | Toggle fishing rod (where enabled) |
+| `M` | Open the map (restaurant, after the delivery) |
+| `Tab` / `I` | Open the ingredient checklist (restaurant, after the delivery) |
+| `Esc` | Close the current popup, or open the pause menu |
+| `F11` / `Alt+Enter` | Toggle fullscreen |
+| `F1` | Show the terrain mask (restaurant and farm, debugging) |
+| `F4` | Collider editor (restaurant and farm, development) |
+
+## Tests and checks
+
+```powershell
+python -m unittest discover -s tests -v    # or: uv run python -m unittest discover -s tests -v
+python tools/check_gameplay.py             # cross-screen navigation (needs a desktop/OpenGL)
+python tools/check_about.py                # About screen (needs a desktop/OpenGL)
+```
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| `main.py` | Normal game launcher |
+| `game/app/` | Window, navigation, shared session (`GameState`), constants |
+| `game/screens/` | Title, character select, settings, guide, About |
+| `game/locations/` | One package per scene: `restaurant`, `fishing`, `farm`, `kitchen` |
+| `game/shared/` | Reusable player, dialogue, pause, journal, world and widget code |
+| `dev/` | Farm launcher and the collider editor |
+| `tools/` | Command-line checks and asset utilities |
+| `assets/` | Art, audio, fonts and saved level data |
+| `docs/` | Architecture guide, gameplay notes, Scene 1 requirements |
+
+## More documentation
+
+- [Project structure and team ownership](docs/project_structure.md)
+- [Gameplay and artwork implementation notes](docs/gameplay_mechanics.md)
+- [Scene 1 requirements](docs/Scene1_Req.md)

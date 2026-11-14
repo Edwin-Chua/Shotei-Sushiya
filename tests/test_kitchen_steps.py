@@ -1,7 +1,9 @@
-"""The kama's rules: water, heat and rest scoring."""
+"""The station rules: the kama's water, heat and rest, and the hangiri's
+split, vinegar and fan."""
 
 import unittest
 
+from game.locations.kitchen.stations import hangiri_rules as h
 from game.locations.kitchen.stations import kama_rules as k
 
 
@@ -120,6 +122,122 @@ class RestTest(unittest.TestCase):
         self.assertTrue(rest.tempting)
         rest.update(1.5)
         self.assertFalse(rest.tempting)
+
+
+def fan_strokes(fan, count, gap, first="left"):
+    """`count` strokes, alternating keys, `gap` seconds apart."""
+    key = first
+    for index in range(count):
+        if index:
+            fan.update(gap)
+        fan.stroke(key)
+        key = "right" if key == "left" else "left"
+
+
+class SplitTest(unittest.TestCase):
+    def test_spill_only_above_the_threshold(self):
+        self.assertFalse(h.is_spill(1600))
+        self.assertTrue(h.is_spill(1601))
+
+    def test_full_container_refuses(self):
+        split = h.SplitCounter()
+        self.assertEqual([split.drop("hangiri") for _ in range(4)], [True, True, True, False])
+        self.assertEqual(split.counts["hangiri"], 3)
+        self.assertFalse(split.done)
+        split.drop("ohitsu")
+        split.drop("ohitsu")
+        self.assertFalse(split.drop("ohitsu"))
+        self.assertTrue(split.done)
+
+    def test_score_by_spills(self):
+        stars = []
+        split = h.SplitCounter()
+        for _ in range(4):
+            stars.append(split.score())
+            split.spill()
+        self.assertEqual(stars, [3, 2, 2, 1])
+
+
+class VinegarTest(unittest.TestCase):
+    def test_scores_at_the_edges(self):
+        self.assertEqual(h.vinegar_stars(45), 3)
+        self.assertEqual(h.vinegar_stars(60), 3)
+        self.assertEqual(h.vinegar_stars(44.9), 2)
+        self.assertEqual(h.vinegar_stars(35), 2)
+        self.assertEqual(h.vinegar_stars(34.9), 1)
+        self.assertEqual(h.vinegar_stars(70), 2)
+        self.assertEqual(h.vinegar_stars(70.1), 1)
+
+    def test_pouring_rises_and_stops_at_full(self):
+        gauge = h.VinegarGauge()
+        gauge.update(1.0)
+        self.assertEqual(gauge.level, 0.0)
+        gauge.pouring = True
+        gauge.update(1.5)
+        self.assertAlmostEqual(gauge.level, 45.0)
+        gauge.update(10.0)
+        self.assertTrue(gauge.full)
+        self.assertEqual(gauge.score(), 1)
+
+
+class FanTest(unittest.TestCase):
+    def test_temperature_after_strokes(self):
+        fan = h.FanCooling()
+        fan_strokes(fan, 10, 0.3)
+        self.assertAlmostEqual(fan.temp, 70 - 10 * 1.6)
+        self.assertEqual((fan.strokes, fan.gaps, fan.steady), (10, 9, 9))
+
+    def test_the_same_key_twice_does_not_count(self):
+        fan = h.FanCooling()
+        self.assertEqual(fan.stroke("left"), "stroke")
+        fan.update(0.3)
+        self.assertIsNone(fan.stroke("left"))
+        self.assertEqual(fan.strokes, 1)
+        self.assertEqual(fan.stroke("right"), "steady")
+
+    def test_frantic_strokes_cool_faster_and_are_not_steady(self):
+        fan = h.FanCooling()
+        fan.stroke("left")
+        fan.update(0.1)
+        self.assertEqual(fan.stroke("right"), "frantic")
+        self.assertAlmostEqual(fan.temp, 70 - 1.6 - 3.2)
+        self.assertEqual((fan.frantic, fan.gloss), (1, 0.0))
+
+    def test_never_colder_than_the_room(self):
+        fan = h.FanCooling()
+        fan_strokes(fan, 40, 0.1)
+        self.assertEqual(fan.temp, h.ROOM_TEMP)
+
+    def test_steady_fanning_into_the_band_gets_three(self):
+        fan = h.FanCooling()
+        fan_strokes(fan, 22, 0.35)          # 70 - 22 * 1.6 = 34.8
+        self.assertTrue(fan.in_band)
+        self.assertEqual(fan.gloss, 1.0)
+        self.assertEqual(fan.score(), 3)
+
+    def test_in_band_but_uneven_gets_two(self):
+        fan = h.FanCooling()
+        fan_strokes(fan, 22, 0.6)           # too slow to count as steady
+        self.assertTrue(fan.in_band)
+        self.assertEqual(fan.score(), 2)
+
+    def test_near_the_band_gets_two_and_far_gets_one(self):
+        for temp, stars in ((27.0, 2), (26.9, 1), (41.0, 2), (41.1, 1), (70.0, 1)):
+            fan = h.FanCooling()
+            fan.temp = temp
+            self.assertEqual(fan.score(), stars, temp)
+
+    def test_ends_on_its_own(self):
+        fan = h.FanCooling()
+        fan.update(15.0)
+        self.assertTrue(fan.done)
+        self.assertIsNone(fan.stroke("left"))
+
+    def test_step_stars_round_half_up(self):
+        self.assertEqual(h.season_stars(3, 2), 3)
+        self.assertEqual(h.season_stars(2, 1), 2)
+        self.assertEqual(h.season_stars(3, 1), 2)
+        self.assertEqual(h.season_stars(1, 1), 1)
 
 
 if __name__ == "__main__":

@@ -34,6 +34,11 @@ STATION_ANCHORS = {
     "stove_gyudon": (1345, 790),  # second burner from the left
     "stove_fried": (1512, 790),   # fourth burner
 }
+# The opening of the front hangiri tub, inside its rim, where the seasoned
+# rice shows once the hangiri visit is done: (middle x, middle y, half width,
+# half height), and how far below the rim the rice lies.
+HANGIRI_OPENING = (743, 686, 41, 25)
+HANGIRI_RICE_DEPTH = 7
 STAND_SPOTS = {
     "kama": (875, 585),
     "hangiri": (650, 575),        # on the grey mat in front of the platform

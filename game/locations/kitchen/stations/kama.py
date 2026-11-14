@@ -177,7 +177,7 @@ class KamaPot:
     def update(self, dt):
         self.fire.update(dt, self.flame)
 
-    def draw(self, effects=True):
+    def draw(self, effects=True, knob=True):
         body, lid = kama_textures()
         # Both pictures are drawn with their middles here, which puts the
         # middle of the mouth on (x, y).
@@ -198,7 +198,8 @@ class KamaPot:
             arcade.draw_texture_rect(lid, arcade.XYWH(centre_x + self.lid_side + shake_x,
                                                       centre_y + self.lid_lift + shake_y,
                                                       lid.width, lid.height), pixelated=True)
-        self._draw_knob()
+        if knob:
+            self._draw_knob()
 
     def _draw_contents(self):
         """Rice and water inside the painted opening, turning glossy white as
@@ -447,20 +448,21 @@ class PourStep(KamaStep):
             draw_rice_heap(scoop_x, scoop_y, scoop)
 
 
-def draw_rice_heap(x, y, scoop):
-    """A heap of raw rice in the bowl of the scoop drawn at (x, y)."""
+def draw_rice_heap(x, y, scoop, rice=RAW_RICE, grain=RAW_GRAIN, size=1.0):
+    """A heap of rice in the bowl of the scoop drawn at (x, y): raw by
+    default, or any colour (cooked rice is white)."""
     bowl_x = x + SCOOP_BOWL[0] * scoop.width
     bowl_y = y + SCOOP_BOWL[1] * scoop.height
-    width, height = scoop.width * 0.42, scoop.height * 0.30
-    arcade.draw_ellipse_filled(bowl_x, bowl_y, width, height, RAW_RICE, tilt_angle=SCOOP_TILT)
-    arcade.draw_ellipse_outline(bowl_x, bowl_y, width, height, RAW_GRAIN, 2,
+    width, height = scoop.width * 0.42 * size, scoop.height * 0.30 * size
+    arcade.draw_ellipse_filled(bowl_x, bowl_y, width, height, rice, tilt_angle=SCOOP_TILT)
+    arcade.draw_ellipse_outline(bowl_x, bowl_y, width, height, grain, 2,
                                 tilt_angle=SCOOP_TILT)
     turn = math.radians(SCOOP_TILT)     # clockwise, the way arcade tilts the ellipse
     for spot_x, spot_y in GRAIN_SPOTS[:12]:
         dx, dy = spot_x * width / 2, spot_y * height / 2
         gx = bowl_x + dx * math.cos(turn) + dy * math.sin(turn)
         gy = bowl_y - dx * math.sin(turn) + dy * math.cos(turn)
-        arcade.draw_lrbt_rectangle_filled(gx - 2, gx + 2, gy - 1, gy + 1, RAW_GRAIN)
+        arcade.draw_lrbt_rectangle_filled(gx - 2, gx + 2, gy - 1, gy + 1, grain)
 
 
 def draw_knuckle_gauge(context, level):

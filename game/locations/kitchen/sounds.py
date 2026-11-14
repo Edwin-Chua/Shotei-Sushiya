@@ -35,6 +35,8 @@ ONE_SHOTS = {
     "lid_rattle": (1.2, CLICK_SFX, 1.6, None),
     "steam_hiss": (1.2, WATER_SFX, 1.8, 0.6),
     "wood_thunk": (1.4, CLICK_SFX, 0.5, None),
+    "rice_scoop": (1.8, CLICK_SFX, 0.8, None),     # a quiet file, so pushed up
+    "fan_whoosh": (1.0, None, 1.0, None),
 }
 # The kitchen's own files that run longer than their moment, cut after s.
 OWN_CUTS = {
@@ -63,21 +65,23 @@ def find(name):
     return None
 
 
-def play(name):
-    """Play a one-shot sound once."""
-    loudness, stand_in, speed, cut = ONE_SHOTS[name]
+def play(name, speed=1.0):
+    """Play a one-shot sound once. `speed` above 1 plays it faster and
+    higher, as a quicker fan stroke does."""
+    loudness, stand_in, stand_in_speed, cut = ONE_SHOTS[name]
     if name not in _one_shots:
         own = find(name)
         if own is not None:
-            _one_shots[name] = (SoundEffect(own, 0), OWN_CUTS.get(name))
+            _one_shots[name] = (SoundEffect(own, 0), OWN_CUTS.get(name), 1.0)
         elif stand_in is not None:
-            _one_shots[name] = (SoundEffect(stand_in, 0, speed=speed), cut)
+            _one_shots[name] = (SoundEffect(stand_in, 0), cut, stand_in_speed)
         else:
-            _one_shots[name] = (None, None)
-    effect, stop_after = _one_shots[name]
+            _one_shots[name] = (None, None, 1.0)
+    effect, stop_after, base_speed = _one_shots[name]
     if effect is None:
         return
     effect.volume = round(get_click_sound().volume * loudness * SFX_GAIN)
+    effect.speed = base_speed * speed
     effect.play(stop_after=stop_after)
 
 

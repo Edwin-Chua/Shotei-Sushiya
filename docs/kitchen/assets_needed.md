@@ -177,9 +177,9 @@ Attach `assets/items/kitchen/kama.png`, `assets/items/kitchen/ohitsu.png` and `a
 | RT-KAMA-LID | `assets/items/kitchen/kama_lid.png` | ✅ |
 | RT-RICE-RAW | `assets/items/kitchen/kama_rice_raw.png` | optional |
 | RT-RICE-COOKED | `assets/items/kitchen/kama_rice_cooked.png` | optional |
-| RT-SHAMOJI | `assets/items/kitchen/shamoji.png` | ☐ |
+| RT-SHAMOJI | `assets/items/kitchen/shamoji.png` | not needed (`rice_scoop.png` doubles as the paddle) |
 | RT-UCHIWA | `assets/items/kitchen/uchiwa.png` | ✅ |
-| RT-VINEGAR | `assets/items/kitchen/vinegar_bottle.png` | ✅ |
+| RT-VINEGAR | `assets/items/kitchen/vinegar_bottle.png` | ✅ (its glass neck has a painted checkerboard and there is a soft shadow under it; optional touch-up) |
 | RT-OHITSU-OPEN | `assets/items/kitchen/ohitsu_open.png` | ✅ |
 | RT-OHITSU-LID | `assets/items/kitchen/ohitsu_lid.png` | ✅ |
 
@@ -295,7 +295,7 @@ The particle sheet is committed as a real asset. The depth pieces are re-cut fro
 | --- | --- | :-: |
 | Backdrops | BG-RICE, BG-COUNTER, BG-STOVE | 3 / 3 |
 | Characters | CH-MUM, CH-DAD, FX-EMOTES | 0 / 3 |
-| Rice tools | RT-KAMA-OPEN, RT-KAMA-LID, RT-RICE-RAW, RT-RICE-COOKED, RT-SHAMOJI, RT-UCHIWA, RT-VINEGAR, RT-OHITSU-OPEN, RT-OHITSU-LID | 6 / 9 (raw and cooked rice optional; RT-SHAMOJI still wanted) |
+| Rice tools | RT-KAMA-OPEN, RT-KAMA-LID, RT-RICE-RAW, RT-RICE-COOKED, RT-SHAMOJI, RT-UCHIWA, RT-VINEGAR, RT-OHITSU-OPEN, RT-OHITSU-LID | 6 / 6 (raw and cooked rice optional; RT-SHAMOJI not needed) |
 | Kama controls | UI-KNOB, UI-FINGER | 1 / 1 (UI-KNOB not needed) |
 | Fish | FI-SALMON, FI-RED, FI-WHITE, FI-KNIFE | 0 / 4 |
 | Gyudon | GY-PAN, GY-BEEF, GY-SAUCE, GY-SHELL, GY-BOWL, GY-BOWL-RICE | 0 / 6 |

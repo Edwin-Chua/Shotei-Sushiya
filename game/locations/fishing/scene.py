@@ -419,6 +419,7 @@ class FishIslandScene(GameplayScene):
         look for it: the rainbow ones as mythical_fish (Captain Hook's price),
         the rest as sushi_fish."""
         was_mythical = self.met_mythical
+        species = getattr(self.met, "name", None)   # for the checklist's fish
         self.met = None
         self.met_mythical = False
         back_to_the_captain = False
@@ -431,7 +432,7 @@ class FishIslandScene(GameplayScene):
                 back_to_the_captain = (self.state.captain_met
                                        and not self.state.captain_unlocked)
             else:
-                self.state.inventory.sushi_fish += 1
+                self.state.inventory.add_fish(species)   # sushi_fish +1, by kind too
             self.held_mythical = was_mythical
             if back_to_the_captain:
                 self._hold_up_catch()     # for as long as the line is up

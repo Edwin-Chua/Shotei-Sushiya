@@ -12,8 +12,8 @@
 > - **White tuna.** Its four lines show one at a time, each with its own 2.5 s ring, rather than all four timers at once.
 > - **Trail.** It is drawn with Pillow into a picture a quarter of the panel's size and shown four times bigger with crisp pixels and additive light, like the gas fire's texture. There is no separate pixel layer.
 > - **Knife.** It replaces the mouse pointer while slicing (the pointer is hidden, and shown again on pause, at the end of the step and on leaving).
-> - **Art.** The whole fish, the blocks and the knife are placeholders drawn with Pillow until `salmon_whole`, `red_tuna_whole`, `white_tuna_whole`, `salmon_block`, `red_tuna_block`, `white_tuna_block` and `knife` exist (prompts #11–17 in `assets_needed.md`). Once the whole fish are in, `HEAD_CUT` and `TAIL_CUT` in `counter_rules.py` may need moving to each picture's gills and tail.
-> - **Not finished yet.** `CounterStation.completes = False`: the visit ends after slicing, the scene shows "Sashimi sliced!" and does not finish the station, so the counter stays open and re-opening restarts the slicing. The slice step itself uses up the fish (`Pantry.consume("slice")`: `sushi_fish −3`, `sashimi_slices = 3`). `check_phase_03` puts the practice station back at the counter so the whole evening's order can still be checked.
+> - **Art.** The whole fish, the blocks and the knife show as black boxes (the art module's stand-in) until `salmon_whole`, `red_tuna_whole`, `white_tuna_whole`, `salmon_block`, `red_tuna_block`, `white_tuna_block` and `knife` exist (prompts #11–17 in `assets_needed.md`). Once the whole fish are in, `HEAD_CUT` and `TAIL_CUT` in `counter_rules.py` may need moving to each picture's gills and tail.
+> - **Fish used at the slice.** The slice step itself uses up the fish (`Pantry.consume("slice")`: `sushi_fish −3`, `sashimi_slices = 3`). Until Phase 09 added the moulding, a visit ended after slicing without finishing the station; that stop-gap is gone now.
 
 **Requirement IDs:** S4-F12, S4-G01 (slice row), S4-G07, S4-V04, S4-V05, S4-V07, S4-A04, S4-T05.
 

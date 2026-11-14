@@ -4,10 +4,13 @@
 
 **Depends on:** Phases 01–08.
 
-> **Left over from Phase 08 — undo these when the counter completes:**
-> - `CounterStation.completes = False` in `stations/counter.py`: remove it, so closing the visit finishes the station again. The scene's "Sashimi sliced!" toast in `_close_panel` then never shows and can go.
-> - The slice step already calls `Pantry.consume("slice")` (`sushi_fish −3`, `sashimi_slices = 3`), but `progress.USES["counter"]` still takes `sushi_fish` too. Change it to take nothing, so the counter's own consume only sets `sashimi_slices = 0` and adds the nigiri; update `test_a_full_evening_uses_everything_and_makes_three_dishes` to consume `"slice"` before `"counter"`.
-> - `check_phase_03` uses `practice_at(scene, "counter")` because the real counter could not finish; once it can, decide whether it keeps the practice station (it is rushed with F8 either way).
+> **As built (2026-11-14).**
+> - **Phase 08's stop-gaps are undone.** The counter finishes normally again (the `completes` flag and the "Sashimi sliced!" toast are gone). The fish are used at the slice (`Pantry.consume("slice")`), so the counter's own consume takes nothing and only sets `sashimi_slices = 0` and adds the nigiri. `check_phase_03` plays the real counter again (rushed with F8).
+> - **Files.** `MouldStep` is in `stations/counter.py`; `ApproachRing` and `MouldScore` are in `stations/counter_rules.py`, tested in `tests/test_kitchen_steps.py`.
+> - **Input timing.** The step keeps its own clock, moved on in each update; a press adds the time since that update (`time.perf_counter`, at most 1/30 s), so it is judged at the moment it happened, not at the next frame. A press right on a window's edge counts.
+> - **Layout.** The tub of sushi rice sits at the back left (the "Rice ready!" icon), the rice ball in the middle of the painted board, the three plates of slices in their row from the slice step (moved a little lower), and the geta behind them on the right. Only the slices of the fish in hand can be dragged; they glow, and let go away from the rice they go back to their plate.
+> - **Platter.** The geta and the three nigiri are put together with Pillow (`nigiri_platter`) for the dish banner and for the pass on the map (`layout.PASS_DISHES`, between the knife and the plates), where it glints now and then. The geta is a black box until `sushi_geta.png` exists (prompt #18 in `assets_needed.md`).
+> - **Not done here.** J1 is still the shared collected chime (Phase 17).
 
 **Requirement IDs:** S4-F13, S4-G01 (mould row), S4-G07, S4-V04, S4-V07, S4-V16, S4-A04, S4-T05.
 

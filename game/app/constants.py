@@ -121,6 +121,10 @@ FISHERMEN = {
 DEFAULT_FISHERMAN = "male"
 FISH_SHEET = os.path.join(str(ITEMS_DIR), "fish", "fish.jpeg")
 
+# Captain Hook, who stands on the fishing island's jetty: one painting of him
+# in profile, on a checkerboard - see game/locations/fishing/captain.py.
+CAPTAIN_SHEET = os.path.join(str(CHARACTERS_DIR), "captain", "captain_hook.png")
+
 # The two places: the island he fishes from, and where a fish is met face
 # to face once it is on the line.
 FISHING_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "island.jpeg")

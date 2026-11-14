@@ -31,7 +31,7 @@ from game.locations.kitchen.scene import KitchenScene
 from game.locations.kitchen.stations import base as station_base
 from game.locations.kitchen.stations import kama_rules
 from game.locations.kitchen.stations.demo import ClickTargetStep, PracticeStation
-from game.locations.kitchen.stations.counter import SliceStep
+from game.locations.kitchen.stations.counter import BOARD, SLOTS, MouldStep, SliceStep
 from game.locations.kitchen.stations.hangiri import SeasonStep
 from game.locations.kitchen.stations.kama import SCOOP_REST, HeatStep, RestStep
 from game.locations.kitchen import scoring
@@ -310,9 +310,7 @@ def play_station(scene, name):
 def check_phase_03(window):
     state = seeded_state("female")
     state.inventory.eggs = 0
-    # The real counter only finishes once its moulding step exists, so the
-    # practice station stands in there for the whole evening's order.
-    scene = practice_at(KitchenScene(state), "counter")
+    scene = KitchenScene(state)
     window.show_view(scene)
     assert state.inventory.eggs == 2, "the pantry top-up did not refill the real inventory"
     assert scene.available_stations() == ["kama"]
@@ -821,12 +819,9 @@ def check_phase_08(window):
     assert result.stars == 3 and result.perfect and result.details["knife_master"], \
         f"clean strokes gave {result.stars} stars, details {result.details}"
     assert result.details["lines"] == [3] * 19 and len(perfects) == 19
-    run_until(scene, lambda: scene.panel is None, 6.0, "the counter to close")
     inventory = scene.state.inventory
-    assert (inventory.sushi_fish, inventory.sashimi_slices) == (0, 3)
-    assert not scene.progress.is_done("counter") and "counter" in scene.available_stations(), \
-        "slicing alone should leave the counter open until the moulding exists"
-    assert scene.toast is not None
+    assert (inventory.sushi_fish, inventory.sashimi_slices) == (0, 3), "slicing used no fish"
+    rush_station(scene)
     print(f"  perfect visit: {result.details['lines']}")
 
     # A sloppy visit: three short swipes, wobbly cuts, and slow on the white tuna.
@@ -845,17 +840,103 @@ def check_phase_08(window):
     assert result.details["misses"] == 3 and result.details["lines"][-4:] == [1, 1, 1, 1]
     assert not result.details["knife_master"] and result.stars == 1, \
         f"a sloppy visit gave {result.stars} stars, details {result.details}"
-    run_until(scene, lambda: scene.panel is None, 6.0, "the counter to close")
+    rush_station(scene)
     print(f"  sloppy visit: {result.details['lines']}, {result.details['misses']} misses")
     print("PASS phase 08: each fish is cut from whole to block to slices, clean strokes are all "
           "Perfect with Knife Master, wobbly strokes grade lower, short swipes miss and cost a "
           "star, the white tuna's timers cut for you, F5 off keeps judging without a trail, "
-          "the counter stays open after slicing")
+          "slicing uses up the fish")
+
+
+def rush_station(scene):
+    """Finish whatever is left of the open station with F8."""
+    for _ in range(200):
+        if scene.panel is None:
+            return
+        tap(scene, arcade.key.F8)
+        run(scene, 0.05)
+    raise AssertionError("the station never closed")
+
+
+def press_ring(scene, step, off=0.0, save_as=None):
+    """Wait for the next ring and press SPACE `off` seconds from its beat;
+    with off=None, let it run out."""
+    run_until(scene, lambda: step.stage == step.RING, 3.0, "a ring")
+    ring = step.ring
+    if save_as:
+        run_until(scene, lambda: ring.closed(step.clock) >= 0.6, 2.0, "the ring to close in")
+        save(scene, save_as)
+    if off is None:
+        run_until(scene, lambda: step.stage != step.RING, 3.0, "the ring to run out")
+        return
+    run_until(scene, lambda: step.clock >= ring.beat + off - STEP / 2, 3.0, "the beat")
+    tap(scene, arcade.key.SPACE)
+
+
+def top_with_slices(scene, step):
+    """Drag the slices of the fish in hand onto the rice ball."""
+    run_until(scene, lambda: step.stage == step.TOP, 3.0, "the topping")
+    drag(scene, step.context.at(*SLOTS[step.piece]), step.context.at(*BOARD), steps=20)
+    run_until(scene, lambda: step.stage in (step.POP, step.DONE), 3.0,
+              "the nigiri to reach the geta")
+
+
+def check_phase_09(window):
+    # A perfect visit: clean cuts, every press on the beat.
+    scene, panel = open_counter(window, "female")
+    perfects = []
+    scene.events.subscribe(kitchen_events.PERFECT,
+                           lambda **data: perfects.append(data) if data.get("kind") == "press" else None)
+    step = panel.current
+    for _ in range(3):
+        cut_block(scene, step)
+    mould = wait_for_step(scene, panel, MouldStep)
+    for piece in range(3):
+        press_ring(scene, mould, 0.0, save_as="09_mould_ring.png" if piece == 0 else None)
+        press_ring(scene, mould, 0.0)
+        top_with_slices(scene, mould)
+    assert mould.stage == mould.DONE and mould.on_geta == ["salmon", "red_tuna", "white_tuna"]
+    run(scene, 0.2)
+    save(scene, "09_nigiri_done.png")
+    run_until(scene, lambda: mould.finished, 2.0, "the moulding to end")
+    assert mould.result.details["presses"] == [3] * 6 and mould.result.stars == 3
+    assert len(perfects) == 6
+    run_until(scene, lambda: scene.panel is None, 6.0, "the counter to close")
+    results = scene.progress.results
+    rice = scoring.rice_quality(results)
+    slice_stars, mould_stars = (r.stars for r in results["counter"])
+    expected = scoring.round_half_up((rice + slice_stars + mould_stars) / 3)
+    assert scene.progress.dish_stars("nigiri") == expected == 3
+    inventory = scene.state.inventory
+    assert (inventory.sashimi_slices, inventory.dish_nigiri_sushi) == (0, 1)
+    run(scene, 3.0)
+    save(scene, "09_map_pass.png")
+    print(f"  perfect visit: rice {rice}, slice {slice_stars}, mould {mould_stars} -> nigiri {expected}")
+
+    # A sloppy moulding: two rings left to run out, two pressed far off, two a bit off.
+    scene, panel = open_counter(window, "male")
+    tap(scene, arcade.key.F8)                       # clean slicing, to keep the sum simple
+    mould = wait_for_step(scene, panel, MouldStep)
+    for first, second in ((None, None), (0.2, -0.25), (0.1, -0.1)):
+        press_ring(scene, mould, first)
+        press_ring(scene, mould, second)
+        top_with_slices(scene, mould)
+    run_until(scene, lambda: mould.finished, 3.0, "the moulding to end")
+    assert mould.result.details["presses"] == [1, 1, 1, 1, 2, 2], mould.result.details
+    assert mould.result.stars == 1
+    run_until(scene, lambda: scene.panel is None, 6.0, "the counter to close")
+    stars = scene.progress.dish_stars("nigiri")
+    assert stars == scoring.round_half_up((3 + 3 + 1) / 3) == 2, stars
+    print(f"  sloppy moulding: presses {mould.result.details['presses']} -> nigiri {stars}")
+    print("PASS phase 09: rings judge presses by their own time, close faster each piece and run "
+          "out into Good, the slices top each ball into nigiri on the geta, the counter "
+          "finishes with the nigiri's stars from rice, slice and mould, the platter waits at "
+          "the pass")
 
 
 CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,
           "04": check_phase_04, "05": check_phase_05, "06": check_phase_06,
-          "07": check_phase_07, "08": check_phase_08}
+          "07": check_phase_07, "08": check_phase_08, "09": check_phase_09}
 
 
 def main(argv=None):

@@ -21,12 +21,41 @@ class Inventory:
     eggs: int = 0               # Collected from the chicken coop
     beef: int = 0               # Reward from the barn keeper
 
+    # Collected by kind, for the ingredient checklist. The combined counts
+    # above (sushi_fish, vegetables) stay what the kitchen cooks from; these
+    # only remember which kinds were brought in. Use add_fish / add_crop.
+    salmon: int = 0
+    red_tuna: int = 0
+    white_tuna: int = 0
+    carrot: int = 0
+    onion: int = 0
+    corn: int = 0
+
     # Scene 4 (Culinary Preparations & Completed Dishes)
     hangiri_cooled_rice: bool = False
     sashimi_slices: int = 0
     dish_nigiri_sushi: int = 0
     dish_gyudon: int = 0
     dish_fried_rice: int = 0
+
+    # Fishing island species (game.locations.fishing.fish.FISH_SPECIES) that
+    # are checklist ingredients, and the field each counts towards.
+    FISH_KINDS = {"salmon": "salmon", "tuna": "red_tuna", "white_tuna": "white_tuna"}
+    CROP_KINDS = ("carrot", "onion", "corn")
+
+    def add_fish(self, species=None):
+        """One fish landed: always a sushi fish, and counted by kind too
+        when it is one of the checklist's fish."""
+        self.sushi_fish += 1
+        kind = self.FISH_KINDS.get(species)
+        if kind:
+            setattr(self, kind, getattr(self, kind) + 1)
+
+    def add_crop(self, key):
+        """A vegetable harvested: counted by kind (the combined `vegetables`
+        count is added by the farm itself)."""
+        if key in self.CROP_KINDS:
+            setattr(self, key, getattr(self, key) + 1)
 
 
 @dataclass
@@ -44,6 +73,7 @@ class GameState:
     island: str = "home"
 
     # Scene 2 & 3 Island Progression
+    captain_met: bool = False       # Heard Captain Hook ask for a Mythical Fish
     captain_unlocked: bool = False  # Traded ticket with Captain Hook
     cattle_cared: bool = False      # Fed and brushed cattle for Barn Keeper
 

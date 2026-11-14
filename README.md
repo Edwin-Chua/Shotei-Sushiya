@@ -9,7 +9,7 @@ fishing island and the farm, then returns to her kitchen to cook a feast.
 
 **Current state:** the title screens and the restaurant opening (Scene 1) are playable,
 and the restaurant's travel map sails to the fishing island (Scene 2), where the
-fishing and catching encounter are playable; Captain Hook's trade is not built yet. The
+fishing, the catching encounter and Captain Hook's trade on the jetty are playable. The
 farm (Scene 3) is playable through a developer launcher. The kitchen (Scene 4) is not
 finished yet. See
 [docs/project_structure.md](docs/project_structure.md#3-current-implementation-status).

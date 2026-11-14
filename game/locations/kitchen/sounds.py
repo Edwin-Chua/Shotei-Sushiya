@@ -29,7 +29,7 @@ PANEL_DUCK = 0.5
 DUCK_SECONDS = 0.3
 # The base volume of an effect whose loudness below is 1.0. A loudness of 1.4
 # plays at 1.4 times this. Volumes stop at 100.
-SFX_BASE = 56
+SFX_BASE = 70
 
 # name: (loudness against the click, stand-in file, stand-in speed, cut after s)
 ONE_SHOTS = {
@@ -41,6 +41,8 @@ ONE_SHOTS = {
     "rice_scoop": (1.8, CLICK_SFX, 0.8, None),     # a quiet file, so pushed up
     "fan_whoosh": (1.0, None, 1.0, None),
     "knife_slice": (1.2, CLICK_SFX, 1.3, None),
+    "rice_press": (1.4, CLICK_SFX, 0.8, None),
+    "plate_place": (1.4, CLICK_SFX, 0.9, None),
 }
 # The kitchen's own files that run longer than their moment, cut after s.
 OWN_CUTS = {

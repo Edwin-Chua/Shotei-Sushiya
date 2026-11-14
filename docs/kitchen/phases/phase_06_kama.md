@@ -3,6 +3,27 @@
 **Goal:** The first real station. Pour rice and water, follow the traditional heat rhyme on the gas knob, then resist lifting the lid while the rice rests. It ends with a glorious steam reveal.
 
 **Depends on:** Phases 01–05.
+
+> **As built (2026-11-13).**
+> - **Rules.** The pure models live in their own file, `stations/kama_rules.py`, so the tests run without arcade. The station is in `stations/kama.py`.
+> - **Art (delivered 2026-11-14).**
+>   - The backdrop has the burner and a brass gas knob painted in. The pot is placed so its bottom rests on the painted grate, and the fire burns along the painted burner ring.
+>   - `kama_open.png` and `kama_lid.png` were drawn in the same frame, so the lid fits the rim when both are drawn at the same spot. The rice, the water and the cooked gloss are still drawn in code inside the painted opening.
+>   - The knob is the painted one. Its painted pointer is covered with the face colour, and a pointer that turns with the flame is drawn in its place.
+>   - The jug, the scoop and the finger beside the water gauge are images; the heap of rice in the scoop is drawn in code. The props stand on the clear worktop right of the burner, the gauge on the left, and the rhyme and its timeline right of the pot.
+>   - What was measured on the pictures (the mouth, the rim, the spout, the bowl, the knuckle line, the knob) is kept as constants at the top of `kama.py`.
+>   - A missing file falls back to the art module's usual named stand-in; the hand-drawn Pillow scoop and jug were removed once the images arrived.
+> - **Pouring.** The jug glides over the pot and tips to pour, so the stream falls straight into the mouth.
+> - **Gas flames.** A "Doom fire" cellular automaton (`fire.py`, pure and tested; drawn by `fx/fire.py`). Its fuel follows the knob, so the flames grow with the flame level and die away in the rest. It replaces the flame particles and the `flame_strip` idea, because effects stay in code.
+> - **Sounds.** `sounds.py` plays them by name from `assets/sound_effect/kitchen/`; all of the kama's own files are in.
+>   - The boil loop's volume follows the boil. The lid rattle is a second loop that starts at three-quarters boil and grows with it.
+>   - `gas_ignite` runs 16 s, so only its first 2.5 s play; each temptation rattle plays the first 0.9 s of the rattle file.
+>   - The star ding is pitched a little higher for each star.
+>   - The kitchen's music (`kitchen_afternoon.mp3`) starts when the scene opens and stops the other scenes' tracks; it pauses while Settings or the Guide is open.
+>
+>   Stand-ins made from the game's own sounds remain for any file that goes missing. Loops stop on step end, pause, leaving the view and closing.
+> - **Events.** New event `boiled_over` (for the Phase 12 sweat emote). `rice_cooked` triggers the bloom flash, and `lid_lifted_early` the toast; both are handled in the scene.
+> - **Earlier checks.** The Phase 02 and 04 checks put the practice station back at the kama, so they still test the framework on its own.
 **Requirement IDs:** S4-F10, S4-G01 (kama rows), S4-G06, S4-V03, S4-V04, S4-V06, S4-V08, S4-A04 (kama sounds), S4-T05.
 
 ## Read first

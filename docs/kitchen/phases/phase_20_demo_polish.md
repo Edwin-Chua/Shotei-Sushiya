@@ -21,7 +21,7 @@
 
 1. **Effect captions** (F2):
    - a small registry where emitters, heat regions, lights, transitions and transformations register a caption and a position while they are active
-   - with F2 on, draw each caption as a small Pixelify label on a dark plate near its source, de-cluttered (one label per source, stacked when they overlap)
+   - with F2 on, draw each caption as a small label in the game font on a dark plate near its source, de-cluttered (one label per source, stacked when they overlap)
    - example captions:
      - "Heat-haze shader"
      - "Pixel steam particles (wind field)"

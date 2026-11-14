@@ -238,7 +238,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 **Assets:**
 - Existing: `kama.png`, `plant/rice.png`.
 - New: `kama_open`, `kama_lid`, the `closeup_rice` backdrop.
-- Nice to have: `rice_scoop`, `water_jug`, `flame_strip`.
+- Nice to have: `rice_scoop`, `water_jug`. The gas flames are simulated in code (a pixel fire), so no flame art is needed.
 
 **Inventory:** `processed_rice −1` when the visit ends.
 
@@ -461,7 +461,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 **Assets:**
 - Existing: `pan.png`, `fried_rice.png`, `egg.png`, and the `carrot`, `onion` and `corn` icons.
 - New, already listed for other stations: `vinegar_bottle`, `bowl_rice`.
-- Nice to have: `wok`, `flame_strip`.
+- Nice to have: `wok`. The burner flames use the same code-simulated pixel fire as the kama.
 
 **Inventory:** `eggs −1`, `vegetables −3`, one plain-rice portion, `dish_fried_rice += 1`.
 
@@ -858,7 +858,7 @@ Transitions take 3.5 s with smoothstep easing. `time_of_day_changed` drives the 
 | Feature | Behaviour |
 | --- | --- |
 | Music | **Afternoon Kitchen** while cooking → **Lantern Evening** from dusk → **Family Feast** from "Itadakimasu!" → existing `main_menu.mp3` for the credits. 2 s crossfades between tracks. |
-| Ducking | Music drops to ×0.7 inside panels and to ×0.3 during the toss, smoothed over 0.3 s |
+| Ducking | Music drops to ×0.5 inside panels and to ×0.3 during the toss, smoothed over 0.3 s, so the quiet close-recorded station effects stay audible |
 | Ambience | Afternoon birdsong and distant waves crossfade into evening crickets, following §12.4 |
 | Loops | Boil, sizzle and flame loops are owned by their stations; their volume follows the state; they stop on exit, pause and leaving the scene |
 | Variation | One-shots get ±4 % random pitch (playback speed); star dings rise ×1.00 / ×1.12 / ×1.26; lantern chimes rise from ×1.0 to ×1.5 |

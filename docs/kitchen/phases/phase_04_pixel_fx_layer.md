@@ -25,7 +25,7 @@
   - `game/shared/particles.py` (the team's circle-based fields — understand them, do not modify them)
   - `game/app/render.py` (canvas camera)
   - `game/shared/widgets/collection.py` (`_pixel_font`)
-  - `game/app/constants.py` (`PIXEL_FONT`)
+  - `game/shared/text.py` (`game_font()`)
 - Arcade 3.3 API: `window.ctx.framebuffer`, `window.ctx.texture(..., filter=...)`, `arcade.SpriteList`, and (optional) `arcade.particles`. Check against the installed version.
 
 ## Tasks
@@ -61,7 +61,7 @@
 5. **Juice** — `game/locations/kitchen/fx/juice.py`
    - **`Shake`:** trauma-based, decaying; read by the world camera as an offset.
    - **`HitStop`:** scales the scene's simulation `dt` to 0 for N ms; `disable()` for rhythm steps.
-   - **`PopText`:** Pixelify Sans; rises 40 px while scaling 0.6 → 1.15 → 1.0, then fades. Colours: Good cream, Great aqua, Perfect gold.
+   - **`PopText`:** the game font (Fredoka); rises 40 px while scaling 0.6 → 1.15 → 1.0, then fades. Colours: Good cream, Great aqua, Perfect gold.
    - **Easing helpers:** `ease_out_back`, `ease_in_out_sine`, `smoothstep`, and `squash(t)` returning (sx, sy).
 6. **Facade** — `game/locations/kitchen/fx/__init__.py`: `KitchenFX`, owned by the scene:
    - `enabled`, plus world and panel particle systems and pixel layers, shake, hit-stop, pop texts

@@ -176,3 +176,32 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - **Fake transparency:** the jug first arrived as a JPG with a checkerboard painted where the transparency should be. It was re-exported as a PNG with real transparency.
 - **Code effects vs generated art:** objects, backgrounds and icons come from generated images; every effect (fire, steam, splashes, glow, shimmer, transitions) is made in code, because the effects themselves are what is being assessed.
 - **Numbers:** water target 62 % (±3 for 3★, ±8 for 2★); pour rate 25 %/s; a key-steered run keeps the flame in band about 92 % of the time; a run that roars at full flame for 2.2 s keeps 89 % in band but boils over, so 3★ becomes 2★.
+
+## Phase 07 — Hangiri visit and Rice Ready (2026-11-14)
+
+- **What was built:** the second rice station. Carry the cooked rice out of the kama on a wooden paddle: three scoops of sushi rice into the hangiri, two of plain rice into the ohitsu. Hurry and the rice falls off. Then season the sushi rice with vinegar and fan it down to skin-warm while the steam blows sideways. "Rice ready!" then opens the three dishes.
+- **The split as a resource mechanic:** as in a real kitchen, the rice is split two ways. Sushi rice is seasoned and fanned in the wooden hangiri; plain rice is kept warm in the lidded ohitsu. The HUD then shows one portion of sushi rice (for the nigiri) and two of plain rice (for the gyudon and the fried rice).
+- **Techniques:**
+  - **Wind-impulse particle field:** each fan stroke adds ±220 px/s of wind to the panel's particle layer, which dies away over about a second. Every steam particle is pushed by it, so the steam visibly blows the way the fan swings: the player's rhythm moves the effect.
+  - **Temperature model and rhythm scoring:**
+    - the rice starts at 70 °C; a stroke cools it by 1.6 °C, a frantic one (under 0.18 s after the last) by 3.2 °C
+    - every gap between strokes is sorted into frantic, normal or steady (0.25–0.5 s)
+    - the share of steady gaps is the rice's gloss
+    - three stars need the skin-warm band (hitohada, 30–38 °C) and at least 70 % steady strokes
+  - **Steam that follows the temperature:** the steam rate is (T − 30) / 40 of its maximum, so the rice visibly stops steaming as it cools.
+  - **Gloss glint:** steady fanning (gloss 0.8 or more) sends a bright band sweeping across the rice, kept inside the mound's oval. It is a reward effect.
+  - **Speed spill:** the paddle's speed is measured every frame and smoothed over 0.05 s. Above 1600 px/s the clump falls off as bouncing grain particles.
+  - **Sound that follows input:** the fan's whoosh plays faster and higher for quicker strokes.
+  - **Procedural pixel rice:** the rice in each tub is generated pixel by pixel. Its surface is the tub's opening sunk below the rim, so the far wall shows above it, and it is clipped to the opening, so the near rim hides its front edge. A darker line where it meets the wall, a shade by the near wall, a highlight and scattered grains make it read as rice. Each scoop raises it towards the rim, and the same generator draws it on the map (in 3 px pixels, like the painting) and in the banner icon.
+  - **Fitting the art:** the openings and depths of the hangiri and the ohitsu were measured on their pictures. The ohitsu lid is scaled to the rim's measured width and lands on it with an ease-out-back bounce.
+- **Effect → brief category:** steam (carry trail, landing puffs, the rice cooling, the wisp under the lid, the rice on the map), particles (spilt grains, vinegar droplets), light (glints on the vinegar stream, the gloss sheen), physics (the wind field), sound (scoop, thunk, hiss, pour, pitched fan whoosh).
+- **Files:**
+  - `game/locations/kitchen/stations/hangiri.py`, `stations/hangiri_rules.py`
+  - `scene.py`, `layout.py`, `sounds.py`, `art.py`, `stations/kama.py` (updated)
+  - `tests/test_kitchen_steps.py`, `tools/check_kitchen.py` (phase 07 check)
+- **Screenshots:** `07_split.png`, `07_fan.png`, `07_rice_ready.png`
+- **Problems and fixes:**
+  - **Overlapping drop areas:** the ohitsu stands just behind the hangiri, so a scoop let go between them matched both. The nearer opening now wins.
+  - **No shamoji image:** the delivered rice scoop already looks like a paddle, so it doubles as the shamoji instead of asking for another image.
+  - **Map rice that looked like a lid:** the first version was a smooth white oval, and it was centred on the tub's back wall rather than its opening, so it covered the rim and read as a white lid. A zoomed crop of the painting showed where the inner rim really is; the rice was then redrawn as pixel art lying below the rim, inside the opening.
+- **Numbers:** a gentle carry (about 720 px/s) never spills; a flick (about 3000 px/s) always does. 22 steady strokes take the rice from 70 °C to 34.8 °C in about 7.4 s. Frantic fanning (0.1 s apart) reaches room temperature in about 3 s.

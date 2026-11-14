@@ -38,6 +38,11 @@ KITCHEN_IMAGES = {
     "rice_scoop": os.path.join(KITCHEN_ITEMS_DIR, "rice_scoop.png"),
     "water_jug": os.path.join(KITCHEN_ITEMS_DIR, "water_jug.png"),
     "finger_gauge": os.path.join(KITCHEN_ITEMS_DIR, "ui", "finger_gauge.png"),
+    # Hangiri close-up. The rice scoop doubles as the paddle (shamoji).
+    "ohitsu_open": os.path.join(KITCHEN_ITEMS_DIR, "ohitsu_open.png"),
+    "ohitsu_lid": os.path.join(KITCHEN_ITEMS_DIR, "ohitsu_lid.png"),
+    "vinegar_bottle": os.path.join(KITCHEN_ITEMS_DIR, "vinegar_bottle.png"),
+    "uchiwa": os.path.join(KITCHEN_ITEMS_DIR, "uchiwa.png"),
     "icon_rice": os.path.join(str(ITEMS_DIR), "plant", "rice.png"),
     "icon_fish": os.path.join(KITCHEN_ITEMS_DIR, "salmon_slices.png"),
     "icon_beef": os.path.join(KITCHEN_ITEMS_DIR, "beef.png"),

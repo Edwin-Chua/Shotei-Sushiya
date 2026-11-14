@@ -30,6 +30,7 @@ from game.locations.kitchen.scene import KitchenScene
 from game.locations.kitchen.stations import base as station_base
 from game.locations.kitchen.stations import kama_rules
 from game.locations.kitchen.stations.demo import ClickTargetStep, PracticeStation
+from game.locations.kitchen.stations.hangiri import SeasonStep
 from game.locations.kitchen.stations.kama import SCOOP_REST, HeatStep, RestStep
 from game.locations.kitchen import scoring
 from tools.check_gameplay import check_pause
@@ -443,8 +444,9 @@ def check_phase_05(window):
           "panel blur and heat shimmer are set, fallback draws without errors")
 
 
-def drag(scene, start, end, steps=8):
-    """Press at start, drag to end a frame at a time, release."""
+def drag(scene, start, end, steps=8, save_as=None):
+    """Press at start, drag to end a frame at a time, release. With
+    `save_as`, a preview is kept halfway."""
     x, y = start
     scene.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
     for index in range(1, steps + 1):
@@ -453,6 +455,8 @@ def drag(scene, start, end, steps=8):
         scene.on_mouse_drag(nx, ny, nx - x, ny - y, arcade.MOUSE_BUTTON_LEFT, 0)
         x, y = nx, ny
         scene.on_update(STEP)
+        if save_as and index == steps // 2:
+            save(scene, save_as)
     scene.on_mouse_release(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
 
 
@@ -608,8 +612,125 @@ def check_phase_06(window):
           "step running, pause stops the water sound")
 
 
+def open_hangiri(window, character):
+    """A new kitchen with the rice cooked, and the hangiri open."""
+    scene = KitchenScene(seeded_state(character))
+    window.show_view(scene)
+    scene.skip_to_stage("hangiri")
+    tap(scene, arcade.key.F7)
+    panel = scene.panel
+    assert panel is not None and panel.title == "Hangiri", "F7 did not open the hangiri"
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the split step")
+    return scene, panel
+
+
+def hangiri_carry(scene, bench, container, steps, save_as=None):
+    """Scoop rice out of the kama and drag it to a container in `steps`
+    frames: 40 is a gentle carry, 3 a reckless one."""
+    target = bench.rice(container, 1.0)[:2]
+    drag(scene, (bench.pot.x, bench.pot.y), target, steps, save_as)
+    run(scene, 0.05)
+
+
+def fan(scene, strokes, gap, save_as=None, effects_off_at=None):
+    """Alternate A and D `strokes` times, `gap` seconds apart."""
+    key = arcade.key.A
+    for index in range(strokes):
+        if index == effects_off_at:
+            tap(scene, arcade.key.F5)
+        tap(scene, key)
+        key = arcade.key.D if key == arcade.key.A else arcade.key.A
+        if index == effects_off_at:
+            assert len(scene.fx.screen) == 0, "effects were made with F5 off"
+        if save_as and index == 8:
+            run(scene, 0.1)
+            assert scene.fx.screen.wind != 0, "fanning made no wind"
+            save(scene, save_as)
+            run(scene, gap - 0.1)
+        else:
+            run(scene, gap)
+    if effects_off_at is not None:
+        tap(scene, arcade.key.F5)
+
+
+def check_phase_07(window):
+    # A perfect visit: gentle carries, vinegar in the zone, a steady fan.
+    scene, panel = open_hangiri(window, "female")
+    seen = []
+    scene.events.subscribe(kitchen_events.RICE_READY, lambda **data: seen.append("rice_ready"))
+    bench, split = panel.bench, panel.current
+    for index in range(3):
+        hangiri_carry(scene, bench, "hangiri", 40, "07_split.png" if index == 2 else None)
+    for _ in range(2):
+        hangiri_carry(scene, bench, "ohitsu", 40)
+    run_until(scene, lambda: split.finished, 2.0, "the split to be judged")
+    assert split.result.stars == 3, f"a gentle split gave {split.result.stars} stars"
+    assert bench.lid_time is not None, "the ohitsu lid never came down"
+
+    season = wait_for_step(scene, panel, SeasonStep)
+    scene.on_key_press(arcade.key.SPACE, 0)
+    run_until(scene, lambda: season.vinegar.level >= 52, 4.0, "the vinegar")
+    scene.on_key_release(arcade.key.SPACE, 0)
+    run_until(scene, lambda: season.phase == season.FAN, 2.0, "the fan")
+    fan(scene, 22, 0.35, save_as="07_fan.png")
+    assert season.fan.in_band, f"22 steady strokes left the rice at {season.fan.temp:.1f} C"
+    tap(scene, arcade.key.SPACE)
+    run_until(scene, lambda: season.finished, 1.0, "the season step to end")
+    assert season.result.stars == 3, f"seasoning gave {season.result.stars} stars"
+    run_until(scene, lambda: scene.panel is None, 6.0, "the hangiri to close")
+    run(scene, 0.5)
+    save(scene, "07_rice_ready.png")
+    assert [r.stars for r in panel.results] == [3, 3]
+    assert seen == ["rice_ready"] and scene.state.inventory.hangiri_cooled_rice
+    assert scene.progress.stage == "dishes" and scene.progress.rice_ready
+    assert set(scene.available_stations()) == {"counter", "stove_gyudon", "stove_fried"}
+    print(f"  perfect visit: vinegar {season.vinegar.level:.0f}%, "
+          f"{season.fan.temp:.1f} C, gloss {season.fan.gloss:.2f}")
+
+    # A sloppy visit: spills, a scoop too many, too much vinegar, frantic fanning.
+    scene, panel = open_hangiri(window, "male")
+    bench, split = panel.bench, panel.current
+    for _ in range(3):
+        hangiri_carry(scene, bench, "hangiri", 3)
+    assert bench.split.spills == 3 and bench.split.counts["hangiri"] == 0, \
+        "fast carries did not spill"
+    for _ in range(4):
+        hangiri_carry(scene, bench, "hangiri", 40)
+    assert bench.split.counts["hangiri"] == 3 and bench.full_note["hangiri"] > 0, \
+        "the full hangiri took a fourth scoop"
+    for _ in range(2):
+        hangiri_carry(scene, bench, "ohitsu", 40)
+    run_until(scene, lambda: split.finished, 2.0, "the split to be judged")
+    assert split.result.stars == 1
+
+    season = wait_for_step(scene, panel, SeasonStep)
+    scene.on_key_press(arcade.key.SPACE, 0)
+    run_until(scene, lambda: season.vinegar.level >= 30, 4.0, "some vinegar")
+    tap(scene, arcade.key.ESCAPE)
+    run(scene, 0.2)
+    effect = season.pour_sound.effect
+    assert effect is None or effect.player is None, "the vinegar kept pouring while paused"
+    tap(scene, arcade.key.ESCAPE)
+    run_until(scene, lambda: season.vinegar.level >= 80, 4.0, "too much vinegar")
+    scene.on_key_release(arcade.key.SPACE, 0)
+    run_until(scene, lambda: season.phase == season.FAN, 2.0, "the fan")
+    fan(scene, 30, 0.1, effects_off_at=10)
+    tap(scene, arcade.key.SPACE)
+    run_until(scene, lambda: season.finished, 1.0, "the season step to end")
+    assert season.fan.frantic > 0 and season.fan.temp < 30, "frantic fanning did not overshoot"
+    assert season.result.stars == 1, f"a sloppy season gave {season.result.stars} stars"
+    run_until(scene, lambda: scene.panel is None, 6.0, "the hangiri to close")
+    print(f"  sloppy visit: {[r.stars for r in panel.results]} "
+          f"({bench.split.spills} spills, vinegar {season.vinegar.level:.0f}%, "
+          f"{season.fan.temp:.1f} C)")
+    print("PASS phase 07: the hangiri scores a perfect and a sloppy visit, fast carries spill, "
+          "a full container refuses, fanning makes wind, frantic fanning overshoots, F5 off "
+          "keeps the step running, pause stops the pour, Rice Ready opens the dishes")
+
+
 CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,
-          "04": check_phase_04, "05": check_phase_05, "06": check_phase_06}
+          "04": check_phase_04, "05": check_phase_05, "06": check_phase_06,
+          "07": check_phase_07}
 
 
 def main(argv=None):

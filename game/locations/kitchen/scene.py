@@ -27,6 +27,7 @@ from game.locations.kitchen.post import PostProcessor
 from game.locations.kitchen.presenter import Presenter
 from game.locations.kitchen.scoring import StepResult
 from game.locations.kitchen.stations.demo import PracticeStation
+from game.locations.kitchen.stations.hangiri import HangiriStation, draw_rice, rice_ready_icon
 from game.locations.kitchen.stations.kama import KamaStation
 from game.shared.interaction import HoldPrompt
 from game.shared.journal.documents import MENU, DocumentPopup
@@ -70,7 +71,7 @@ class KitchenScene(GameplayScene):
     # Which station opens at each spot. The practice station stands in
     # until a spot's real station is built.
     STATIONS = {**{name: PracticeStation for name in layout.STATION_ANCHORS},
-                "kama": KamaStation}
+                "kama": KamaStation, "hangiri": HangiriStation}
 
     # For starting part-way through: the stations finished (with three stars)
     # before each stage.
@@ -139,7 +140,7 @@ class KitchenScene(GameplayScene):
         self.post = PostProcessor(self.window)
         self.screen_camera = WorldCamera(self.window)
         self._mote_timer = 0.0
-        self._kama_steam = 0.0
+        self._rice_steam = 0.0
         self.music = None
         self._duck = 1.0     # music level now, 1 = full, eased down in panels
         self.events.subscribe(ev.STEP_FINISHED, self._on_step_finished)
@@ -241,7 +242,7 @@ class KitchenScene(GameplayScene):
         elif station == "hangiri":
             self.events.emit(ev.RICE_READY)
             if not quiet:
-                self.banner.show(art.prop_texture("hangiri", 140), "Rice", suffix="ready!")
+                self.banner.show(rice_ready_icon(), "Rice", suffix="ready!")
         if self.progress.stage != stage_before:
             self.events.emit(ev.STAGE_CHANGED, stage=self.progress.stage)
 
@@ -302,16 +303,29 @@ class KitchenScene(GameplayScene):
     def _on_lid_lifted_early(self, station):
         self.show_toast("A little hard in the middle...", 2.0)
 
-    def _emit_kama_steam(self, dt):
-        """The cooked rice keeps steaming in its pot until it goes into the
-        hangiri."""
-        if not self.progress.is_done("kama") or self.progress.is_done("hangiri"):
-            return
-        self._kama_steam += dt
-        if self._kama_steam >= 0.35:
-            self._kama_steam = 0.0
+    def _emit_rice_steam(self, dt):
+        """Cooked rice keeps steaming: in the kama until it goes into the
+        hangiri, then in the hangiri while the dishes are being cooked."""
+        if self.progress.rice_ready:
+            if self.progress.stage != pr.DISHES:
+                return
+            x, y, _half_w, half_h = layout.HANGIRI_OPENING
+            y += half_h * 0.3 - layout.HANGIRI_RICE_DEPTH
+        elif self.progress.is_done("kama"):
             x, y = layout.STATION_ANCHORS["kama"]
-            self.fx.world.burst(presets.STEAM, x, y + 30, count=1)
+            y += 30
+        else:
+            return
+        self._rice_steam += dt
+        if self._rice_steam >= 0.35:
+            self._rice_steam = 0.0
+            self.fx.world.burst(presets.STEAM, x, y, count=1)
+
+    def _draw_map_rice(self):
+        """The seasoned rice in the hangiri on the map, once it is ready: in
+        chunky 3 px pixels, like the painting round it."""
+        if self.progress.rice_ready:
+            draw_rice(*layout.HANGIRI_OPENING, layout.HANGIRI_RICE_DEPTH, pixel=3)
 
     def _emit_station_motes(self, dt):
         """Dust drifting up round every station still to do."""
@@ -473,7 +487,7 @@ class KitchenScene(GameplayScene):
         self.character.update_animation(dt)
         self._update_station_prompts(dt)
         self._emit_station_motes(dt)
-        self._emit_kama_steam(dt)
+        self._emit_rice_steam(dt)
 
     def pieces_hiding_player(self):
         """The furniture pieces the player is standing behind right now."""
@@ -531,6 +545,7 @@ class KitchenScene(GameplayScene):
             self.backdrop.draw(self.elapsed)
         else:
             arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, self.FLOOR)
+        self._draw_map_rice()
         if self.panel is None:
             self._draw_station_glows()
         self._draw_player_and_furniture()

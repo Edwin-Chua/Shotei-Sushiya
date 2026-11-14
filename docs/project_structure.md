@@ -100,6 +100,7 @@ Shotei-Sushiya/
 │   │   ├── guide.py
 │   │   ├── about.py
 │   │   ├── sailing.py           # Sailing cutscene between islands
+│   │   ├── doorway.py           # Circle transition through a door (restaurant <-> kitchen)
 │   │   ├── card_art.py          # Pre-painted About and character-select cards (Pillow)
 │   │   ├── showcase.py          # Wood-and-brass frame art, used by the kitchen panels
 │   └── locations/

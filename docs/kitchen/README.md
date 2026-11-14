@@ -32,7 +32,7 @@ Phases build on each other, so do them in order. Each one ends with something yo
 3. **Real session state.** Use the `GameState` passed into the scene. Never create mock inventories or ad-hoc globals for progress the game must keep. Scene-local timers, sprites and particles stay inside the scene.
 4. **Placeholder-first assets.**
    - Every file path goes through the kitchen manifests: `game/locations/kitchen/art.py` for images, `sounds.py` for audio (Phase 17; before that, use the shared `SoundEffect` directly with manifest paths).
-   - A missing image draws a procedural stand-in; a missing sound stays silent.
+   - A missing image shows as a plain black box with its name (`art.stand_in_image`); never draw a stand-in object in code. List the picture with a full prompt in `assets_needed.md` instead. A missing sound stays silent.
    - Never crash on a missing asset. Print one line, as the existing code does.
 5. **Pixel art stays crisp.** Scale with nearest-neighbour (`SpriteList.draw(pixelated=True)`, Pillow `Image.NEAREST`). Never smooth-scale sprites.
 6. **Coordinates.** The canvas is 1920×1080 with y up (Arcade). Painted-map JSON uses image coordinates with y down at the image's reference size and the backdrop's cover-crop; convert the way `game/shared/world/backdrop.py` does.

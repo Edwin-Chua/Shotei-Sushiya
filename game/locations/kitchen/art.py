@@ -55,6 +55,11 @@ KITCHEN_IMAGES = {
     "salmon_slices": os.path.join(KITCHEN_ITEMS_DIR, "salmon_slices.png"),
     "red_tuna_slices": os.path.join(KITCHEN_ITEMS_DIR, "red_tuna_slices.png"),
     "white_tuna_slices": os.path.join(KITCHEN_ITEMS_DIR, "white_tuna_slices.png"),
+    # The nigiri each fish becomes, and the geta board they are served on.
+    "salmon_sushi": os.path.join(KITCHEN_ITEMS_DIR, "salmon_sushi.png"),
+    "red_tuna_sushi": os.path.join(KITCHEN_ITEMS_DIR, "red_tuna_sushi.png"),
+    "white_tuna_sushi": os.path.join(KITCHEN_ITEMS_DIR, "white_tuna_sushi.png"),
+    "sushi_geta": os.path.join(KITCHEN_ITEMS_DIR, "sushi_geta.png"),
     "icon_rice": os.path.join(str(ITEMS_DIR), "plant", "rice.png"),
     "icon_fish": os.path.join(KITCHEN_ITEMS_DIR, "salmon_slices.png"),
     "icon_beef": os.path.join(KITCHEN_ITEMS_DIR, "beef.png"),
@@ -62,9 +67,9 @@ KITCHEN_IMAGES = {
     "icon_veg": os.path.join(str(ITEMS_DIR), "plant", "carrot.png"),
 }
 
-# A stand-in should look like one: a loud checker, not a quiet grey box that
-# could pass for art.
-STAND_IN_FILL = (120, 52, 120, 210)
+# A missing picture is a plain black box with its name on it until the real
+# one is delivered: nobody mistakes it for art.
+STAND_IN_FILL = (0, 0, 0, 255)
 STAND_IN_INK = (255, 236, 196, 255)
 
 _textures = {}
@@ -93,17 +98,11 @@ def _report_missing(name):
 
 
 def stand_in_image(name, size=(96, 96)):
-    """A placeholder: a checker with the asset's name written on it, so a
+    """A placeholder: a black box with the asset's name written on it, so a
     missing file is obvious on screen rather than invisible."""
-    width, height = size
-    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    width, height = (max(1, round(side)) for side in size)
+    image = Image.new("RGBA", (width, height), STAND_IN_FILL)
     draw = ImageDraw.Draw(image)
-    cell = 12
-    for top in range(0, height, cell):
-        for left in range(0, width, cell):
-            if (top // cell + left // cell) % 2 == 0:
-                draw.rectangle((left, top, left + cell - 1, top + cell - 1),
-                               fill=STAND_IN_FILL)
     draw.rectangle((0, 0, width - 1, height - 1), outline=STAND_IN_INK, width=2)
     draw.text((6, max(0, height // 2 - 6)), name[:14], fill=STAND_IN_INK,
               font=ImageFont.load_default())

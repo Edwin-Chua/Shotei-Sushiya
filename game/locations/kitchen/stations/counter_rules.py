@@ -6,6 +6,8 @@
     make_fillet_lines  the cuts that turn a whole fish into a block
     make_lines         the lines across a block, into slices
     SliceScore         the grades, the misses, the stars and the Knife Master badge
+    ApproachRing       a ring closing on a rice ball: press as it touches
+    MouldScore         the six presses of the moulding
 
 Pure Python, no arcade import.
 """
@@ -182,3 +184,51 @@ class SliceScore:
     def knife_master(self):
         """Every line Perfect, and not a single miss."""
         return bool(self.grades) and all(g == 3 for g in self.grades) and self.misses == 0
+
+
+# -- moulding -------------------------------------------------------------------
+RING_SECONDS = (1.2, 1.0, 0.85)     # how long each piece's rings take to close
+# Seconds off the beat for each grade, best first: (limit, stars).
+PRESS_WINDOWS = ((0.06, 3), (0.13, 2))
+LATE_LIMIT = 0.2                    # no press this long after the beat: it scores Good
+
+
+class ApproachRing:
+    """A ring closing onto a rice ball from `start`; it touches the ball
+    `seconds` later. Times are on the step's own clock."""
+
+    def __init__(self, seconds, start=0.0):
+        self.seconds = seconds
+        self.start = start
+        self.beat = start + seconds
+
+    def closed(self, now):
+        """How far the ring has closed, 0 at the start, 1 on the beat."""
+        return (now - self.start) / self.seconds
+
+    def judge(self, press_time):
+        """Stars for a press at `press_time`: early or late alike."""
+        off = abs(press_time - self.beat)
+        for limit, stars in PRESS_WINDOWS:
+            if off <= limit + 1e-9:     # a press right on the edge counts
+                return stars
+        return 1
+
+    def expired(self, now):
+        """No press came in time: the ring scores Good on its own."""
+        return now > self.beat + LATE_LIMIT
+
+
+class MouldScore:
+    """Two presses for each of the three pieces."""
+
+    def __init__(self):
+        self.presses = []
+
+    def press(self, stars):
+        self.presses.append(stars)
+
+    def stars(self):
+        if not self.presses:
+            return 1
+        return round_half_up(sum(self.presses) / len(self.presses))

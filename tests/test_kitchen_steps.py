@@ -323,6 +323,36 @@ class FilletTest(unittest.TestCase):
         self.assertEqual(c.evaluate_swipe(straight, back)[1], "Perfect")
 
 
+class RingTest(unittest.TestCase):
+    def test_windows_either_side_of_the_beat(self):
+        ring = c.ApproachRing(1.0, start=2.0)
+        self.assertEqual(ring.beat, 3.0)
+        for off, stars in ((0.0, 3), (0.06, 3), (-0.06, 3), (0.061, 2), (-0.13, 2),
+                           (0.131, 1), (-0.5, 1)):
+            self.assertEqual(ring.judge(3.0 + off), stars, off)
+
+    def test_times_out_into_good(self):
+        ring = c.ApproachRing(0.85)
+        self.assertFalse(ring.expired(0.85 + c.LATE_LIMIT))
+        self.assertTrue(ring.expired(0.85 + c.LATE_LIMIT + 0.01))
+
+    def test_each_piece_closes_faster(self):
+        self.assertEqual(c.RING_SECONDS, (1.2, 1.0, 0.85))
+        ring = c.ApproachRing(c.RING_SECONDS[1], start=1.0)
+        self.assertAlmostEqual(ring.closed(1.5), 0.5)
+        self.assertAlmostEqual(ring.closed(2.0), 1.0)
+
+    def test_mould_stars_are_the_mean_of_six_presses(self):
+        score = c.MouldScore()
+        for stars in (3, 3, 2, 2, 3, 2):     # 2.5 rounds up
+            score.press(stars)
+        self.assertEqual(score.stars(), 3)
+        low = c.MouldScore()
+        for stars in (1, 1, 2, 1, 1, 2):     # 1.33
+            low.press(stars)
+        self.assertEqual(low.stars(), 1)
+
+
 class SliceScoreTest(unittest.TestCase):
     def test_mean_rounds_half_up(self):
         score = c.SliceScore()

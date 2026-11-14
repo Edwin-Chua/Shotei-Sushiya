@@ -26,7 +26,7 @@ from game.locations.kitchen.panel import PANEL_AREA, PanelView, draw_label
 from game.locations.kitchen.post import PostProcessor
 from game.locations.kitchen.presenter import Presenter
 from game.locations.kitchen.scoring import StepResult
-from game.locations.kitchen.stations.counter import CounterStation
+from game.locations.kitchen.stations.counter import CounterStation, nigiri_platter
 from game.locations.kitchen.stations.demo import PracticeStation
 from game.locations.kitchen.stations.hangiri import HangiriStation, draw_rice, rice_ready_icon
 from game.locations.kitchen.stations.kama import KamaStation
@@ -143,6 +143,7 @@ class KitchenScene(GameplayScene):
         self.screen_camera = WorldCamera(self.window)
         self._mote_timer = 0.0
         self._rice_steam = 0.0
+        self._pass_sparkle = 0.0
         self.music = None
         self._duck = 1.0     # music level now, 1 = full, eased down in panels
         self.events.subscribe(ev.STEP_FINISHED, self._on_step_finished)
@@ -222,16 +223,11 @@ class KitchenScene(GameplayScene):
 
     def _close_panel(self):
         station, results = self.panel.station_id, self.panel.results
-        completes = self.panel.completes
         self.panel.silence()
         self.panel = None
         self.world_camera.amount = 0.0
         self.controls.clear()
-        if completes:
-            self.finish_station(station, results)
-        else:
-            # Only part of the station is built so far: it stays open to replay.
-            self.show_toast("Sashimi sliced!")
+        self.finish_station(station, results)
 
     def finish_station(self, station, results, quiet=False):
         """Record a finished station, use up its ingredients, celebrate, and
@@ -244,14 +240,20 @@ class KitchenScene(GameplayScene):
             stars = self.progress.dish_stars(dish)
             self.events.emit(ev.DISH_COMPLETED, dish=dish, stars=stars)
             if not quiet:
-                self.banner.show(art.prop_texture(DISH_ICONS[dish], 140),
-                                 pr.DISH_NAMES[dish], stars)
+                self.banner.show(self._dish_icon(dish), pr.DISH_NAMES[dish], stars)
         elif station == "hangiri":
             self.events.emit(ev.RICE_READY)
             if not quiet:
                 self.banner.show(rice_ready_icon(), "Rice", suffix="ready!")
         if self.progress.stage != stage_before:
             self.events.emit(ev.STAGE_CHANGED, stage=self.progress.stage)
+
+    @staticmethod
+    def _dish_icon(dish):
+        """The finished dish for its banner: the nigiri as a whole platter."""
+        if dish == "nigiri":
+            return nigiri_platter()
+        return art.prop_texture(DISH_ICONS[dish], 140)
 
     def skip_to_stage(self, name):
         """Start part-way through the evening, with three stars for every
@@ -333,6 +335,26 @@ class KitchenScene(GameplayScene):
         chunky 3 px pixels, like the painting round it."""
         if self.progress.rice_ready:
             draw_rice(*layout.HANGIRI_OPENING, layout.HANGIRI_RICE_DEPTH, pixel=3)
+
+    def _draw_pass_dishes(self):
+        """Finished dishes wait at the pass on the map until they are served."""
+        if self.progress.dish_done("nigiri"):
+            platter = nigiri_platter()
+            x, y = layout.PASS_DISHES["nigiri"]
+            scale = layout.PASS_PLATTER_WIDTH / platter.width
+            arcade.draw_texture_rect(platter, arcade.XYWH(x, y, platter.width * scale,
+                                                          platter.height * scale),
+                                     pixelated=True)
+
+    def _sparkle_pass(self, dt):
+        """A slow glint on the waiting nigiri: sushi is served cool, so no steam."""
+        if not self.progress.dish_done("nigiri"):
+            return
+        self._pass_sparkle += dt
+        if self._pass_sparkle >= 1.2:
+            self._pass_sparkle = 0.0
+            x, y = layout.PASS_DISHES["nigiri"]
+            self.fx.world.burst(presets.GLINTS, x, y + 10, count=1)
 
     def _emit_station_motes(self, dt):
         """Dust drifting up round every station still to do."""
@@ -495,6 +517,7 @@ class KitchenScene(GameplayScene):
         self._update_station_prompts(dt)
         self._emit_station_motes(dt)
         self._emit_rice_steam(dt)
+        self._sparkle_pass(dt)
 
     def pieces_hiding_player(self):
         """The furniture pieces the player is standing behind right now."""
@@ -553,6 +576,7 @@ class KitchenScene(GameplayScene):
         else:
             arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, self.FLOOR)
         self._draw_map_rice()
+        self._draw_pass_dishes()
         if self.panel is None:
             self._draw_station_glows()
         self._draw_player_and_furniture()
@@ -601,6 +625,8 @@ class KitchenScene(GameplayScene):
         self.characters.draw(pixelated=True)
         for piece in hiding:
             piece.draw()
+        if any(piece.name == "counter" for piece in hiding):
+            self._draw_pass_dishes()    # still on the counter, in front of him
 
     def _draw_station_glows(self):
         """A pulsing golden ring and a few sparkles on every station still to

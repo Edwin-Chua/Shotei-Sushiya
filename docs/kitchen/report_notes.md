@@ -228,3 +228,25 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - **Lines moving with the strips:** after a cut the strips slide apart, so the uncut lines are drawn, and judged, where their strip has moved to.
   - **The last cut not opening up:** the strips stopped sliding the moment the block began turning into slices; they now keep sliding while they fade.
 - **Numbers:** clean strokes along every line score 19 Perfects: 9 fillet cuts and 10 slices (Knife Master). Strokes swinging 22 px either side of the line grade Great, 40 px Good. Three short swipes cost a star.
+
+## Phase 09 — Cutting counter: Mould and Nigiri complete (2026-11-14)
+
+- **What was built:** the second half of the counter visit. For each fish a ball of sushi rice pops onto the board. An approach ring closes on it twice; press Space (or click) as it touches the rice. Then drag that fish's slices onto the ball, and it squashes, turns into a nigiri and slides onto the geta. With all three on the board, "Nigiri Sushi complete!" shows the platter, the dish tracker fills in, and the platter waits at the pass on the map.
+- **Techniques:**
+  - **Approach-ring timing:** each ring takes 1.2 s, then 1.0 s, then 0.85 s to close, so the rhythm tightens piece by piece. A press within 0.06 s of the beat is Perfect, within 0.13 s Great, anything else Good; a ring left 0.2 s past the beat scores Good on its own, so the visit never stalls.
+  - **Judging at the moment of input:** the step keeps its own clock, moved on once a frame; a press adds the time since that frame, so it is judged when it happened rather than up to a frame late.
+  - **Squash and stretch:** every press squashes the rice (1.2 wide, 0.8 tall, springing back over 0.15 s) with a puff of grains; the topped piece squashes and stretches as it becomes a nigiri, then slides onto the geta with a soft placing sound.
+  - **Ingredients to dish:** fish to slices (Phase 08), then rice plus slices to nigiri, then three nigiri to a platter composited from the geta and the sushi pictures with Pillow.
+  - **Map state that persists:** the finished platter is drawn at the pass from the evening's progress, glinting now and then (no steam: sushi is served cool), and stays drawn in front of the player even when he walks behind the counter.
+  - **Dish stars:** the nigiri's stars are the rice quality (kama and hangiri), the slice and the mould averaged, rounding halves up.
+- **Effect → brief category:** particles (rice puffs, glints), motion (approach rings, squash and stretch, slides), transformation (rice and slices to nigiri, nigiri to platter), sound (press, placing).
+- **Files:**
+  - `game/locations/kitchen/stations/counter.py` (`MouldStep`, the platter), `stations/counter_rules.py` (`ApproachRing`, `MouldScore`)
+  - `scene.py`, `layout.py`, `progress.py`, `stations/base.py`, `art.py` (updated)
+  - `tests/test_kitchen_steps.py`, `tests/test_kitchen_progress.py`, `tools/check_kitchen.py` (phase 09 check)
+- **Screenshots:** `09_mould_ring.png`, `09_nigiri_done.png`, `09_map_pass.png`
+- **Problems and fixes:**
+  - **Fish used twice:** once the slice step used up the fish, the counter's own consume still took them too. Now the slice takes the fish and the finished counter only turns the slices into the nigiri.
+  - **A press right on the edge:** 3.06 - 3.0 is 0.06000000000000005 in floating point, so a press exactly on the Perfect edge scored Great; the windows now allow a hair's breadth.
+  - **The platter hidden behind the counter:** the counter is re-drawn over the player when he stands behind it, which would cover the platter too, so the platter is drawn again after it.
+- **Numbers:** six presses on the beat give 3 stars; two rings left to run out, two pressed 0.2 s off and two 0.1 s off give 1 star, and with 3-star rice and slicing the nigiri comes out at 2 stars.

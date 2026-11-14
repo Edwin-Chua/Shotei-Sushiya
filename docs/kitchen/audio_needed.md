@@ -2,6 +2,14 @@
 
 The music, ambience and sound effects the kitchen needs, where each file goes, and how to get it. The design reasons are in [proposal.md](proposal.md) §12.6. Visual assets are in [assets_needed.md](assets_needed.md).
 
+## Still to make (2026-11-14)
+
+**Music and ambience (4):** `assets/audio/kitchen_evening.mp3` (M2), `assets/audio/kitchen_feast.mp3` (M3), `assets/audio/kitchen_ambience_afternoon.mp3` (AMB1), `assets/audio/kitchen_ambience_evening.mp3` (AMB2).
+
+**Optional:** `assets/sound_effect/kitchen/footstep_wood.wav` (S01). The shared grass footstep plays until it exists.
+
+Every other sound effect and jingle is delivered, and M1 is in. The checklist at the bottom has the counts.
+
 **How to use this list**
 
 1. Make or download each file. Music has a prompt for an AI music generator; sound effects have search keywords for free libraries (Freesound with the CC0 filter, Pixabay Sound Effects, Mixkit, Kenney).

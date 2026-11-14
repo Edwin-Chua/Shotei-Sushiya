@@ -43,6 +43,15 @@ KITCHEN_IMAGES = {
     "ohitsu_lid": os.path.join(KITCHEN_ITEMS_DIR, "ohitsu_lid.png"),
     "vinegar_bottle": os.path.join(KITCHEN_ITEMS_DIR, "vinegar_bottle.png"),
     "uchiwa": os.path.join(KITCHEN_ITEMS_DIR, "uchiwa.png"),
+    # Counter close-up: the fish blocks to slice, the knife, and the slices
+    # each block turns into.
+    "salmon_block": os.path.join(KITCHEN_ITEMS_DIR, "salmon_block.png"),
+    "red_tuna_block": os.path.join(KITCHEN_ITEMS_DIR, "red_tuna_block.png"),
+    "white_tuna_block": os.path.join(KITCHEN_ITEMS_DIR, "white_tuna_block.png"),
+    "knife": os.path.join(KITCHEN_ITEMS_DIR, "knife.png"),
+    "salmon_slices": os.path.join(KITCHEN_ITEMS_DIR, "salmon_slices.png"),
+    "red_tuna_slices": os.path.join(KITCHEN_ITEMS_DIR, "red_tuna_slices.png"),
+    "white_tuna_slices": os.path.join(KITCHEN_ITEMS_DIR, "white_tuna_slices.png"),
     "icon_rice": os.path.join(str(ITEMS_DIR), "plant", "rice.png"),
     "icon_fish": os.path.join(KITCHEN_ITEMS_DIR, "salmon_slices.png"),
     "icon_beef": os.path.join(KITCHEN_ITEMS_DIR, "beef.png"),

@@ -9,11 +9,12 @@ import arcade
 from game.app.constants import SCREEN_HEIGHT, SCREEN_WIDTH
 from game.locations.kitchen import art, scoring
 from game.locations.kitchen.panel import CREAM, GOLD, draw_label, draw_star
+from game.shared.text import label
+from game.shared.widgets import panel as ui
 
-# The same dark plate as Scene 1's objective, so the HUD feels like one game.
-PLATE = (18, 26, 34, 190)
-EDGE = (150, 170, 186)
-LABEL = (247, 214, 138)
+# A soft dark plate with rounded corners, like the key-hint strip along the
+# bottom of every scene.
+PLATE = (34, 24, 18, 190)
 TEXT = (240, 236, 224)
 
 DISH_ICONS = {"nigiri": "dish_nigiri", "gyudon": "dish_gyudon",
@@ -26,8 +27,7 @@ FLICK_SECONDS = 0.25    # a pantry count jumping when it changes
 
 
 def _plate(left, bottom, right, top):
-    arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, PLATE)
-    arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, EDGE, 2)
+    ui.draw_rounded(left, bottom, right, top, 16, PLATE)
 
 
 def _icon(name, x, y, height, alpha=255):
@@ -44,6 +44,8 @@ class KitchenHud:
         self.slide = 1.0
         self.counts = {}
         self.flicks = {}
+        self._heading = None    # the objective card's text, built on first draw
+        self._text = None
 
     def update(self, dt, objective, inventory):
         if objective != self.objective:
@@ -68,15 +70,28 @@ class KitchenHud:
     def _draw_objective(self):
         if not self.objective:
             return
-        width, height = 760, 84
+        """The same quest card the other scenes show in the top-left corner. It
+        slides in again when the objective changes."""
+        if self._heading is None:
+            self._heading = label("OBJECTIVE", 0, 0, ui.CORAL, 15, anchor_y="center")
+            self._text = label("", 0, 0, ui.INK, 23, anchor_y="center")
+        if self._text.text != self.objective:
+            self._text.text = self.objective
         eased = 1.0 - (1.0 - self.slide) ** 3
-        left = 30 - (width + 40) * (1.0 - eased)
-        top = SCREEN_HEIGHT - 28
-        _plate(left, top - height, left + width, top)
-        draw_label("OBJECTIVE", left + 18, top - 30, LABEL, 14, anchor_x="left",
-                   anchor_y="baseline")
-        draw_label(self.objective, left + 18, top - 64, TEXT, 22, anchor_x="left",
-                   anchor_y="baseline")
+        width = max(380, self._text.content_width + 120)
+        height = 100
+        left = 26 - (1.0 - eased) * 80
+        top = SCREEN_HEIGHT - 24
+        ui.draw_panel(left, top - height, left + width, top, radius=20, rim_width=3)
+        badge_x, badge_y = left + 44, top - height / 2
+        arcade.draw_circle_filled(badge_x, badge_y - 2, 22, (20, 14, 10, 70))
+        arcade.draw_circle_filled(badge_x, badge_y, 21, ui.TIMBER)
+        arcade.draw_circle_filled(badge_x, badge_y, 17, ui.CORAL)
+        draw_label("!", badge_x, badge_y + 1, ui.PAPER, 22)
+        self._heading.position = (left + 80, top - 31)
+        self._heading.draw()
+        self._text.position = (left + 80, top - 65)
+        self._text.draw()
 
     def _draw_dishes(self, progress):
         right, top = SCREEN_WIDTH - 30, SCREEN_HEIGHT - 28

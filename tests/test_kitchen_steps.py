@@ -1,8 +1,11 @@
-"""The station rules: the kama's water, heat and rest, and the hangiri's
-split, vinegar and fan."""
+"""The station rules: the kama's water, heat and rest, the hangiri's split,
+vinegar and fan, and the counter's slicing."""
 
+import math
+import random
 import unittest
 
+from game.locations.kitchen.stations import counter_rules as c
 from game.locations.kitchen.stations import hangiri_rules as h
 from game.locations.kitchen.stations import kama_rules as k
 
@@ -238,6 +241,108 @@ class FanTest(unittest.TestCase):
         self.assertEqual(h.season_stars(2, 1), 2)
         self.assertEqual(h.season_stars(3, 1), 2)
         self.assertEqual(h.season_stars(1, 1), 1)
+
+
+# An upright line from (100, 0) to (100, 200).
+UPRIGHT = c.CutLine((100.0, 0.0), (100.0, 200.0))
+
+
+def stroke(x_at, y_from=-10, y_to=210, step=5):
+    """A stroke down the page with x given by x_at(y)."""
+    return [(x_at(y), y) for y in range(y_from, y_to + 1, step)]
+
+
+class SwipeTest(unittest.TestCase):
+    def test_straight_along_the_line_is_perfect(self):
+        stars, grade, coverage, off = c.evaluate_swipe(stroke(lambda y: 103), UPRIGHT)
+        self.assertEqual((stars, grade), (3, "Perfect"))
+        self.assertEqual(coverage, 1.0)
+        self.assertAlmostEqual(off, 3.0)
+
+    def test_wobbly_strokes_grade_lower(self):
+        great = c.evaluate_swipe(stroke(lambda y: 100 + 18 * math.sin(y / 20)), UPRIGHT)
+        good = c.evaluate_swipe(stroke(lambda y: 100 + 35 * math.sin(y / 20)), UPRIGHT)
+        self.assertEqual(great[1], "Great")
+        self.assertEqual(good[1], "Good")
+
+    def test_far_off_the_line_misses(self):
+        self.assertEqual(c.evaluate_swipe(stroke(lambda y: 140), UPRIGHT)[1], "Miss")
+
+    def test_short_swipe_misses(self):
+        stars, grade, coverage, _off = c.evaluate_swipe(stroke(lambda y: 100, 40, 180), UPRIGHT)
+        self.assertEqual(grade, "Miss")
+        self.assertAlmostEqual(coverage, 0.7)
+
+    def test_direction_does_not_matter(self):
+        down = c.evaluate_swipe(stroke(lambda y: 104), UPRIGHT)
+        up = c.evaluate_swipe(list(reversed(stroke(lambda y: 104))), UPRIGHT)
+        self.assertEqual(down[:2], up[:2])
+        self.assertAlmostEqual(down[3], up[3])
+
+    def test_slow_and_fast_parts_weigh_the_same(self):
+        # Most of the points crowd one end, close to the line; spread evenly,
+        # the far half still pulls the mean away.
+        crowded = [(101, y / 10) for y in range(0, 1000)] + [(120, 120), (120, 210)]
+        self.assertGreater(c.evaluate_swipe(crowded, UPRIGHT)[3], 8.0)
+
+    def test_matches_the_nearest_line(self):
+        lines = [c.CutLine((x, 0.0), (x, 200.0)) for x in (60.0, 100.0, 140.0)]
+        self.assertIs(c.match_line(stroke(lambda y: 135), lines), lines[2])
+        self.assertIs(c.match_line(stroke(lambda y: 90), lines), lines[1])
+        self.assertIsNone(c.match_line([(5, 5)], lines))
+        self.assertIsNone(c.match_line(stroke(lambda y: 90), []))
+
+
+class LinesTest(unittest.TestCase):
+    def test_spacing_tilt_and_overhang(self):
+        lines = c.make_lines((0, 0, 400, 100), 3, random.Random(1))
+        middles = [line.middle[0] for line in lines]
+        self.assertEqual([round(x) for x in middles], [80, 200, 320])
+        for index, line in enumerate(lines):
+            self.assertAlmostEqual(line.start[1], -c.OVERHANG)
+            self.assertAlmostEqual(line.end[1], 100 + c.OVERHANG)
+            dx, dy = line.end[0] - line.start[0], line.end[1] - line.start[1]
+            tilt = math.degrees(math.atan2(dx, dy))
+            self.assertTrue(12 <= abs(tilt) <= 18, tilt)
+            self.assertEqual(tilt > 0, index % 2 == 0)      # leaning one way, then the other
+
+
+class SliceScoreTest(unittest.TestCase):
+    def test_mean_rounds_half_up(self):
+        score = c.SliceScore()
+        for stars in (3, 2, 3, 2):
+            score.cut(stars)
+        self.assertEqual(score.stars(), 3)
+
+    def test_three_misses_cost_a_star(self):
+        score = c.SliceScore()
+        for stars in (3, 3, 3):
+            score.cut(stars)
+        score.miss()
+        score.miss()
+        self.assertEqual(score.stars(), 3)
+        score.miss()
+        self.assertEqual(score.stars(), 2)
+
+    def test_never_below_one(self):
+        score = c.SliceScore()
+        score.cut(1)
+        for _ in range(5):
+            score.miss()
+        self.assertEqual(score.stars(), 1)
+
+    def test_knife_master(self):
+        score = c.SliceScore()
+        for _ in range(10):
+            score.cut(3)
+        self.assertTrue(score.knife_master)
+        score.miss()
+        self.assertFalse(score.knife_master)
+        other = c.SliceScore()
+        other.cut(3)
+        other.cut(2)
+        self.assertFalse(other.knife_master)
+        self.assertFalse(c.SliceScore().knife_master)
 
 
 if __name__ == "__main__":

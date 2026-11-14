@@ -12,6 +12,7 @@ CHECKS.
 
 import argparse
 import json
+import math
 from pathlib import Path
 import sys
 import time
@@ -30,6 +31,7 @@ from game.locations.kitchen.scene import KitchenScene
 from game.locations.kitchen.stations import base as station_base
 from game.locations.kitchen.stations import kama_rules
 from game.locations.kitchen.stations.demo import ClickTargetStep, PracticeStation
+from game.locations.kitchen.stations.counter import SliceStep
 from game.locations.kitchen.stations.hangiri import SeasonStep
 from game.locations.kitchen.stations.kama import SCOOP_REST, HeatStep, RestStep
 from game.locations.kitchen import scoring
@@ -190,11 +192,15 @@ def hold(scene, key, seconds):
     scene.on_key_release(key, 0)
 
 
-def practice_kama(scene):
-    """Put the two-step practice station back at the kama, so the station
-    framework can still be checked on its own."""
-    scene.STATIONS = {**scene.STATIONS, "kama": PracticeStation}
+def practice_at(scene, *names):
+    """Put the two-step practice station back at these spots, so the station
+    framework and the cooking order can still be checked on their own."""
+    scene.STATIONS = {**scene.STATIONS, **{name: PracticeStation for name in names}}
     return scene
+
+
+def practice_kama(scene):
+    return practice_at(scene, "kama")
 
 
 def check_phase_02(window):
@@ -304,7 +310,9 @@ def play_station(scene, name):
 def check_phase_03(window):
     state = seeded_state("female")
     state.inventory.eggs = 0
-    scene = KitchenScene(state)
+    # The real counter only finishes once its moulding step exists, so the
+    # practice station stands in there for the whole evening's order.
+    scene = practice_at(KitchenScene(state), "counter")
     window.show_view(scene)
     assert state.inventory.eggs == 2, "the pantry top-up did not refill the real inventory"
     assert scene.available_stations() == ["kama"]
@@ -728,9 +736,113 @@ def check_phase_07(window):
           "keeps the step running, pause stops the pour, Rice Ready opens the dishes")
 
 
+def swipe(scene, start, end, steps=12, wobble=0.0, save_as=None):
+    """Drag the knife from start to end, a frame per step. `wobble` swings
+    the stroke that many px either side of the straight path."""
+    (x0, y0), (x1, y1) = start, end
+    length = math.dist(start, end) or 1.0
+    side_x, side_y = -(y1 - y0) / length, (x1 - x0) / length
+    path = []
+    for index in range(steps + 1):
+        t = index / steps
+        off = wobble * math.sin(t * math.pi * 3)
+        path.append((x0 + (x1 - x0) * t + side_x * off, y0 + (y1 - y0) * t + side_y * off))
+    x, y = path[0]
+    scene.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    for index, (nx, ny) in enumerate(path[1:], 1):
+        scene.on_mouse_drag(nx, ny, nx - x, ny - y, arcade.MOUSE_BUTTON_LEFT, 0)
+        x, y = nx, ny
+        scene.on_update(STEP)
+        if save_as and index == steps * 2 // 3:
+            save(scene, save_as)
+    scene.on_mouse_release(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    run(scene, 0.05)
+
+
+def cut_block(scene, step, wobble=0.0, short_swipes=0, wait=False, save_as=None):
+    """Cut the block on the board: `short_swipes` misses first, then every
+    line in turn (or, with `wait`, let each line's timer cut it)."""
+    run_until(scene, lambda: step.block is not None and step.block.state == "cutting",
+              2.0, "a block to cut")
+    block = step.block
+    for _ in range(short_swipes):
+        line = block.shown(block.visible_lines()[0])
+        (x0, y0), (x1, y1) = line.start, line.end
+        swipe(scene, (x0 + (x1 - x0) * 0.35, y0 + (y1 - y0) * 0.35),
+              (x0 + (x1 - x0) * 0.65, y0 + (y1 - y0) * 0.65))
+    if wait:
+        run_until(scene, lambda: block.all_cut, 12.0, "the timers to run out")
+    while block.visible_lines():
+        line = block.shown(block.visible_lines()[0])
+        swipe(scene, line.end, line.start, wobble=wobble, save_as=save_as)
+        save_as = None
+    run_until(scene, lambda: step.block is not block, 3.0, "the next block")
+
+
+def open_counter(window, character):
+    """A new kitchen at the dishes, with the cutting counter open."""
+    scene = KitchenScene(seeded_state(character))
+    window.show_view(scene)
+    scene.skip_to_stage("dishes")
+    tap(scene, arcade.key.F7)
+    panel = scene.panel
+    assert panel is not None and panel.station_id == "counter", "F7 did not open the counter"
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the slice step")
+    return scene, panel
+
+
+def check_phase_08(window):
+    # A perfect visit: every line in one clean stroke.
+    scene, panel = open_counter(window, "female")
+    perfects = []
+    scene.events.subscribe(kitchen_events.PERFECT,
+                           lambda **data: perfects.append(data) if data.get("kind") == "cut" else None)
+    step = panel.current
+    assert isinstance(step, SliceStep)
+    cut_block(scene, step, save_as="08_slice_trail.png")
+    cut_block(scene, step)
+    cut_block(scene, step)
+    run_until(scene, lambda: step.block is None, 2.0, "the last slices to land")
+    save(scene, "08_slices_done.png")
+    run_until(scene, lambda: step.finished, 2.0, "the slicing to end")
+    result = step.result
+    assert result.stars == 3 and result.perfect and result.details["knife_master"], \
+        f"clean strokes gave {result.stars} stars, details {result.details}"
+    assert result.details["lines"] == [3] * 10 and len(perfects) == 10
+    run_until(scene, lambda: scene.panel is None, 6.0, "the counter to close")
+    inventory = scene.state.inventory
+    assert (inventory.sushi_fish, inventory.sashimi_slices) == (0, 3)
+    assert not scene.progress.is_done("counter") and "counter" in scene.available_stations(), \
+        "slicing alone should leave the counter open until the moulding exists"
+    assert scene.toast is not None
+    print(f"  perfect visit: {result.details['lines']}")
+
+    # A sloppy visit: three short swipes, wobbly cuts, and slow on the white tuna.
+    scene, panel = open_counter(window, "male")
+    step = panel.current
+    cut_block(scene, step, wobble=22, short_swipes=3)
+    run_until(scene, lambda: step.block is not None and step.block.state == "cutting",
+              2.0, "the red tuna")
+    tap(scene, arcade.key.F5)
+    cut_block(scene, step, wobble=40)
+    assert not step.trail.points, "the knife left a trail with effects off"
+    tap(scene, arcade.key.F5)
+    cut_block(scene, step, wait=True)
+    run_until(scene, lambda: step.finished, 4.0, "the slicing to end")
+    result = step.result
+    assert result.details["misses"] == 3 and result.details["lines"][-4:] == [1, 1, 1, 1]
+    assert not result.details["knife_master"] and result.stars == 1, \
+        f"a sloppy visit gave {result.stars} stars, details {result.details}"
+    run_until(scene, lambda: scene.panel is None, 6.0, "the counter to close")
+    print(f"  sloppy visit: {result.details['lines']}, {result.details['misses']} misses")
+    print("PASS phase 08: clean strokes are all Perfect with Knife Master, wobbly strokes grade "
+          "lower, short swipes miss and cost a star, the white tuna's timers cut for you, "
+          "F5 off keeps judging without a trail, the counter stays open after slicing")
+
+
 CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,
           "04": check_phase_04, "05": check_phase_05, "06": check_phase_06,
-          "07": check_phase_07}
+          "07": check_phase_07, "08": check_phase_08}
 
 
 def main(argv=None):

@@ -3,6 +3,17 @@
 **Goal:** Slice three fish blocks (salmon, red tuna, white tuna) by swiping the mouse along cut lines. The knife leaves a slash trail along the real mouse path, and every cut answers with droplets, a thunk, a shake and, on Perfect, a freeze-frame.
 
 **Depends on:** Phases 01–07.
+
+> **As built (2026-11-14).**
+> - **Files.** The station is `stations/counter.py`, the pure models are in `stations/counter_rules.py` (tested in `tests/test_kitchen_steps.py`), and the slash trail is `fx/trail.py`.
+> - **Swipe judging.** A stroke is resampled every 4 px along its length before it is measured, so a slow part of the stroke does not count more than a quick one. Strokes under 20 px are clicks and are ignored.
+> - **Layout.** The block sits in the middle of the cutting board painted into the backdrop; finished slices line up on the clear worktop to its right (there is no plate picture), not along the bottom.
+> - **White tuna.** Its four lines show one at a time, each with its own 2.5 s ring, rather than all four timers at once.
+> - **Trail.** It is drawn with Pillow into a picture a quarter of the panel's size and shown four times bigger with crisp pixels and additive light, like the gas fire's texture. There is no separate pixel layer.
+> - **Knife.** It replaces the mouse pointer while slicing (the pointer is hidden, and shown again on pause, at the end of the step and on leaving).
+> - **Art.** The fish blocks and the knife are placeholders drawn with Pillow until `salmon_block`, `red_tuna_block`, `white_tuna_block` and `knife` exist (prompts #11–14 in `assets_needed.md`).
+> - **Not finished yet.** `CounterStation.completes = False`: the visit ends after slicing, the scene shows "Sashimi sliced!" and does not finish the station, so the counter stays open and re-opening restarts the slicing. The slice step itself uses up the fish (`Pantry.consume("slice")`: `sushi_fish −3`, `sashimi_slices = 3`). `check_phase_03` puts the practice station back at the counter so the whole evening's order can still be checked.
+
 **Requirement IDs:** S4-F12, S4-G01 (slice row), S4-G07, S4-V04, S4-V05, S4-V07, S4-A04, S4-T05.
 
 ## Read first

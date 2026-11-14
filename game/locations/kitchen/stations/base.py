@@ -158,6 +158,7 @@ class StationPanel:
 
     title = "Station"
     backdrop = "closeup_rice"   # image name in the kitchen art manifest
+    completes = True            # False: closing does not finish the station, so it can be replayed
 
     ZOOM_SECONDS = 0.45         # camera zooming in
     POP_SECONDS = 0.25          # panel popping up after the zoom

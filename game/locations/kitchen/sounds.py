@@ -11,22 +11,25 @@ setting.
 import os
 
 from game.app.constants import AUDIO_DIR, CLICK_SFX, RICE_MILL_SFX, SOUND_EFFECT_DIR, WATER_SFX
-from game.shared.audio import (LoopingSoundEffect, SoundEffect, get_catching_music,
-                               get_click_sound, get_farm_music, get_island_music,
-                               get_music, get_mythical_music)
+from game.shared.audio import (MUSIC_REFERENCE, LoopingSoundEffect, SoundEffect,
+                               get_catching_music, get_farm_music, get_island_music,
+                               get_music, get_mythical_music, music_volume,
+                               sound_scaled)
 
 KITCHEN_SFX_DIR = os.path.join(str(SOUND_EFFECT_DIR), "kitchen")
 KITCHEN_BGM = os.path.join(str(AUDIO_DIR), "kitchen_afternoon.mp3")
 
-# Tune these by ear. The kitchen track plays at this fraction of the Music
-# setting, and dips to PANEL_DUCK of that while a station panel is open, so
-# the quiet effects there are not buried. The dip eases in over DUCK_SECONDS.
-MUSIC_TRIM = 0.6
+# Tune these by ear. Like every other sound in the game, each has a base
+# volume on the 0-100 scale that the Settings sliders then scale.
+# The kitchen track's base volume. While a station panel is open it dips to
+# PANEL_DUCK of that, so the quiet effects there are not buried; the dip
+# eases in over DUCK_SECONDS.
+KITCHEN_BGM_VOLUME = 12
 PANEL_DUCK = 0.5
 DUCK_SECONDS = 0.3
-# Every kitchen effect, loop and star ding is this many times louder than the
-# Sound setting alone would make it. Volumes stop at 100.
-SFX_GAIN = 1.6
+# The base volume of an effect whose loudness below is 1.0. A loudness of 1.4
+# plays at 1.4 times this. Volumes stop at 100.
+SFX_BASE = 56
 
 # name: (loudness against the click, stand-in file, stand-in speed, cut after s)
 ONE_SHOTS = {
@@ -37,6 +40,7 @@ ONE_SHOTS = {
     "wood_thunk": (1.4, CLICK_SFX, 0.5, None),
     "rice_scoop": (1.8, CLICK_SFX, 0.8, None),     # a quiet file, so pushed up
     "fan_whoosh": (1.0, None, 1.0, None),
+    "knife_slice": (1.2, CLICK_SFX, 1.3, None),
 }
 # The kitchen's own files that run longer than their moment, cut after s.
 OWN_CUTS = {
@@ -65,6 +69,12 @@ def find(name):
     return None
 
 
+def sfx_volume(loudness=1.0, amount=1.0):
+    """The volume of a kitchen effect: its loudness times SFX_BASE, scaled by
+    the Sound setting. `amount` (0-1) is how much of full volume to play."""
+    return sound_scaled(SFX_BASE * loudness * amount)
+
+
 def play(name, speed=1.0):
     """Play a one-shot sound once. `speed` above 1 plays it faster and
     higher, as a quicker fan stroke does."""
@@ -80,7 +90,7 @@ def play(name, speed=1.0):
     effect, stop_after, base_speed = _one_shots[name]
     if effect is None:
         return
-    effect.volume = round(get_click_sound().volume * loudness * SFX_GAIN)
+    effect.volume = sfx_volume(loudness)
     effect.speed = base_speed * speed
     effect.play(stop_after=stop_after)
 
@@ -97,8 +107,7 @@ class Loop:
         """Play at `amount` (0-1) of full volume; 0 stops it."""
         if self.effect is None:
             return
-        self.effect.volume = round(get_click_sound().volume * self.loudness
-                                   * SFX_GAIN * amount)
+        self.effect.volume = sfx_volume(self.loudness, amount)
         self.effect.set_active(amount > 0.02)
 
     def stop(self):
@@ -107,14 +116,14 @@ class Loop:
 
 
 def set_music_level(track, duck=1.0):
-    """Put the kitchen track at the Music setting, trimmed, times `duck`
-    (1 = not ducked)."""
-    track.volume = round(get_island_music().volume * MUSIC_TRIM * duck)
+    """Put the kitchen track at its base volume scaled by the Music setting,
+    times `duck` (1 = not ducked)."""
+    track.volume = round(track.base_volume * music_volume() / MUSIC_REFERENCE * duck)
 
 
 def music():
     """The kitchen's own track, at the level the Music setting is at."""
-    track = get_music(KITCHEN_BGM, 0)
+    track = get_music(KITCHEN_BGM, KITCHEN_BGM_VOLUME)
     set_music_level(track)
     return track
 

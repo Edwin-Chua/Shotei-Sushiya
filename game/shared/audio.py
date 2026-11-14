@@ -28,6 +28,8 @@ from game.app.constants import (
     MYTHICAL_BGM_VOLUME,
     FARM_BGM,
     FARM_BGM_VOLUME,
+    FISHING_BGM,
+    FISHING_BGM_VOLUME,
     CLICK_SFX,
     CLICK_SFX_VOLUME,
     COLLECTED_SFX,
@@ -203,6 +205,10 @@ def get_mythical_music():
 
 def get_farm_music():
     return get_music(FARM_BGM, FARM_BGM_VOLUME)
+
+
+def get_fishing_music():
+    return get_music(FISHING_BGM, FISHING_BGM_VOLUME)
 
 
 def encounter_music(mythical):

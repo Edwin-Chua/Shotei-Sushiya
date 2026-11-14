@@ -10,6 +10,7 @@ from game.app.session import GameState
 from game.shared.audio import (
     get_island_music,
     get_farm_music,
+    get_fishing_music,
     get_click_sound,
     get_catching_music,
     get_mythical_music,
@@ -114,7 +115,8 @@ class SettingsScene(FrontScene):
     @staticmethod
     def _set_music(level):
         for track in (get_island_music(), get_catching_music(),
-                      get_mythical_music(), get_farm_music()):
+                      get_mythical_music(), get_farm_music(),
+                      get_fishing_music()):
             track.volume = level
 
     @staticmethod

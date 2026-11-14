@@ -3,6 +3,12 @@
 **Goal:** Finish the counter visit. Press three rice balls on the beat of shrinking approach rings, top them with the matching slices, and plate the nigiri platter. The finished dish appears at the pass on the map.
 
 **Depends on:** Phases 01–08.
+
+> **Left over from Phase 08 — undo these when the counter completes:**
+> - `CounterStation.completes = False` in `stations/counter.py`: remove it, so closing the visit finishes the station again. The scene's "Sashimi sliced!" toast in `_close_panel` then never shows and can go.
+> - The slice step already calls `Pantry.consume("slice")` (`sushi_fish −3`, `sashimi_slices = 3`), but `progress.USES["counter"]` still takes `sushi_fish` too. Change it to take nothing, so the counter's own consume only sets `sashimi_slices = 0` and adds the nigiri; update `test_a_full_evening_uses_everything_and_makes_three_dishes` to consume `"slice"` before `"counter"`.
+> - `check_phase_03` uses `practice_at(scene, "counter")` because the real counter could not finish; once it can, decide whether it keeps the practice station (it is rushed with F8 either way).
+
 **Requirement IDs:** S4-F13, S4-G01 (mould row), S4-G07, S4-V04, S4-V07, S4-V16, S4-A04, S4-T05.
 
 ## Read first

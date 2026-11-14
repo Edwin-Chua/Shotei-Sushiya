@@ -86,6 +86,14 @@ class PantryTests(unittest.TestCase):
         self.assertEqual(added["eggs"], 1)
         self.assertEqual(pr.Pantry(state).top_up(), {})
 
+    def test_slicing_turns_the_fish_into_sashimi(self):
+        state = GameState()
+        pantry = pr.Pantry(state)
+        pantry.top_up()
+        pantry.consume("slice")
+        self.assertEqual((state.inventory.sushi_fish, state.inventory.sashimi_slices), (0, 3))
+        self.assertEqual(state.inventory.dish_nigiri_sushi, 0)
+
     def test_a_full_evening_uses_everything_and_makes_three_dishes(self):
         state = GameState()
         pantry = pr.Pantry(state)

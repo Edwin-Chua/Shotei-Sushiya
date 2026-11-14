@@ -26,6 +26,7 @@ from game.locations.kitchen.panel import PANEL_AREA, PanelView, draw_label
 from game.locations.kitchen.post import PostProcessor
 from game.locations.kitchen.presenter import Presenter
 from game.locations.kitchen.scoring import StepResult
+from game.locations.kitchen.stations.counter import CounterStation
 from game.locations.kitchen.stations.demo import PracticeStation
 from game.locations.kitchen.stations.hangiri import HangiriStation, draw_rice, rice_ready_icon
 from game.locations.kitchen.stations.kama import KamaStation
@@ -34,7 +35,8 @@ from game.shared.journal.documents import MENU, DocumentPopup
 from game.shared.player.art import get_character_art
 from game.shared.player.character import direction_from_vector
 from game.shared.player.controls import CHECKLIST, JUMP
-from game.shared.widgets.menu import draw_footer, draw_readable_text
+from game.shared.widgets.hints import draw_key_hints
+from game.shared.widgets.menu import draw_readable_text
 from game.shared.widgets.sparkle import draw_sparkle
 from game.shared.world.collision import PROP, ColliderLayer
 
@@ -74,7 +76,7 @@ class KitchenScene(GameplayScene):
     # Which station opens at each spot. The practice station stands in
     # until a spot's real station is built.
     STATIONS = {**{name: PracticeStation for name in layout.STATION_ANCHORS},
-                "kama": KamaStation, "hangiri": HangiriStation}
+                "kama": KamaStation, "hangiri": HangiriStation, "counter": CounterStation}
 
     # For starting part-way through: the stations finished (with three stars)
     # before each stage.
@@ -225,11 +227,16 @@ class KitchenScene(GameplayScene):
 
     def _close_panel(self):
         station, results = self.panel.station_id, self.panel.results
+        completes = self.panel.completes
         self.panel.silence()
         self.panel = None
         self.world_camera.amount = 0.0
         self.controls.clear()
-        self.finish_station(station, results)
+        if completes:
+            self.finish_station(station, results)
+        else:
+            # Only part of the station is built so far: it stays open to replay.
+            self.show_toast("Sashimi sliced!")
 
     def finish_station(self, station, results, quiet=False):
         """Record a finished station, use up its ingredients, celebrate, and
@@ -542,7 +549,7 @@ class KitchenScene(GameplayScene):
         with self.window.canvas_camera.activate():
             if self.panel is None:
                 self.hud.draw(self.progress)
-            draw_footer(self.FOOTER)
+            draw_key_hints(self.FOOTER)
             if self.document is not None:
                 self.document.draw()
             self._draw_toast()

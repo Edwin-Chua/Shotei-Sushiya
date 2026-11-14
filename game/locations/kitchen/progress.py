@@ -29,9 +29,11 @@ PANTRY_MINIMUMS = {
     "eggs": 2,
     "vegetables": 3,
 }
-# What each station uses up, and the dish it puts in the inventory.
+# What each station uses up, and the dish it puts in the inventory. "slice"
+# is the counter's first step: it turns the fish into sashimi slices.
 USES = {
     "kama": {"processed_rice": 1},
+    "slice": {"sushi_fish": 3},
     "counter": {"sushi_fish": 3},
     "stove_gyudon": {"beef": 1, "eggs": 1},
     "stove_fried": {"eggs": 1, "vegetables": 3},
@@ -138,6 +140,8 @@ class Pantry:
             setattr(self.inventory, field, max(0, getattr(self.inventory, field) - amount))
         if station == "hangiri":
             self.inventory.hangiri_cooled_rice = True
+        if station == "slice":
+            self.inventory.sashimi_slices = 3
         if station in MAKES:
             field = MAKES[station]
             setattr(self.inventory, field, getattr(self.inventory, field) + 1)

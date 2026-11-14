@@ -14,7 +14,7 @@ from PIL import Image
 from game.app.constants import CLICK_SFX, CLICK_SFX_VOLUME
 from game.locations.kitchen import art, sounds
 from game.locations.kitchen.stations.base import RESULT, RUNNING, SUMMARY
-from game.shared.audio import SoundEffect, get_click_sound
+from game.shared.audio import SoundEffect
 from game.shared.text import game_font
 
 # The frame, and the area inside it the steps play in (left, bottom, right, top).
@@ -319,8 +319,7 @@ class PanelView:
             self._dings = [SoundEffect(own or CLICK_SFX, CLICK_SFX_VOLUME, speed=speed)
                            for speed in DING_SPEEDS]
         ding = self._dings[min(index, len(self._dings) - 1)]
-        ding.volume = round(get_click_sound().volume * self._ding_loudness
-                            * sounds.SFX_GAIN)
+        ding.volume = sounds.sfx_volume(self._ding_loudness)
         ding.play()
 
 

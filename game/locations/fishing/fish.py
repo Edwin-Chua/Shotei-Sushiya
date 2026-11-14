@@ -185,6 +185,27 @@ def _fish_cutout(sheet, opaque, col, row):
     return cut
 
 
+# The catch pose (game/shared/player/art.py, "catch") has a fish hanging from
+# the player's hand down the right-hand edge of the drawing, on both sheets.
+# When the fish held up is a mythical one, it wears the sheen as well.
+HELD_FISH_FROM = 0.7      # the fish hangs in the drawing's right 30%...
+HELD_FISH_BLUE = 15       # ...and is blue-silver: blue over red by this much
+
+
+def held_fish_shine(pose):
+    """The fish in a catch-pose drawing (a PIL image) wearing the rainbow,
+    alone on a clear background the size of the pose, as SHINE_FRAMES
+    textures to be laid over it."""
+    pixels = np.asarray(pose.convert("RGBA"))
+    height, width = pixels.shape[:2]
+    column = np.arange(width)[None, :].repeat(height, axis=0)
+    blue_over_red = pixels[..., 2].astype(np.int16) - pixels[..., 0].astype(np.int16)
+    fish = ((column >= width * HELD_FISH_FROM) & (pixels[..., 3] > 0)
+            & (blue_over_red >= HELD_FISH_BLUE))
+    alone = Image.fromarray(np.where(fish[..., None], pixels, 0).astype(np.uint8))
+    return [arcade.Texture(_shine(alone, n / SHINE_FRAMES)) for n in range(SHINE_FRAMES)]
+
+
 def _fish_sized(cut, size):
     """A cut-out resampled to an exact size.
 

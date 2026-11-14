@@ -15,6 +15,7 @@ from game.app.session import GameState
 from game.app.window import GameWindow
 from game.locations.farm.barn import BarnInteriorScene
 from game.locations.farm.scene import FarmIslandScene
+from game.locations.fishing.captain import DEAL, REQUEST, RETURNING, SPEAKER, TRADED
 from game.locations.fishing.catching import CatchingScene
 from game.locations.fishing.scene import FishIslandScene
 from game.locations.restaurant.scene import Scene1RestaurantScene
@@ -102,6 +103,61 @@ def check_fishing(window, island, out):
     assert tomorrow.state is state and state.day == 2
 
 
+def check_captain(window, island, out):
+    """Scene 2's Captain Hook: the jetty walks out to him, holding E by him
+    gives his request, a Mythical Fish landed afterwards sends the player
+    back to him, and handing it over trades it for the boat ticket."""
+    state = island.state
+    state.inventory.mythical_fish = 0
+    window.show_view(island)
+    captain = island.captain
+    x, y = captain.feet
+    assert not island._can_stand(x, y), "the captain's boots are walkable"
+    # Out along the jetty from its west end, up to him.
+    island.character.place_feet(1420, y + 18)
+    island.on_key_press(arcade.key.D, 0)
+    run_until(window, island, 400, lambda: captain.in_range(*island.character.feet))
+    island.on_key_release(arcade.key.D, 0)
+
+    def hold_e():
+        # A few frames with E up first, as there always are between two
+        # conversations in play: the prompt only re-arms after one, so a key
+        # still held at the end of a conversation does not start the next.
+        for _ in range(3):
+            island.on_update(1 / 60)
+        island.on_key_press(arcade.key.E, 0)
+        run_until(window, island, 120, lambda: island.dialogue is not None)
+        island.on_key_release(arcade.key.E, 0)
+
+    def read_on(text):
+        assert island.dialogue is not None and island.dialogue.text == text, text
+        island.dialogue.skip()
+        island.on_key_press(arcade.key.ENTER, 0)
+
+    hold_e()
+    assert island.dialogue.speaker == SPEAKER
+    island.dialogue.skip()
+    island.on_draw()
+    arcade.get_image().save(out / "captain.png")
+    for line in REQUEST:
+        read_on(line)
+    assert island.dialogue is None and state.captain_met and not state.inventory.boat_ticket
+
+    island.met, island.met_mythical = island.shoal[0], True
+    island.came_back(True)
+    assert window.current_view is island and state.inventory.mythical_fish == 1
+    read_on(RETURNING)
+
+    hold_e()
+    assert island.showing_catch
+    read_on(DEAL)
+    assert state.inventory.boat_ticket and state.captain_unlocked
+    assert state.inventory.mythical_fish == 0 and island.popup.active
+    run_until(window, island, 240, lambda: not island.popup.active)
+    hold_e()
+    read_on(TRADED)
+
+
 def main():
     window = GameWindow()
     try:
@@ -151,6 +207,7 @@ def main():
         assert state.island == "fishing"
         check_pause(window, fishing)
         check_fishing(window, fishing, out)
+        check_captain(window, FishIslandScene(state), out)
 
         state.inventory.eggs = 2
         farm = FarmIslandScene(state)
@@ -174,7 +231,8 @@ def main():
         assert isinstance(window.current_view, TitleScene)
         assert window.current_view.state is state
         print("PASS: title/character/restaurant, modal Escape, pause/settings/guide return, "
-              "documents, fishing island/encounter/inventory/new day, farm/barn, quit to title, "
+              "documents, fishing island/encounter/inventory/new day, Captain Hook's trade, "
+              "farm/barn, quit to title, "
               "shared state, rendering")
     finally:
         window.close()

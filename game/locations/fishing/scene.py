@@ -1,8 +1,8 @@
 """
 [Member 2] Scene 2 - Momoshima Fishing Island.
 
-Reached from the restaurant's departure sign (Scene 1), which hands over the
-shared GameState, or directly with python -m dev.run_fishing.
+Reached by sailing from the restaurant's travel map (Scene 1), which hands
+over the shared GameState, or directly with python -m dev.run_fishing.
 
 Played on the island map, with the shoreline in the picture doing the work
 that hard-coded water and bank lines would: the beach and the pier are where
@@ -29,15 +29,21 @@ What is here (ported from the fishing prototype, run.py):
     animated surf, and splashes from the shared ParticleField.
   - the day's catch: once TARGET_CATCH fish are landed, ENTER starts a new
     day (state.day) on a freshly stocked island.
+  - Captain Hook out on the jetty (game/locations/fishing/captain.py),
+    following the proposal's storyboard: hold E by him for his request for a
+    Mythical Fish, one of which shimmers in a thought bubble over his head;
+    landing one after that says he has been waiting; and handing it over
+    trades it for the boat ticket (state.inventory.boat_ticket,
+    state.captain_unlocked) under a "Boat Ticket Collected!" banner.
 
 What is deliberately NOT here yet (planned in docs/project_structure.md):
-  - Captain Hook and the Mythical Fish -> boat ticket trade, and the boat
-    onward to the farming island.
+  - the boat onward to the farming island.
   - the netting minigame.
 
 Input order: the encounter hand-off (nothing is taken while the "!" and the
-iris run), then the open question, then the pause overlay, then gameplay.
-ESCAPE backs out of a question before it opens the pause overlay.
+iris run) and the collection banner, then the open question or line, then the
+pause overlay, then gameplay. ESCAPE backs out of a question before it opens
+the pause overlay.
 """
 
 import math
@@ -56,19 +62,43 @@ from game.shared.audio import (
     get_island_music,
 )
 from game.shared.dialogue.box import DialogueBox
+from game.shared.dialogue.voice import get_voice
+from game.shared.interaction import HoldPrompt
 from game.shared.particles import ParticleField
 from game.shared.player.art import get_character_art
 from game.shared.player.character import DirectionalCharacter
 from game.shared.player.controls import JUMP, ROD
+from game.shared.widgets.collection import CollectionPopup
 from game.shared.widgets.menu import (
     draw_dithered_ground,
     draw_footer,
     draw_gradient_sky,
     draw_readable_text,
 )
+from game.shared.world.npc import NPC
 from game.locations.fishing.backdrop import get_island_backdrop
+from game.locations.fishing.captain import (
+    DEAL,
+    JETTY_SPOT,
+    REMINDER,
+    REQUEST,
+    RETURNING,
+    SPEAKER,
+    TALK_RADIUS,
+    TICKET,
+    TRADED,
+    VOICE,
+    draw_thought,
+    get_captain_texture,
+    ticket_texture,
+)
 from game.locations.fishing.catching import CatchingScene
-from game.locations.fishing.fish import MYTHICAL_CHANCE, FishArt, get_fish_art
+from game.locations.fishing.fish import (
+    MYTHICAL_CHANCE,
+    FishArt,
+    get_fish_art,
+    held_fish_shine,
+)
 from game.locations.fishing.shapes import draw_cloud, draw_scene_title, draw_sun
 from game.locations.fishing.transitions import Fade, Iris
 from game.locations.fishing.waves import WaveCrests
@@ -77,8 +107,8 @@ from game.locations.fishing.waves import WaveCrests
 class FishIslandScene(GameplayScene):
     """Momoshima: the beach, the pier, and whatever is in the water."""
 
-    FOOTER = ("WASD walk - SPACE hop - Q rod - click the sea from the shore to "
-              "fish - with the rod out, click a fish to hook it - ESCAPE pause")
+    FOOTER = ("WASD walk - SPACE hop - Q rod - Hold E talk - click the sea from the "
+              "shore to fish - with the rod out, click a fish to hook it - ESCAPE pause")
 
     TARGET_CATCH = 1
     SHOAL_SIZE = 8               # enough water for most of the nine species
@@ -112,6 +142,7 @@ class FishIslandScene(GameplayScene):
     PAINTED_WATER_TOP = 300
     PAINTED_BANK_TOP = 372
     PAINTED_START = (150, 340)
+    PAINTED_CAPTAIN_SPOT = (1700, 330)   # no jetty: the far end of the bank
 
     # Space is the hop, so turning in for the night is on ENTER - the key
     # that answers a message box, never wanted at the same moment as a jump.
@@ -137,6 +168,20 @@ class FishIslandScene(GameplayScene):
         self.fish_list = arcade.SpriteList()
         for _ in range(self.SHOAL_SIZE):
             self._spawn_fish()
+
+        # Captain Hook, out on the jetty in front of the boat shed, thinking
+        # about the fish he wants (game/locations/fishing/captain.py).
+        self.captain = NPC(*(JETTY_SPOT if self.island else self.PAINTED_CAPTAIN_SPOT),
+                           name=SPEAKER, voice=VOICE, lines=(),
+                           texture=get_captain_texture(), interact_radius=TALK_RADIUS,
+                           foot_width=30, foot_behind=8, foot_ahead=10)
+        self.captain_prompt = HoldPrompt(label="Hold E to talk")
+        self.thought_fish = next((art for art in self.shoal if art.name == "tuna"),
+                                 self.shoal[0])
+        self.showing_catch = False   # holding the fish up to him: no bubble then
+        self.held_mythical = False   # the fish held up in the catch pose shines
+        self._held_shine = None      # ...in these frames, made the first time
+        self.popup = CollectionPopup()
 
         # Waves. The crests only need somewhere wet to surface, so they run
         # over the painted backdrop too; the foam rolling up the shore is the
@@ -164,6 +209,8 @@ class FishIslandScene(GameplayScene):
         return 0 < x < SCREEN_WIDTH and 40 < y < self.PAINTED_WATER_TOP
 
     def _can_stand(self, x, y):
+        if self.captain.blocks(x, y):
+            return False
         if self.island:
             return self.island.is_land(x, y)
         return (60 < x < SCREEN_WIDTH - 60
@@ -374,16 +421,26 @@ class FishIslandScene(GameplayScene):
         was_mythical = self.met_mythical
         self.met = None
         self.met_mythical = False
+        back_to_the_captain = False
         if caught:
             self.caught_today += 1
             if was_mythical:
                 self.state.inventory.mythical_fish += 1
                 self._restock_mythical()
+                # Returning to the Captain: this is what he asked for.
+                back_to_the_captain = (self.state.captain_met
+                                       and not self.state.captain_unlocked)
             else:
                 self.state.inventory.sushi_fish += 1
-            self.character.hold("catch", self.CATCH_POSE_SECONDS)
+            self.held_mythical = was_mythical
+            if back_to_the_captain:
+                self._hold_up_catch()     # for as long as the line is up
+            else:
+                self.character.hold("catch", self.CATCH_POSE_SECONDS)
         self.arriving = True
         self.window.show_view(self)
+        if back_to_the_captain:
+            self._talk((RETURNING,), speaker=None, then=self._lower_catch)
 
     def _restock_mythical(self):
         """Landing a mythical one puts another somewhere in the sea.
@@ -396,6 +453,82 @@ class FishIslandScene(GameplayScene):
         if len(self.fish_list) >= self.SHOAL_SIZE and ordinary:
             self.fish_list.remove(random.choice(ordinary))
         self._spawn_fish(mythical=True)
+
+    # -- Captain Hook ---------------------------------------------------------
+    def _talk(self, lines, then=None, speaker=SPEAKER):
+        """Put `lines` up one box at a time - in the captain's name and deep
+        voice, unless `speaker` is None for a line nobody says - and do
+        `then` once the last one has been read. Each box goes the way every
+        message box does: ENTER, a click, or ESCAPE."""
+        lines = list(lines)
+        voice = get_voice(VOICE) if speaker else None
+        self.controls.clear()
+
+        def next_line(_choice=None):
+            if lines:
+                self.dialogue = DialogueBox(lines.pop(0), (), next_line,
+                                            speaker=speaker, voice=voice)
+            else:
+                self.dialogue = None
+                if then is not None:
+                    then()
+
+        next_line()
+
+    def _talk_to_captain(self):
+        """Hold E by him on the jetty. What he says depends on how far the
+        trade has got (game/locations/fishing/captain.py has the lines)."""
+        self.bite_in = 0.0      # a cast left out goes slack while you talk
+        self.character.face("east" if self.character.feet[0] < self.captain.x
+                            else "west")
+        if self.state.captain_unlocked:
+            self._talk((TRADED,))
+        elif self.state.inventory.mythical_fish > 0:
+            # One already in hand: hear what it is for, if he has not said
+            # yet, and then hand it over.
+            asked = () if self.state.captain_met else REQUEST
+            self.state.captain_met = True
+            self._talk(asked, then=self._hand_over)
+        elif self.state.captain_met:
+            self._talk((REMINDER,))
+        else:
+            # The Captain's Request.
+            self.state.captain_met = True
+            self._talk(REQUEST)
+
+    def _hand_over(self):
+        """Returning to the Captain: the fish held up to him for as long as
+        he takes to say his piece, and then the ticket."""
+        self.showing_catch = True
+        self.held_mythical = True
+        self._hold_up_catch()
+        self._talk((DEAL,), then=self._trade)
+
+    def _hold_up_catch(self):
+        """The catch pose until _lower_catch(), rather than for a fixed beat:
+        the fish stays up for as long as the line about it is on screen. A
+        hop still in the air gives way to it."""
+        self.character.held = None
+        self.character.hold("catch", 3600.0)
+
+    def _lower_catch(self):
+        self.character.held_timer = 0.0    # let go of the pose next frame
+
+    def _trade(self):
+        """A deal's a deal: the Mythical Fish for the boat ticket."""
+        self.showing_catch = False
+        self._lower_catch()
+        inventory = self.state.inventory
+        inventory.mythical_fish -= 1
+        inventory.boat_ticket = True
+        self.state.captain_unlocked = True
+        self.popup.show(ticket_texture(), TICKET)
+
+    @property
+    def _captain_thinking(self):
+        """His thought bubble stays up until he has his fish - except while
+        one is being held up in front of him."""
+        return not self.state.captain_unlocked and not self.showing_catch
 
     # -- drawing --------------------------------------------------------------
     def _draw_mark(self):
@@ -438,6 +571,38 @@ class FishIslandScene(GameplayScene):
         arcade.draw_circle_filled(self.hook_x, hook_y, 7, (230, 90, 70))
         arcade.draw_circle_filled(self.hook_x, hook_y + 1, 3.5, (250, 250, 245))
 
+    def _draw_people(self):
+        """The player and the captain, whichever stands further up the
+        screen first, so the one nearer the camera is drawn over the other -
+        walk round behind him on the jetty and he hides you, not the reverse."""
+        self.captain.draw_shadow()
+        self.character.draw_shadow()
+        captain_behind = self.captain.y >= self.character.feet[1]
+        if captain_behind:
+            self.captain.draw()
+        # Line before the player: cast back past them, the middle of the
+        # line is hidden behind them instead of cutting across the chest.
+        # Nothing to draw unless the rod is actually in hand.
+        if self.character.holding_rod:
+            self._draw_fishing_line()
+        self.characters.draw()
+        if self.held_mythical and self.character.held == "catch":
+            self._draw_held_shine()
+        if not captain_behind:
+            self.captain.draw()
+
+    def _draw_held_shine(self):
+        """A mythical fish held up in the catch pose wears its sheen, the
+        same rainbow as in the water - laid over just the fish in the
+        drawing, so it gleams in the player's hands."""
+        if self._held_shine is None:
+            self._held_shine = held_fish_shine(self.character.texture.image)
+        frame = self._held_shine[FishArt.shine_frame(self.elapsed)]
+        arcade.draw_texture_rect(frame, arcade.XYWH(self.character.center_x,
+                                                    self.character.center_y,
+                                                    self.character.width,
+                                                    self.character.height))
+
     def _draw_hud(self):
         draw_scene_title(f"Day {self.state.day} - Fishing")
         draw_readable_text(f"Caught: {self.caught_today}/{self.TARGET_CATCH}",
@@ -475,16 +640,15 @@ class FishIslandScene(GameplayScene):
             # cannot see to click on.
             self.waves.draw()
             self.fish_list.draw()
-            self.character.draw_shadow()
-            # Line before the player: cast back past them, the middle of the
-            # line is hidden behind them instead of cutting across the chest.
-            # Nothing to draw unless the rod is actually in hand.
-            if self.character.holding_rod:
-                self._draw_fishing_line()
-            self.characters.draw()
+            self._draw_people()
             if self.met:
                 self._draw_mark()
             self.particles.draw()
+            if self._captain_thinking:
+                fish = self.thought_fish.shining("west")[FishArt.shine_frame(self.elapsed)]
+                draw_thought(self.captain.x, self.captain.y + self.captain.texture.height,
+                             fish, self.elapsed)
+            self.captain_prompt.draw(*self.captain.label_point)
 
             # Signage last: the sea reaches the top of the canvas here, so a
             # fish swimming past would otherwise surface over the sign.
@@ -497,6 +661,7 @@ class FishIslandScene(GameplayScene):
             # overlay is last of all.
             if self.dialogue:
                 self.dialogue.draw()
+            self.popup.draw()
             self.fade.draw()
             self.iris.draw()
             self.pause.draw()
@@ -538,6 +703,16 @@ class FishIslandScene(GameplayScene):
             self.dialogue.update(dt)
         self.notice_timer = max(self.notice_timer - dt, 0.0)
 
+        # The captain breathes, and hold E next to him to talk - but not
+        # while anything else has the player's attention: a message box, a
+        # fish on the line, or the ticket's banner.
+        self.captain.update(dt)
+        self.popup.update(dt)
+        near = (not self.dialogue and not self.met and not self.popup.active
+                and self.captain.in_range(*self.character.feet))
+        if self.captain_prompt.update(dt, near, self.controls.interact_seconds):
+            self._talk_to_captain()
+
         # The mark over the head, and then the screen shutting around the
         # player. They stand still through both: something is hooked, and
         # this is the beat before finding out what.
@@ -557,7 +732,8 @@ class FishIslandScene(GameplayScene):
         # The sea, the shoal and the player all carry on behind a message
         # box - only the player's hands are taken away. A world that freezes
         # solid every time somebody speaks looks broken.
-        walk_x, walk_y = (0, 0) if self.dialogue or self.met else self.controls.direction
+        held_still = self.dialogue or self.met or self.popup.active
+        walk_x, walk_y = (0, 0) if held_still else self.controls.direction
         was_x, was_y = self.character.base_x, self.character.base_y
         if self.character.walk(walk_x, walk_y, dt, self._can_stand):
             if self.bite_in > 0:
@@ -597,7 +773,8 @@ class FishIslandScene(GameplayScene):
         # Hands off from the moment something takes the line until the
         # window has been handed over - the encounter is not interruptible,
         # and a click during the iris would be a click on a scene already gone.
-        if self.met:
+        # The same while the ticket's banner is up: it has the floor.
+        if self.met or self.popup.active:
             return
         if self.dialogue:
             self.dialogue.on_mouse_press(x, y, button)
@@ -636,7 +813,7 @@ class FishIslandScene(GameplayScene):
             self._say("Rod away.")
 
     def on_key_press(self, key, modifiers):
-        if self.met:
+        if self.met or self.popup.active:
             return
         if self.dialogue:
             if key in DialogueBox.TAKE_KEYS and not self.dialogue.finished:

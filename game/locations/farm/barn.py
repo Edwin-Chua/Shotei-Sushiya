@@ -45,6 +45,15 @@ from game.shared.journal.hotkeys import Journal
 from game.shared.text import draw_location_title
 from game.shared.widgets.hints import draw_key_hints
 
+from game.locations.farm.barn_keeper import (
+    ACCEPT_OPTION, BEEF_LABEL, DECLINE_OPTION, OFFER, REPEAT, SPEAKER,
+    TALK_RADIUS, THANKS, VOICE, beef_texture, get_barn_keeper_texture,
+)
+from game.shared.dialogue.box import DialogueBox
+from game.shared.dialogue.voice import get_voice
+from game.shared.widgets.collection import CollectionPopup
+from game.shared.world.npc import NPC
+
 BARN_INTERIOR_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR),
                                         "inside_barn.png")
 
@@ -70,6 +79,17 @@ class BarnInteriorScene(GameplayScene):
     # Just inside the doorway, facing out - where the player appears on
     # entry, and where he is stood back at when leaving is decided.
     ENTRY_AT = (SCREEN_WIDTH / 2, WALK_AREA[1] + 40)
+
+    # Where he stands: to one side of the room, clear of the doorway the player
+    # walks in through (EXIT_ZONE) and the spot he appears at (ENTRY_AT) - over
+    # towards the west wall, the way a farmhand would stand out of the main
+    # walking line rather than square in the middle of the room. This is the
+    # only Barn-Keeper-related constant BarnInteriorScene itself declares: his
+    # interaction radius (TALK_RADIUS) is a property of the character, not the
+    # room, so it lives in barn_keeper.py next to his other lookup constants
+    # and is imported from there (see the __init__ additions below) - the same
+    # split captain.py/FishIslandScene keep for JETTY_SPOT vs. TALK_RADIUS.
+    BARN_KEEPER_AT = (480, 560)
 
     FOOT_HALF_WIDTH = 15
     FOOT_AHEAD = 9
@@ -124,6 +144,21 @@ class BarnInteriorScene(GameplayScene):
         # M opens the travel map (sail to another island), Tab/I the checklist.
         self.journal = Journal(self, travel=True)
 
+        # The Barn Keeper, standing to one side of the room
+        # (game/locations/farm/barn_keeper.py has his art and lines). Built as an
+        # NPC - the same shared base class Captain Hook and the Postman already
+        # use - rather than a one-off sprite, so his footprint, idle breathing and
+        # interaction radius come for free instead of being reinvented here.
+        self.barn_keeper = NPC(*self.BARN_KEEPER_AT, name=SPEAKER, voice=VOICE,
+                               lines=(), texture=get_barn_keeper_texture(),
+                               interact_radius=TALK_RADIUS)
+        self.cattle_prompt = HoldPrompt(label="Hold E to see the Barn Keeper")
+        self.collection_popup = CollectionPopup()
+        # self.dialogue is None exactly when nobody is talking - the same
+        # convention farm/scene.py's own self.dialogue/talking uses, newly needed
+        # here because this scene has never had a conversation before.
+        self.dialogue = None
+
     def on_show_view(self):
         arcade.set_background_color(self.FLOOR)
         self.music.start()
@@ -131,12 +166,53 @@ class BarnInteriorScene(GameplayScene):
 
     # -- where the boots may go ------------------------------------------------
     def _can_stand(self, x, y):
+        if self.barn_keeper.blocks(x, y):
+            return False
         left, bottom, right, top = self.WALK_AREA
         return left <= x <= right and bottom <= y <= top
 
     def _at_exit(self, x, y):
         left, bottom, right, top = self.EXIT_ZONE
         return left <= x <= right and bottom <= y <= top
+
+    # -- talking to the Barn Keeper ---------------------------------------
+    @property
+    def talking(self):
+        return self.dialogue is not None
+
+    def _dismissed(self, _label):
+        self.dialogue = None
+
+    def _talk_to_barn_keeper(self):
+        """Hold-E completed near the Barn Keeper. First time: the offer, with
+        its own Yes/Not-now choice. After he has been helped once
+        (state.cattle_cared): a short acknowledgement with no choices - the
+        beef has already been paid out, so there is nothing left to ask for."""
+        self.controls.clear()
+        if self.state.cattle_cared:
+            self.dialogue = DialogueBox(REPEAT, (), self._dismissed,
+                                        speaker=SPEAKER, voice=get_voice(VOICE))
+            return
+        self.dialogue = DialogueBox(OFFER, [ACCEPT_OPTION, DECLINE_OPTION],
+                                    self._barn_keeper_chosen,
+                                    speaker=SPEAKER, voice=get_voice(VOICE))
+
+    def _barn_keeper_chosen(self, label):
+        """on_choose for the offer. Accepting pays out immediately - there is
+        no cattle minigame to play first, see barn_keeper.py's own docstring -
+        and opens the thank-you line while the beef banner plays alongside it
+        (on_update's talking branch keeps the banner animating, see below, so
+        the two are not staged one after the other). Declining (or backing out
+        with escape/right-click, label is None) leaves cattle_cared False so
+        the offer can be made again."""
+        if label == ACCEPT_OPTION:
+            self.state.cattle_cared = True
+            self.state.inventory.beef += 1
+            self.collection_popup.show(beef_texture(), BEEF_LABEL)
+            self.dialogue = DialogueBox(THANKS, (), self._dismissed,
+                                        speaker=SPEAKER, voice=get_voice(VOICE))
+            return
+        self.dialogue = None
 
     # -- the room's own camera -------------------------------------------------
     def _update_barn_camera(self):
@@ -178,6 +254,21 @@ class BarnInteriorScene(GameplayScene):
 
     # -- input ----------------------------------------------------------------
     def on_key_press(self, key, modifiers):
+        if self.talking:
+            if self.dialogue.options:
+                if key == arcade.key.E:
+                    self.dialogue.choose(self.dialogue.picked)
+                else:
+                    self.dialogue.on_key_press(key)
+            else:
+                if key == arcade.key.ESCAPE:
+                    self._dismissed(None)
+                elif key in (arcade.key.E, arcade.key.ENTER, arcade.key.RETURN):
+                    if self.dialogue.finished:
+                        self._dismissed(None)
+                    else:
+                        self.dialogue.skip()
+            return
         if not self.pause.active and self.journal.on_key_press(key):
             return
         if self.pause.on_key_press(key, modifiers):
@@ -192,10 +283,25 @@ class BarnInteriorScene(GameplayScene):
     def on_mouse_motion(self, x, y, dx, dy):
         if self.journal.on_mouse_motion(x, y):
             return
+        if self.talking:
+            self.dialogue.on_mouse_motion(x, y)
+            return
         self.pause.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_press(self, x, y, button, modifiers):
         if self.journal.on_mouse_press(x, y, button):
+            return
+        if self.talking and self.dialogue.options:
+            self.dialogue.on_mouse_press(x, y, button)
+            return
+        if self.talking:
+            if button == arcade.MOUSE_BUTTON_LEFT:
+                if self.dialogue.finished:
+                    self._dismissed(None)
+                else:
+                    self.dialogue.skip()
+            else:
+                self.dialogue.on_mouse_press(x, y, button)
             return
         self.pause.on_mouse_press(x, y, button, modifiers)
 
@@ -209,6 +315,13 @@ class BarnInteriorScene(GameplayScene):
             return
         if self.pause.active:
             return
+        if self.talking:
+            self.dialogue.update(dt)
+            self.barn_keeper.update(dt)        # he still breathes while spoken to
+            self.collection_popup.update(dt)   # ...and the banner keeps playing
+            self.character.walk(0, 0, dt)
+            self.character.update_animation(dt)
+            return
         self.controls.update(dt)
         dx, dy = self.controls.direction
         self.character.walk(dx, dy, dt, can_stand=self._can_stand)
@@ -216,10 +329,16 @@ class BarnInteriorScene(GameplayScene):
         # React to this frame's movement, the same order FarmIslandScene
         # already updates its own dependents in after moving the character.
         self._update_barn_camera()
+        self.barn_keeper.update(dt)
 
         near = self._at_exit(*self.character.feet)
         if self.prompt.update(dt, near, self.controls.interact_seconds):
             self._leave()
+
+        near_keeper = (not self.collection_popup.active
+                       and self.barn_keeper.in_range(*self.character.feet))
+        if self.cattle_prompt.update(dt, near_keeper, self.controls.interact_seconds):
+            self._talk_to_barn_keeper()
 
     def on_draw(self):
         self.clear()
@@ -228,7 +347,9 @@ class BarnInteriorScene(GameplayScene):
         with self.barn_camera.activate():
             if self.background:
                 self.background.draw()
+            self.barn_keeper.draw_shadow()
             self.character.draw_shadow()
+            self.barn_keeper.draw()
             self.characters.draw()
 
         # UI goes through the shared, always-zoom-1, always-centred canvas
@@ -237,7 +358,12 @@ class BarnInteriorScene(GameplayScene):
         with self.window.canvas_camera.activate():
             if not self.journal.active:
                 self.prompt.draw(SCREEN_WIDTH / 2, self.EXIT_ZONE[3] + 30)
+                if not self.talking:
+                    self.cattle_prompt.draw(*self.barn_keeper.label_point)
             draw_location_title("Barn")
             draw_key_hints(self.FOOTER)
             self.journal.draw()
+            if self.talking:
+                self.dialogue.draw()
+            self.collection_popup.draw()
             self.pause.draw()

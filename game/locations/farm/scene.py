@@ -39,6 +39,12 @@ What is here:
     strip in front of its doors, to switch to game/locations/farm/barn.py. Leaving
     there returns here with the player stood back at the same doors, via
     spawn_at, rather than back at his original spawn point.
+  - the Barn Keeper, inside the barn (game/locations/farm/barn_keeper.py,
+    built as a game/shared/world/npc.py NPC the same way Captain Hook is):
+    hold E near him to be offered a feed-and-brush trade for the cattle the
+    first time, which pays out one state.inventory.beef immediately on
+    accepting; revisiting him afterwards gets a short one-line
+    acknowledgement instead of the offer again.
   - collecting eggs: walk up to a hen and hold E to add one to
     state.inventory.eggs and play the "Egg Collected!" banner
     (game/shared/widgets/collection.py). Each Hen has her own ready/cooldown state
@@ -71,9 +77,10 @@ What is deliberately NOT here yet:
   - canopy art for the other trees. One test tree is wired up
     (tree_overlay.png); the rest are collision-only until their art exists.
     Attaching it is an F4 job, not a code change - select the tree, press O.
-  - minigames for the stations (plot, rice mill, coop, barn, cattle) - the
-    rice mill's direct grind interaction above is done, but nothing here
-    is a minigame yet.
+  - minigames for the stations (plot, rice mill, coop, barn) - the rice
+    mill's direct grind interaction and the barn's cattle-care exchange
+    with the Barn Keeper (below) are both done, but neither is a minigame,
+    and nothing here is one yet.
   - collision on the rocks and crates. Draw them in with F4.
 
 Launched directly by run_farm.py, and constructed with the shared GameState

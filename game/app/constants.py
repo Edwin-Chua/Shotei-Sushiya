@@ -125,6 +125,13 @@ FISH_SHEET = os.path.join(str(ITEMS_DIR), "fish", "fish.jpeg")
 # in profile, on a checkerboard - see game/locations/fishing/captain.py.
 CAPTAIN_SHEET = os.path.join(str(CHARACTERS_DIR), "captain", "captain_hook.png")
 
+# The Barn Keeper, who stands inside the barn's interior and offers to feed
+# and brush the cattle for a reward of beef - one painting of him standing,
+# with a genuinely transparent background rather than a flattened
+# checkerboard like Captain Hook's sheet - see
+# game/locations/farm/barn_keeper.py.
+BARN_KEEPER_SHEET = os.path.join(str(CHARACTERS_DIR), "barn_keeper", "barn_keeper.png")
+
 # The two places: the island he fishes from, and where a fish is met face
 # to face once it is on the line.
 FISHING_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "island.jpeg")

@@ -15,9 +15,12 @@ from game.app.session import GameState
 from game.app.window import GameWindow
 from game.locations.farm.barn import BarnInteriorScene
 from game.locations.farm.scene import FarmIslandScene
+from game.locations.fishing.catching import CatchingScene
+from game.locations.fishing.scene import FishIslandScene
 from game.locations.restaurant.scene import Scene1RestaurantScene
 from game.screens.character_select import CharacterSelectScene
 from game.screens.guide import GuideScene
+from game.screens.sailing import SailingScene
 from game.screens.settings import SettingsScene
 from game.screens.title import TitleScene
 from game.shared.journal.documents import MAP, MENU
@@ -47,6 +50,58 @@ def check_pause(window, scene):
     assert scene.controls.direction == (0, 0)
 
 
+def run_until(window, scene, frames, done):
+    for _ in range(frames):
+        scene.on_update(1 / 60)
+        if done():
+            return
+    raise AssertionError(f"{type(scene).__name__}: not done after {frames} frames")
+
+
+def check_fishing(window, island, out):
+    """Scene 2: walkable map, a fish hooked by sight, the encounter settled
+    with Catch, the catch counted in the shared inventory, then a new day."""
+    state = island.state
+    assert island.island is not None and island.island.land.mean() > 0.02
+    assert island._can_stand(*island.character.feet)
+    run_until(window, island, 30, lambda: not island.fade.busy)
+    island.on_draw()
+    arcade.get_image().save(out / "fishing.png")
+
+    island.on_key_press(arcade.key.Q, 0)
+    island.on_key_release(arcade.key.Q, 0)
+    assert island.character.rod_out
+    fish = island.fish_list[0]
+    mythical = fish.mythical
+    before = (state.inventory.sushi_fish, state.inventory.mythical_fish)
+    island.on_mouse_press(fish.center_x, fish.center_y, arcade.MOUSE_BUTTON_LEFT, 0)
+    assert island.met is fish.art
+    run_until(window, island, 120, lambda: window.current_view is not island)
+
+    catching = window.current_view
+    assert isinstance(catching, CatchingScene) and catching.state is state
+    run_until(window, catching, 60, lambda: not catching.fade.busy)
+    catching.dialogue.skip()
+    catching.on_draw()
+    arcade.get_image().save(out / "catching.png")
+    check_pause(window, catching)
+    assert catching.dialogue.options == [catching.CATCH_ANSWER, catching.RUN_ANSWER]
+    catching.dialogue.picked = 0
+    catching.on_key_press(arcade.key.ENTER, 0)
+    assert catching.settled
+    catching.dialogue.skip()
+    catching.on_key_press(arcade.key.ENTER, 0)
+    run_until(window, catching, 60, lambda: window.current_view is island)
+
+    after = (state.inventory.sushi_fish, state.inventory.mythical_fish)
+    assert after == (before[0] + (not mythical), before[1] + mythical), (before, after)
+    assert island.caught_today == 1 and island.met is None
+    island.on_key_press(arcade.key.ENTER, 0)
+    tomorrow = window.current_view
+    assert isinstance(tomorrow, FishIslandScene) and tomorrow is not island
+    assert tomorrow.state is state and state.day == 2
+
+
 def main():
     window = GameWindow()
     try:
@@ -74,8 +129,8 @@ def main():
             assert restaurant.document is None and not restaurant.pause.active
         restaurant.on_draw()
         arcade.get_image().save(out / "restaurant.png")
-        # The dock opens the map in travel mode; Momoshima is not built yet,
-        # so choosing it leaves the player in Scene 1 with a notice.
+        # The dock opens the map in travel mode; choosing Momoshima asks to
+        # set sail, and the sailing cutscene lands the player on the island.
         restaurant._travel()
         travel_map = restaurant.document
         assert window.current_view is restaurant and travel_map is not None and travel_map.travel
@@ -83,9 +138,19 @@ def main():
             restaurant.on_update(1 / 30)
         x, y, _, _ = travel_map._island_box("fishing")
         restaurant.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
-        assert window.current_view is restaurant and travel_map.notice
-        restaurant.on_key_press(arcade.key.ESCAPE, 0)
-        assert restaurant.document is None and not restaurant.pause.active
+        assert restaurant.document is None and not travel_map.notice
+        assert restaurant.dialogue.options == [restaurant.SAIL, restaurant.STAY]
+        restaurant.dialogue.picked = 0
+        restaurant.on_key_press(arcade.key.ENTER, 0)
+        sailing = window.current_view
+        assert isinstance(sailing, SailingScene) and sailing.destination == "fishing"
+        sailing.on_key_press(arcade.key.ENTER, 0)      # skip to the arrival
+        run_until(window, sailing, 60, lambda: window.current_view is not sailing)
+        fishing = window.current_view
+        assert isinstance(fishing, FishIslandScene) and fishing.state is state
+        assert state.island == "fishing"
+        check_pause(window, fishing)
+        check_fishing(window, fishing, out)
 
         state.inventory.eggs = 2
         farm = FarmIslandScene(state)
@@ -109,7 +174,8 @@ def main():
         assert isinstance(window.current_view, TitleScene)
         assert window.current_view.state is state
         print("PASS: title/character/restaurant, modal Escape, pause/settings/guide return, "
-              "documents, unavailable fishing destination, farm/barn, quit to title, shared state, rendering")
+              "documents, fishing island/encounter/inventory/new day, farm/barn, quit to title, "
+              "shared state, rendering")
     finally:
         window.close()
 

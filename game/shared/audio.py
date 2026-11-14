@@ -31,6 +31,8 @@ from game.app.constants import (
     FARM_BGM_VOLUME,
     RESTAURANT_BGM,
     RESTAURANT_BGM_VOLUME,
+    FISHING_BGM,
+    FISHING_BGM_VOLUME,
     CLICK_SFX,
     CLICK_SFX_VOLUME,
     COLLECTED_SFX,
@@ -256,6 +258,11 @@ def get_farm_music():
 def get_restaurant_music():
     """Scene 1, the restaurant island."""
     return get_music(RESTAURANT_BGM, RESTAURANT_BGM_VOLUME)
+
+
+def get_fishing_music():
+    """Scene 2, the fishing island."""
+    return get_music(FISHING_BGM, FISHING_BGM_VOLUME)
 
 
 def encounter_music(mythical):

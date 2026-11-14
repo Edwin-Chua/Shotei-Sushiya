@@ -202,6 +202,13 @@ RESTAURANT_BGM_VOLUME = 30
 FARM_BGM = os.path.join(str(AUDIO_DIR), "farming_island.mp3")
 FARM_BGM_VOLUME = 40
 
+# Scene 2's fishing island (Momoshima). Its own track, like the farm's: the
+# menus and the restaurant keep ISLAND_BGM above, and the island the fishing
+# is done from has the prototype's island_scene.mp3 under it - the "island
+# (fishing)" row of the loudness table above, at the level it was balanced at.
+FISHING_BGM = os.path.join(str(AUDIO_DIR), "island_scene.mp3")
+FISHING_BGM_VOLUME = 10
+
 # The tick under every answer the player gives a message box. Louder than
 # the music on the same scale, because it is a fraction of a second long
 # and has to be heard over a track that is playing continuously.

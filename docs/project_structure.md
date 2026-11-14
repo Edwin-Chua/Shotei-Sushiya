@@ -36,7 +36,7 @@ This guide describes the code that exists in the repository after the feature/lo
 | --- | --- |
 | Front screens | Title, character selection, settings, guide, and About are implemented. |
 | Restaurant / Scene 1 | Opening story, postman delivery, documents, player exploration, effects, and departure interaction are implemented. Scene 1 remains in progress. |
-| Fishing / Scene 2 | Only the existing fishing backdrop configuration is present. `game.locations.fishing.scene` and `FishIslandScene` are not implemented in this checkout. Restaurant departure displays a message and stays in place. |
+| Fishing / Scene 2 | `FishIslandScene` is implemented, ported from the fishing prototype (`run.py`): island walking on the painted shoreline mask, fishing blind from the shore or hooking a visible fish with the rod out, rare mythical (rainbow) fish, the iris into the `CatchingScene` encounter (Catch / Run), and a day loop. Landed fish go to `state.inventory.sushi_fish` / `mythical_fish`. The restaurant's travel map sails here. Captain Hook's ticket trade, the netting minigame and the boat onward to the farm are not implemented yet. |
 | Farm / Scene 3 | Exploration, poultry/egg collection, crops, rice mill, and barn interior are implemented and accessible with the developer launcher. This is not yet connected through Scene 2. |
 | Kitchen / Scene 4 | Phases 01–08 are built and reachable with `python -m dev.run_kitchen` (`--stage` starts part-way through). The walkable painted kitchen has floor and furniture collision, the player at 1.5x and depth pieces. Its stations zoom into close-up panels that score 1–3 stars. They are played in cooking order (rice, then the three dishes in any order, then dusk) with an objective, a dish tracker and a pantry HUD. Ingredients come from and go back to the shared inventory; Tab opens the checklist. Pixel particles and juice (F5) and a shader layer (F6: heat haze, bloom, grade, panel blur) are in. The kama is the first real station: pour rice and water, follow the "choro-choro, pappa" heat rhyme, then resist lifting the lid. The hangiri follows: carry the rice into the hangiri and the ohitsu without spilling, season it, and fan it to skin-warm while the steam blows sideways; "Rice ready!" then opens the dishes. At the cutting counter you slice three fish blocks by swiping the knife along dashed lines (the moulding follows in phase 09). Practice minigames stand in at the stoves until theirs arrive. Story and navigation follow phases 09–20. The approved design, asset and audio request lists, and the build plan are in [`docs/kitchen/`](kitchen/README.md). |
 | Persistence | One in-memory `GameState` carries inventory and flags between views. Disk saves and restoration of local crop/story progress are not implemented. |
@@ -111,7 +111,14 @@ Shotei-Sushiya/
 │       │   ├── art.py              # Postman, boat, waterfall sheet slicing
 │       │   └── backdrop.py         # Restaurant terrain configuration
 │       ├── fishing/
-│       │   └── backdrop.py         # Existing backdrop; gameplay is pending
+│       │   ├── scene.py            # FishIslandScene: walking, casting, shoal,
+│       │   │                       # day loop, inventory on landing a fish
+│       │   ├── catching.py         # CatchingScene encounter (Catch / Run)
+│       │   ├── fish.py             # Fish sheet cutting and the mythical sheen
+│       │   ├── waves.py            # Wave crests drifting over the sea
+│       │   ├── shapes.py           # Title sign; fallback sky's sun and cloud
+│       │   ├── transitions.py      # Fade and Iris screen hand-overs
+│       │   └── backdrop.py         # Island map, obstacles and start point
 │       ├── farm/
 │       │   ├── scene.py            # Farm lifecycle and interaction coordination
 │       │   ├── barn.py             # Barn interior view
@@ -153,6 +160,7 @@ Shotei-Sushiya/
 ├── dev/
 │   ├── collider_editor.py          # F4 editor used by restaurant and farm
 │   ├── run_farm.py                 # Direct farm launcher
+│   ├── run_fishing.py              # Direct fishing island launcher
 │   ├── run_travel.py               # Sailing cutscene test (default Scene 1 -> farm)
 │   └── run_kitchen.py              # Direct kitchen launcher (seeded pantry, --male)
 ├── tools/
@@ -191,7 +199,9 @@ Shotei-Sushiya/
 
 Existing media filenames and collision JSON paths are retained. Code packages and media directories do not need identical layouts: assets are already grouped by media type and referenced by path constants. Generated files remain outside source packages.
 
-The fishing backdrop still uses its prototype collision coordinates and reports an empty walkable mask on the current canvas. It currently serves as menu artwork; its collision configuration needs tuning when fishing gameplay is integrated.
+The fishing backdrop's obstacles and start point were measured on the prototype's 960x620 window and are converted onto the 1920x1080 canvas (see the note in `game/locations/fishing/backdrop.py`); the same painting also serves as the front screens' artwork. Distances measured against the painting (shore reach, swell drift, fish speed) are the prototype's values times 1.74, the painting's zoom between the two; sprite sizes are unchanged, matching the shared character.
+
+Some of the fishing prototype's media is in `assets/` although nothing loads it yet, ready for the parts of Scene 2 still to be built: Captain Hook (`characters/captain/captain_hook.png`), a four-frame catching net (`items/net/catching_net.png`), a whole white tuna (`items/fish/white_tuna.png`), a welcome and credits poster (`backgrounds/banner.png`), the prototype's `audio/lobby.mp3`, and four sound effects in `sound_effect/` (`banner_transition`, `fishing_rod_taking_out`, `net_catching`, `walking_on_sand`).
 
 ## 5. Ownership and dependency rules
 
@@ -214,7 +224,7 @@ The base deliberately does not take over each scene's update loop. Locations sti
 
 Input is offered to the active document/dialogue or local mode first, then the editor/pause overlay, then normal gameplay. Escape closes the active modal before it opens pause. Preserve each location's current precedence when adding features. The scene gates simulation while paused; music/UI can continue according to existing behavior. Key releases always reach shared controls, including while a modal is open.
 
-Current controls: WASD walks, Space hops, and holding E drives interaction prompts. Q toggles the rod in views that enable it. M and Tab/I open the map/checklist after receipt, in Scene 1, the farm and the barn (the map's pin shows the island the player is on); once the player can travel (in Scene 1, after the delivery story), the map opens in travel mode: click an island to sail there. F4 edits colliders; F1 shows the terrain mask in restaurant/farm/kitchen; F11 or Alt+Enter toggles fullscreen globally.
+Current controls: WASD walks, Space hops, and holding E drives interaction prompts. Q toggles the rod in views that enable it. On the fishing island, clicking the sea from the shore offers a blind cast, and clicking a fish with the rod out hooks it; Enter starts a new day once the day's catch is in. M and Tab/I open the map/checklist after receipt, in Scene 1, the farm and the barn (the map's pin shows the island the player is on); once the player can travel (in Scene 1, after the delivery story), the map opens in travel mode: click an island to sail there. F4 edits colliders; F1 shows the terrain mask in restaurant/farm/kitchen; F11 or Alt+Enter toggles fullscreen globally.
 
 ### State ownership
 
@@ -228,7 +238,7 @@ Keep sprites, active dialogue, boat timers, particles and held keys local to the
 2. Keep story content and map/art configuration alongside it. Extract a component when it has an independent responsibility; avoid files that merely hold arbitrary chunks of a scene.
 3. Use `shared.player` and `shared.dialogue` rather than copying movement or textbox code. Feed key presses to the active modal first, and draw pause last.
 4. Use the inherited session and controls. Preserve current freeze/audio behavior in the update loop and stop owned looping effects when leaving the view.
-5. Pass `self.state` during travel. Restaurant currently looks for `game.locations.fishing.scene.FishIslandScene`; implementing that contract enables its destination.
+5. Pass `self.state` during travel. Islands are listed in `game/app/travel.py` (`ISLANDS`): `travel_to(scene, key)` plays the sailing cutscene and then constructs the destination's scene with the shared state. An island whose module is missing shows as closed on the travel map.
 6. Add a developer launcher if needed, then exercise normal transitions and pause/settings return before integration.
 
 Restaurant delivery/effects and farm station orchestration remain in their scene classes. They can be extracted into owned components incrementally as those mechanics change; the folder migration does not claim those classes are fully decomposed.
@@ -239,11 +249,12 @@ Run commands from the repository root with the project environment activated (or
 
 ```powershell
 python main.py
+python -m dev.run_fishing
 python -m dev.run_farm
 # Existing shortcut still works:
 python run_farm.py
 python -m dev.run_kitchen          # add --male for Iketei
-python -m dev.run_travel           # sail to the farm (or: home, --from)
+python -m dev.run_travel           # sail to the farm (or: fishing, home, --from)
 
 python -m unittest discover -s tests -v
 python tools/check_gameplay.py
@@ -286,6 +297,10 @@ Generated previews are in `generated_assets/about-preview/` and `generated_asset
 | `scenes/character_select.py`, `scenes/about.py` | `game/screens/` |
 | `scenes/scene1_*.py` | `game/locations/restaurant/` |
 | `scenes/farm_*.py`, `scenes/barn_interior.py` | `game/locations/farm/` |
+| Fishing prototype `run.py`: `FishingScene`, `CatchingScene` | `game/locations/fishing/scene.py` (`FishIslandScene`), `catching.py` |
+| Fishing prototype `run.py`: fish sheet and sheen, `WaveCrests`, `Fade`/`Iris` | `game/locations/fishing/fish.py`, `waves.py`, `transitions.py` |
+| Fishing prototype `run.py`: `components`, `ParticleEmitter`, `player_controls.py` | `game/shared/art.py`, `game/shared/particles.py` (`ParticleField`), `game/shared/player/controls.py` |
+| Fishing prototype `asset/` folder | `assets/`: `background/` → `backgrounds/`, `bgm/` → `audio/`, `character/` → `characters/`, `fish/` and `net/` → `items/`; `logo/` and `sound_effect/` keep their names. The sliced `poses/` folders are not kept, since `game/shared/player/art.py` cuts the poses from the sheets at runtime |
 
 Old `core`, `ui`, and `scenes` Python modules are removed; update imports when merging older teammate branches. Class names and the public `main.py` / `run_farm.py` launch commands are retained.
 

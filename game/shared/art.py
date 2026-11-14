@@ -57,6 +57,20 @@ def border_seed(shape):
     return seed
 
 
+def components(mask):
+    """Each separate blob of `mask` in turn, as a mask of its own. Used to
+    tell one drawing on a sheet from the labels and rules printed round it,
+    which colour alone cannot do - see the fishing island's fish sheet."""
+    left = mask.copy()
+    while left.any():
+        rows, cols = np.nonzero(left)
+        seed = np.zeros(mask.shape, dtype=bool)
+        seed[rows[0], cols[0]] = True
+        blob = flood_from(mask, seed)
+        left &= ~blob
+        yield blob
+
+
 def grow_by(mask, margin):
     """The opposite of shrink_by: push every edge of a mask outwards by
     `margin` pixels, 4-connected, matching flood_from's neighbourhood.

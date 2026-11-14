@@ -657,7 +657,7 @@ class Scene1RestaurantScene(GameplayScene):
     def _travel(self):
         """M once the delivery story is done: open the map in travel mode so
         the player picks an island (S1-F30). One whose scene is not built in
-        this checkout (Momoshima, for now) says so on the map (S1-F32)."""
+        this checkout says so on the map (S1-F32)."""
         if self.transitioning:
             return
         get_click_sound().play()

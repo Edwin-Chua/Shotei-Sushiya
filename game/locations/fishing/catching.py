@@ -1,0 +1,312 @@
+"""
+[Member 2] Scene 2 - catching, one fish at a time.
+
+Hooking something on the island does not land it. It takes the player here
+instead, to a picture with two sandbars in it: the fish on the far one, the
+character on the near one with their back to the camera, and the whole thing
+settled in conversation - which is how the handheld monster-catching games
+have staged an encounter for thirty years, and it reads instantly.
+
+The scene owns nothing except the outcome. It is handed the fish and the
+island scene it came from, and on the way out it tells the island whether
+the fish is in the basket; the island is still sitting there in memory with
+the player exactly where they were left. Inventory is updated by the island
+(FishIslandScene.came_back), not here.
+
+Input order: the pause overlay first - ESCAPE pauses here, because every
+question in an encounter must be answered and there is nothing to back out
+of - then the conversation, which is the only other thing on screen.
+"""
+
+import math
+import os
+
+import arcade
+from PIL import Image
+
+from game.gameplay import GameplayScene
+from game.app.constants import (
+    CATCHING_BACKGROUND,
+    GENERATED_DIR,
+    PROJECT_DIR,
+    SCREEN_HEIGHT,
+    SCREEN_WIDTH,
+)
+from game.app.session import GameState
+from game.shared.art import make_sprite
+from game.shared.audio import encounter_music, get_click_sound, get_island_music
+from game.shared.dialogue.box import DialogueBox
+from game.shared.particles import ParticleField
+from game.shared.player.art import get_character_art
+from game.shared.player.character import DirectionalCharacter
+from game.shared.widgets.menu import draw_dithered_ground, draw_gradient_sky
+from game.locations.fishing.fish import FishArt
+from game.locations.fishing.shapes import draw_cloud, draw_scene_title, draw_sun
+from game.locations.fishing.transitions import Fade
+
+
+def cover_the_window(path, cached_as):
+    """A painting scaled up until it covers the canvas and cropped to it,
+    saved as a real PNG and handed back as a texture.
+
+    Cover rather than fit: a picture drawn to a different shape than the
+    canvas either loses a strip off its sides or gains a band of nothing
+    along the top, and losing the strip is much the lesser of the two."""
+    image = Image.open(path).convert("RGB")
+    zoom = max(SCREEN_WIDTH / image.width, SCREEN_HEIGHT / image.height)
+    image = image.resize((round(image.width * zoom), round(image.height * zoom)),
+                         Image.LANCZOS)
+    left = (image.width - SCREEN_WIDTH) // 2
+    top = (image.height - SCREEN_HEIGHT) // 2
+    view = image.crop((left, top, left + SCREEN_WIDTH, top + SCREEN_HEIGHT))
+    where = os.path.join(GENERATED_DIR, cached_as)
+    view.save(where)
+    return arcade.load_texture(where)
+
+
+_CATCHING_BACKDROP = None
+
+
+def get_catching_backdrop():
+    """The catching scene's painting, cropped to the canvas once per run.
+    None if the file is missing, which leaves that scene on painted sky."""
+    global _CATCHING_BACKDROP
+    if _CATCHING_BACKDROP is None:
+        if not os.path.isfile(CATCHING_BACKGROUND):
+            print(f"{os.path.relpath(CATCHING_BACKGROUND, PROJECT_DIR)} not found - "
+                  "using the painted backdrop.")
+            return None
+        # In a list of its own because that is what arcade draws: a sprite
+        # on its own has no draw() of its own to call.
+        _CATCHING_BACKDROP = arcade.SpriteList()
+        _CATCHING_BACKDROP.append(make_sprite(
+            cover_the_window(CATCHING_BACKGROUND, "catching_scene.png"),
+            SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2))
+    return _CATCHING_BACKDROP
+
+
+class CatchingScene(GameplayScene):
+    """One fish, met face to face, until it is caught or given up on."""
+
+    # Where the two of them stand, read off the two sandbars painted into the
+    # background (converted from the prototype's 960x620 window the same way
+    # as the island's map, see game/locations/fishing/backdrop.py). The fish
+    # is on the far one, up and to the right; the player on the near one,
+    # down and to the left. The shared message box covers more of the near
+    # sandbar than the prototype's did (its frame tops out at y 317), so the
+    # player stands on its far rim, boots just clear of the box.
+    FISH_SPOT = (1508, 557)
+    MAN_SPOT = (498, 322)
+
+    FADE_SECONDS = 0.45
+    BOB_HEIGHT = 5.0      # how far the fish rides up and down on the spot
+    BOB_SPEED = 2.2
+    AWAY_SECONDS = 1.6    # how long "You got away safely!" stands on its own
+
+    CATCH_ANSWER = "Catch"
+    RUN_ANSWER = "Run"
+    YES, NO, OK = "Yes", "No", "OK"
+
+    # Fallback layout, used only if the catching painting is missing.
+    PAINTED_WATER_TOP = 300
+
+    def __init__(self, state: GameState, fish: FishArt, island_scene, mythical=False):
+        super().__init__(state)
+        self.fish = fish
+        self.mythical = mythical
+        self.island_scene = island_scene    # the scene to hand the window back to
+        self.backdrop = get_catching_backdrop()
+        self.music = encounter_music(mythical)
+        self.particles = ParticleField()
+        self.fade = Fade(self.FADE_SECONDS)
+        self.dialogue = None
+        self.settled = False        # true once the outcome has been decided
+        self.leaving_in = 0.0       # seconds until it sees itself out, 0 = not
+        self.opened = False         # the encounter has been announced
+
+        self.shine = fish.shining("big") if mythical else None
+        self.fish_sprite = make_sprite(self.shine[0] if self.shine else fish.big,
+                                       *self.FISH_SPOT)
+        self.fish_list = arcade.SpriteList()
+        self.fish_list.append(self.fish_sprite)
+
+        # Facing away from the camera, rod up, the way the player's own
+        # character is drawn in every game that stages a fight this way.
+        self.character = DirectionalCharacter(get_character_art(self.state.character),
+                                              0, 0, facing="north")
+        self.character.carry_rod(True)
+        self.character.place_feet(*self.MAN_SPOT)
+        self.character.update_animation(0.0)
+        self.characters = arcade.SpriteList()
+        self.characters.append(self.character)
+
+    # -- talking --------------------------------------------------------------
+    def _ask(self, text, options, reply):
+        """The box comes down before the answer is acted on, so a reply is
+        free to ask the next question."""
+        def answered(choice):
+            self.dialogue = None
+            reply(choice)
+
+        self.dialogue = DialogueBox(text, options, answered)
+
+    @property
+    def called(self):
+        """What to call the thing on the sandbar. A mythical one is named
+        for what makes it worth the trouble, since that is the only word
+        the player needs to know they have found something."""
+        return f"mythical {self.fish.called}" if self.mythical else self.fish.called
+
+    def _opening(self, _choice=None):
+        opening = ("A mythical {0} appeared!" if self.mythical
+                   else "A wild {0} appeared!")
+        self._ask(opening.format(self.fish.called),
+                  (self.CATCH_ANSWER, self.RUN_ANSWER), self._answered)
+
+    def _answered(self, choice):
+        if choice == self.CATCH_ANSWER:
+            self._caught()
+        elif choice == self.RUN_ANSWER:
+            self._really_run()
+        else:
+            # Backed out with a right-click, which is not an answer to
+            # anything - ask again rather than leaving the scene silent.
+            self._opening()
+
+    def _really_run(self):
+        """Running is checked, because it is the one answer that throws the
+        fish away, and nobody means to press it twice."""
+        def answered(choice):
+            if choice == self.YES:
+                self._ran()
+            else:
+                self._opening()
+        self._ask(f"Are you sure you want to give up catching "
+                  f"the {self.called}?", (self.YES, self.NO), answered)
+
+    def _caught(self):
+        self.settled = True
+        self.particles.burst(self.fish_sprite.center_x, self.fish_sprite.center_y,
+                             22, 220, 0.6, 7, (255, 245, 200, 255))
+        self.fish_list.clear()
+        self._ask(f"{self.called.capitalize()} was caught!", (self.OK,),
+                  lambda choice: self._leave(caught=True))
+
+    def _ran(self):
+        """Given up on. The message says so and the scene then sees itself
+        out: the player has already said what they wanted twice, and a third
+        button that only agrees with them is a button that does nothing.
+
+        No options on the box, so it reads as a parting line rather than a
+        question. A key or a click only hurries it along - the message stays
+        up through the fade either way, instead of blinking off first."""
+        self.settled = True
+        self.fish_list.clear()
+        self.leaving_in = self.AWAY_SECONDS
+        self._ask("You got away safely!", (), lambda choice: None)
+
+    def _leave(self, caught):
+        """Down to black, and then the island takes the window back."""
+        self.leaving_in = 0.0
+        self.fade.to_black(lambda: self.island_scene.came_back(caught))
+
+    # -- the arcade view ------------------------------------------------------
+    def on_show_view(self):
+        """Every encounter opens the same way: from black, with the fish
+        being announced - once. on_show_view runs again on the way back from
+        the pause overlay's Settings and Guide screens, which must not
+        announce the fish a second time or bring back one already caught.
+
+        The track is picked up rather than started: the island put it on as
+        the screen was closing. The menus' track is stopped, because Settings
+        and Guide leave it running behind them."""
+        arcade.set_background_color(arcade.color.SKY_BLUE)
+        get_island_music().stop()
+        self.music.start()
+        get_click_sound().load()
+        if not self.opened:
+            self.opened = True
+            self.fade.from_black()
+            self._opening()
+
+    def on_hide_view(self):
+        """The track belongs to the encounter: it runs from meeting the fish
+        to landing it or letting it go, and no further."""
+        self.music.stop()
+        self.controls.clear()
+
+    def on_draw(self):
+        self.clear()
+        with self.window.canvas_camera.activate():
+            if self.backdrop:
+                self.backdrop.draw()
+            else:
+                draw_gradient_sky()
+                draw_sun()
+                draw_cloud(220, 540)
+                draw_dithered_ground()
+                arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0,
+                                                  self.PAINTED_WATER_TOP,
+                                                  (60, 120, 170, 180))
+            self.fish_list.draw()
+            self.character.draw_shadow()
+            self.characters.draw()
+            self.particles.draw()
+
+            draw_scene_title(f"Day {self.state.day} - Catching")
+            if self.dialogue:
+                self.dialogue.draw()
+            self.fade.draw()
+            self.pause.draw()
+
+    def on_update(self, dt):
+        self.music.keep_going(dt)
+        if self.pause.active:
+            return
+        self.elapsed += dt
+        if self.dialogue:
+            self.dialogue.update(dt)
+        if self.leaving_in > 0:
+            self.leaving_in -= dt
+            if self.leaving_in <= 0:
+                self._leave(caught=False)
+        self.fade.update(dt)
+        self.character.update_animation(dt)
+        self.particles.update(dt)
+        # The fish rides up and down where it sits. Two sprites stood
+        # perfectly still facing each other is a screenshot, not a scene.
+        self.fish_sprite.center_y = (self.FISH_SPOT[1]
+                                     + math.sin(self.elapsed * self.BOB_SPEED)
+                                     * self.BOB_HEIGHT)
+        if self.shine and self.fish_list:
+            self.fish_sprite.texture = self.shine[FishArt.shine_frame(self.elapsed)]
+
+    # -- input ----------------------------------------------------------------
+    def on_mouse_motion(self, x, y, dx, dy):
+        if self.pause.on_mouse_motion(x, y, dx, dy):
+            return
+        if self.dialogue:
+            self.dialogue.on_mouse_motion(x, y)
+
+    def on_mouse_press(self, x, y, button, modifiers):
+        if self.pause.on_mouse_press(x, y, button, modifiers):
+            return
+        # Nothing here but the conversation, and nothing at all once the
+        # answer is in and the screen is on its way down.
+        if self.leaving_in > 0:
+            self._leave(caught=False)
+        elif self.dialogue and not self.fade.busy:
+            self.dialogue.on_mouse_press(x, y, button)
+
+    def on_key_press(self, key, modifiers):
+        if self.pause.on_key_press(key, modifiers):
+            return
+        if self.leaving_in > 0:
+            self._leave(caught=False)
+        elif self.dialogue and not self.fade.busy:
+            if key in DialogueBox.TAKE_KEYS and not self.dialogue.finished:
+                # A press while the line is still arriving reveals it rather
+                # than answering, so nothing unread is decided by accident.
+                self.dialogue.skip()
+            else:
+                self.dialogue.on_key_press(key)

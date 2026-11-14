@@ -7,9 +7,11 @@ Shōtei runs a little restaurant on a tranquil island. A postman arrives by boat
 letter from her family, a map, and an ingredient checklist. She island-hops across the
 fishing island and the farm, then returns to her kitchen to cook a feast.
 
-**Current state:** the title screens and the restaurant opening (Scene 1) are playable.
-The farm (Scene 3) is playable through a developer launcher. Fishing (Scene 2) and the
-kitchen (Scene 4) are not finished yet. See
+**Current state:** the title screens and the restaurant opening (Scene 1) are playable,
+and the restaurant's travel map sails to the fishing island (Scene 2), where the
+fishing and catching encounter are playable; Captain Hook's trade is not built yet. The
+farm (Scene 3) is playable through a developer launcher. The kitchen (Scene 4) is not
+finished yet. See
 [docs/project_structure.md](docs/project_structure.md#3-current-implementation-status).
 
 ## Requirements
@@ -44,6 +46,14 @@ python main.py
 
 > `requirements.txt` is a full `pip freeze`. The game itself only imports `arcade`,
 > `pillow` and `numpy`, so the other packages in it are not needed to play.
+
+## Run the fishing island directly
+
+Skip the title and the restaurant and start on the fishing island:
+
+```powershell
+python -m dev.run_fishing       # or: uv run python -m dev.run_fishing
+```
 
 ## Run the farm directly
 

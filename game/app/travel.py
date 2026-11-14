@@ -7,8 +7,8 @@ the window. The shared GameState travels with the player and remembers the
 island they are on (`state.island`).
 
 Scene classes are looked up by name and imported only when needed, so an
-island whose scene is not built yet (fishing, at the moment) simply reports
-itself as closed instead of breaking the import of this module.
+island whose scene is not built in a checkout simply reports itself as
+closed instead of breaking the import of this module.
 """
 
 import importlib

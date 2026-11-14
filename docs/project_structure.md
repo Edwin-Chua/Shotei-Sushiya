@@ -48,7 +48,6 @@ Code is organized by reusable feature and location. Package directories contain 
 ```text
 Shotei-Sushiya/
 ├── main.py                         # Normal game launcher
-├── run_farm.py                     # Compatibility wrapper for dev.run_farm
 ├── pyproject.toml                  # Project dependencies / uv configuration
 ├── uv.lock
 ├── requirements.txt
@@ -252,8 +251,6 @@ Run commands from the repository root with the project environment activated (or
 python main.py
 python -m dev.run_fishing
 python -m dev.run_farm
-# Existing shortcut still works:
-python run_farm.py
 python -m dev.run_kitchen          # add --male for Iketei
 python -m dev.run_travel           # sail to the farm (or: fishing, home, --from)
 
@@ -303,7 +300,7 @@ Generated previews are in `generated_assets/about-preview/` and `generated_asset
 | Fishing prototype `run.py`: `components`, `ParticleEmitter`, `player_controls.py` | `game/shared/art.py`, `game/shared/particles.py` (`ParticleField`), `game/shared/player/controls.py` |
 | Fishing prototype `asset/` folder | `assets/`: `background/` → `backgrounds/`, `bgm/` → `audio/`, `character/` → `characters/`, `fish/` and `net/` → `items/`; `logo/` and `sound_effect/` keep their names. The sliced `poses/` folders are not kept, since `game/shared/player/art.py` cuts the poses from the sheets at runtime |
 
-Old `core`, `ui`, and `scenes` Python modules are removed; update imports when merging older teammate branches. Class names and the public `main.py` / `run_farm.py` launch commands are retained.
+Old `core`, `ui`, and `scenes` Python modules are removed; update imports when merging older teammate branches. Class names and the public `main.py` launch command are retained.
 
 ## 9. Coursework Assessment Criteria Alignment
 

@@ -1,8 +1,9 @@
 """Developer launcher: boot directly into the farming island.
 
-Run from the repository root with python -m dev.run_farm. The root
-run_farm.py wrapper remains available. This uses the same GameWindow and
-GameState as the normal title-to-restaurant game entry point."""
+Run from the repository root with python -m dev.run_farm, matching the
+other dev launchers (run_fishing.py, run_kitchen.py, run_travel.py). This
+uses the same GameWindow and GameState as the normal title-to-restaurant
+game entry point."""
 
 import arcade
 

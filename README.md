@@ -61,7 +61,6 @@ The farm is not yet reachable through the normal story flow. Launch it directly:
 
 ```powershell
 python -m dev.run_farm          # or: uv run python -m dev.run_farm
-python run_farm.py              # older shortcut, same thing
 ```
 
 ## Controls

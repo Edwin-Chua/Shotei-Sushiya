@@ -593,7 +593,6 @@ class Scene1RestaurantScene(GameplayScene):
 
         self._update_boat(dt)
         self._update_postman(dt)
-        self.boat_audio.volume = get_click_sound().volume
         self.boat_audio.set_active(self.boat_mode in ("arriving", "departing"))
         self._update_effects(dt)
         self._update_interactions(dt)

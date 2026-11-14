@@ -170,3 +170,9 @@ Each place has one looping track, created with `get_music(path, base_volume)` in
 `play_music(track)` stops every other track and starts that one, so moving between the menus and Scene 1 never overlaps two songs. Settings and Guide opened from a scene's pause menu (they have a `return_view`) leave that scene's music playing.
 
 The Settings "Music" slider calls `set_music_volume(level)`. The slider reads in the menu track's own scale (default 20), and every track is set to `base_volume * level / 20`, so the balance between tracks is kept and tracks loaded later start at the current level. Scenes that still call `track.start()` directly (the farm and barn) do not stop other music; switch them to `play_music()` when they are connected to the story.
+
+### Sound effect volumes and the Settings "Sound" slider
+
+Every sound effect has its own base volume in `game/app/constants.py` (0-100): click `CLICK_SFX_VOLUME` 15, footsteps `FOOTSTEP_VOLUME` 40, Animalese speech `VOICE_VOLUME` 40, boat sailing `BOAT_SAIL_VOLUME` 12, "Collected!" chime 55, watering 45, rice mill 70. Change one number to rebalance one sound without affecting the others.
+
+The "Sound" slider calls `set_sound_volume(level)` in `game/shared/audio.py`. Like the Music slider, it reads in the click's own scale (default 15) and sets every effect to `base * level / 15` (capped at 100), so the balance between sounds is kept and 0 mutes them all. Effects are created through `_effect()`, which registers them so the slider reaches them, including sounds created later such as Scene 1's boat. Speech reads `voice_level()` fresh on every letter. The kitchen's own "ding" copies the click's volume, so it follows the slider too.

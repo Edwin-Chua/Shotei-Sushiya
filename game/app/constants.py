@@ -175,7 +175,7 @@ SCENE1_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "scene1_obstacles.json")
 ISLAND_BGM = os.path.join(str(AUDIO_DIR), "main_menu.mp3")
 CATCHING_BGM = os.path.join(str(AUDIO_DIR), "catching_fish_scene.mp3")
 MYTHICAL_BGM = os.path.join(str(AUDIO_DIR), "mythical_fish_scene.mp3")
-ISLAND_BGM_VOLUME = 20       # 0-100, read the way a device volume slider does
+ISLAND_BGM_VOLUME = 10       # 0-100, read the way a device volume slider does
 CATCHING_BGM_VOLUME = 10
 MYTHICAL_BGM_VOLUME = 10
 
@@ -206,14 +206,21 @@ FARM_BGM_VOLUME = 40
 # the music on the same scale, because it is a fraction of a second long
 # and has to be heard over a track that is playing continuously.
 CLICK_SFX = os.path.join(str(SOUND_EFFECT_DIR), "clicked.mp3")
-CLICK_SFX_VOLUME = 35
+CLICK_SFX_VOLUME = 15
+
+# Each of these has its own volume on the same 0-100 scale. The Settings
+# "Sound" slider scales all sound effects together (game/shared/audio.py's
+# set_sound_volume), keeping the differences between them.
+FOOTSTEP_VOLUME = 40         # grass footsteps under the player
+VOICE_VOLUME = 40            # animalese speech blips in dialogue
+BOAT_SAIL_VOLUME = 15        # the postman's boat arriving and leaving (Scene 1)
 
 # The chime under every "XXX Collected!" banner (game/shared/widgets/collection.py).
 # Louder than the click - it plays over open-air farm ambience rather than a
 # menu's silence, and it is the whole point of the moment rather than a tick
 # under something else.
 COLLECTED_SFX = os.path.join(str(SOUND_EFFECT_DIR), "received_an_item.mp3")
-COLLECTED_SFX_VOLUME = 55
+COLLECTED_SFX_VOLUME = 35
 
 # The splash under watering a tile (game/locations/farm/scene.py's _tile_menu_chosen).
 # Between the other two on this scale - it plays over open-air farm ambience

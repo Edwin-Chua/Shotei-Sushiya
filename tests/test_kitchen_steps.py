@@ -307,6 +307,22 @@ class LinesTest(unittest.TestCase):
             self.assertEqual(tilt > 0, index % 2 == 0)      # leaning one way, then the other
 
 
+class FilletTest(unittest.TestCase):
+    def test_head_tail_then_along_the_back(self):
+        head, tail, back = c.make_fillet_lines((0, 0, 500, 160))
+        self.assertTrue(head.upright and tail.upright and not back.upright)
+        self.assertAlmostEqual(head.middle[0], 500 * c.HEAD_CUT)
+        self.assertAlmostEqual(tail.middle[0], 500 * c.TAIL_CUT)
+        self.assertEqual((back.start[1], back.end[1]), (80, 80))
+        self.assertTrue(head.middle[0] < back.start[0] < back.end[0] < tail.middle[0])
+        self.assertAlmostEqual(head.start[1], -c.OVERHANG)
+
+    def test_a_swipe_along_the_back_is_judged_like_any_cut(self):
+        back = c.make_fillet_lines((0, 0, 500, 160))[2]
+        straight = [(x, 82) for x in range(130, 400, 5)]
+        self.assertEqual(c.evaluate_swipe(straight, back)[1], "Perfect")
+
+
 class SliceScoreTest(unittest.TestCase):
     def test_mean_rounds_half_up(self):
         score = c.SliceScore()

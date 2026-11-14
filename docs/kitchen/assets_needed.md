@@ -4,10 +4,10 @@ Everything the kitchen scene shows, where each file goes, and how to make the on
 
 ## Still to make (2026-11-14)
 
-**Needed (15):**
+**Needed (18):**
 
 - Characters: `assets/characters/parents/mum_sheet.png`, `assets/characters/parents/dad_sheet.png`, `assets/effects/kitchen/emotes.png`
-- Fish and knife: `salmon_block`, `red_tuna_block`, `white_tuna_block`, `knife`
+- Fish and knife: `salmon_whole`, `red_tuna_whole`, `white_tuna_whole`, `salmon_block`, `red_tuna_block`, `white_tuna_block`, `knife`
 - Gyudon: `frying_pan_empty`, `beef_slice_raw`, `sauce_jug`, `eggshell_halves`, `bowl_empty`, `bowl_rice`
 - Serving: `sushi_geta`, `tray`
 
@@ -57,10 +57,13 @@ These replace the objects the kama panel draws in code today, biggest improvemen
 | 12 | FI-RED | `assets/items/kitchen/red_tuna_block.png` | The red tuna block | ☐ |
 | 13 | FI-WHITE | `assets/items/kitchen/white_tuna_block.png` | The white tuna block | ☐ |
 | 14 | FI-KNIFE | `assets/items/kitchen/knife.png` | The knife that follows the mouse while slicing (a pixel placeholder now) | ☐ |
+| 15 | FI-SALMON-WHOLE | `assets/items/kitchen/salmon_whole.png` | The whole salmon that arrives on the board (a placeholder fish shape now) | ☐ |
+| 16 | FI-RED-WHOLE | `assets/items/kitchen/red_tuna_whole.png` | The whole red (bluefin) tuna | ☐ |
+| 17 | FI-WHITE-WHOLE | `assets/items/kitchen/white_tuna_whole.png` | The whole white tuna (albacore) | ☐ |
 
 Everything delivered is wired in (2026-11-14). The pot stands on the burner painted in the backdrop, the lid sits on its rim, and a pointer that turns is drawn on the backdrop's painted brass knob, so UI-KNOB is not needed. The drawn stars are kept, so N-STARS is not needed either. The scoop arrived as an empty wooden scoop; the heap of rice in it is drawn in code. RT-RICE-RAW and RT-RICE-COOKED are optional: the rice inside the pot is drawn in code (raw grains under water, turning glossy white at the reveal), and those images would only replace that.
 
-11–14 are for the cutting counter (Phase 08), which uses placeholder slabs and a pixel knife until they exist. The blocks appear as soon as they are saved: the game cuts each picture into strips along the lines, so keep the fish looking the same all along its length. The knife's tip is lined up with the pointer once the picture is in, so say when it is.
+11–17 are for the cutting counter (Phase 08), which uses placeholder shapes until they exist. Each fish arrives whole (15–17): the player cuts off its head and tail and slices along its back, and it becomes its block (11–13), which is then sliced. The pictures appear as soon as they are saved. The game cuts the whole fish and the blocks into strips along the cut lines, so keep each block looking the same all along its length. Once the whole fish and the knife are in, say so: the head and tail cuts are lined up with each fish's gills and tail, and the knife's tip with the pointer.
 
 ### Prompts
 
@@ -132,6 +135,21 @@ Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy
 **14. FI-KNIFE** — save as `assets/items/kitchen/knife.png` · attach `assets/backgrounds/kitchen_closeup_counter.png` (its knife block) and `assets/items/kitchen/kama.png`
 ```text
 Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference images EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left. Subject: a long thin Japanese sashimi knife (yanagiba): a narrow single-edged steel blade with a bright highlight along its cutting edge, a plain light-wood handle and a dark collar between them. It lies diagonally at 45 degrees with the sharp BLADE TIP in the bottom-LEFT corner and the end of the handle in the top-RIGHT corner; the blade is about two thirds of the whole length. Single object only, filling about 80% of a square canvas, generous transparent margin. TRUE transparent alpha background. No hand, no cutting board, no fish, no background, no table, no cast shadow, no text, no letters, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering. A clean usable RGBA sprite, not a presentation mockup.
+```
+
+**15. FI-SALMON-WHOLE** — save as `assets/items/kitchen/salmon_whole.png` · attach `assets/items/kitchen/salmon_slices.png` and `assets/items/kitchen/kama.png`
+```text
+Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference images EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left, the same slightly elevated three-quarter view. Subject: a whole fresh Atlantic salmon, just caught: silvery sides with a soft pink sheen, a darker blue-grey back with small black spots, a pale belly, a clear round eye and a forked tail. It lies on its side, flat and horizontal, with its HEAD on the LEFT and its tail on the right, about three times as long as it is tall, seen from the side and a little from above, as if it were lying on a cutting board. Single object only, centred, filling about 85% of the canvas width, generous transparent margin. TRUE transparent alpha background. No cutting board, no plate, no knife, no ice, no background, no table, no cast shadow, no text, no letters, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering. A clean usable RGBA sprite, not a presentation mockup.
+```
+
+**16. FI-RED-WHOLE** — save as `assets/items/kitchen/red_tuna_whole.png` · attach `assets/items/kitchen/red_tuna_slices.png` and `assets/items/kitchen/kama.png`
+```text
+Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference images EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left, the same slightly elevated three-quarter view. Subject: a whole fresh bluefin tuna, just caught: a deep navy-blue back, a bright silver belly, a row of small yellow finlets near the tail, short dark fins and a crescent-shaped tail. It lies on its side, flat and horizontal, with its HEAD on the LEFT and its tail on the right, about three times as long as it is tall, seen from the side and a little from above, as if it were lying on a cutting board. Single object only, centred, filling about 85% of the canvas width, generous transparent margin. TRUE transparent alpha background. No cutting board, no plate, no knife, no ice, no background, no table, no cast shadow, no text, no letters, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering. A clean usable RGBA sprite, not a presentation mockup.
+```
+
+**17. FI-WHITE-WHOLE** — save as `assets/items/kitchen/white_tuna_whole.png` · attach `assets/items/kitchen/white_tuna_slices.png` and `assets/items/kitchen/kama.png`
+```text
+Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference images EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left, the same slightly elevated three-quarter view. Subject: a whole fresh albacore (white) tuna, just caught: a dark steel-blue back fading to a silvery-white belly, very long pectoral fins along its side and a crescent-shaped tail. It lies on its side, flat and horizontal, with its HEAD on the LEFT and its tail on the right, about three times as long as it is tall, seen from the side and a little from above, as if it were lying on a cutting board. Single object only, centred, filling about 85% of the canvas width, generous transparent margin. TRUE transparent alpha background. No cutting board, no plate, no knife, no ice, no background, no table, no cast shadow, no text, no letters, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering. A clean usable RGBA sprite, not a presentation mockup.
 ```
 
 
@@ -245,9 +263,9 @@ Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy
 | RT-OHITSU-OPEN | the SAME wooden ohitsu rice container as reference ohitsu.png but with its lid REMOVED, showing the hollow empty inside with light wooden staves and the same hoops |
 | RT-OHITSU-LID | ONLY the round flat wooden lid of reference ohitsu.png, the same wood and colours, seen from the same angle, nothing else |
 
-### B4. Fish and knife (4)
+### B4. Fish and knife (7)
 
-Each has a full prompt under *Wanted first* (#11–14).
+Each has a full prompt under *Wanted first* (#11–17).
 
 | ID | Path | `{SUBJECT}` | Status |
 | --- | --- | --- | :-: |
@@ -255,6 +273,9 @@ Each has a full prompt under *Wanted first* (#11–14).
 | FI-RED | `assets/items/kitchen/red_tuna_block.png` | full prompt under *Wanted first* (#12) | ☐ |
 | FI-WHITE | `assets/items/kitchen/white_tuna_block.png` | full prompt under *Wanted first* (#13) | ☐ |
 | FI-KNIFE | `assets/items/kitchen/knife.png` | full prompt under *Wanted first* (#14) | ☐ |
+| FI-SALMON-WHOLE | `assets/items/kitchen/salmon_whole.png` | full prompt under *Wanted first* (#15) | ☐ |
+| FI-RED-WHOLE | `assets/items/kitchen/red_tuna_whole.png` | full prompt under *Wanted first* (#16) | ☐ |
+| FI-WHITE-WHOLE | `assets/items/kitchen/white_tuna_whole.png` | full prompt under *Wanted first* (#17) | ☐ |
 
 ### B5. Gyudon items (6)
 
@@ -341,7 +362,7 @@ The particle sheet is committed as a real asset. The depth pieces are re-cut fro
 | Characters | CH-MUM, CH-DAD, FX-EMOTES | 0 / 3 |
 | Rice tools | RT-KAMA-OPEN, RT-KAMA-LID, RT-RICE-RAW, RT-RICE-COOKED, RT-SHAMOJI, RT-UCHIWA, RT-VINEGAR, RT-OHITSU-OPEN, RT-OHITSU-LID | 6 / 6 (raw and cooked rice optional; RT-SHAMOJI not needed) |
 | Kama controls | UI-KNOB, UI-FINGER | 1 / 1 (UI-KNOB not needed) |
-| Fish | FI-SALMON, FI-RED, FI-WHITE, FI-KNIFE | 0 / 4 |
+| Fish | FI-SALMON, FI-RED, FI-WHITE, FI-KNIFE, FI-SALMON-WHOLE, FI-RED-WHOLE, FI-WHITE-WHOLE | 0 / 7 |
 | Gyudon | GY-PAN, GY-BEEF, GY-SAUCE, GY-SHELL, GY-BOWL, GY-BOWL-RICE | 0 / 6 |
 | Serving | SV-GETA, SV-TRAY | 0 / 2 |
 | Nice to have | N-SCOOP, N-JUG, N-WOK, N-STARS, N-BADGES, N-STAMP, N-ENDING | 2 / 6 (N-STARS not needed) |

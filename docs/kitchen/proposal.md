@@ -302,6 +302,8 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 
 **Layout:** the `closeup_counter` backdrop already contains an empty cutting board. A fish block sits on the board (about 360 px wide), finished slices go on plates along the bottom, and a knife sprite is the cursor.
 
+**Whole fish first (added 2026-11-14):** each fish arrives whole, as caught in the fishing scene. Two cuts take off the head and the tail and one runs along its back; the body then becomes the block, which is sliced as below. The fillet cuts are judged like the block's lines.
+
 **Step — `counter_slice`** — three blocks in a row:
 
 | Block | Lines | Twist |

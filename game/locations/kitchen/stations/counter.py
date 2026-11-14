@@ -1,18 +1,21 @@
-"""The cutting counter: slicing three fish blocks into sashimi.
+"""The cutting counter: the fish caught earlier, cut into sashimi.
 
 One step for now:
-    SliceStep   swipe the knife along the dashed lines across a salmon, a
-                red tuna and a white tuna block
+    SliceStep   each fish arrives whole: cut off its head and tail and slice
+                along its back, and it becomes a block; then swipe along the
+                dashed lines across the block to cut it into slices. A
+                salmon, a red tuna and a white tuna, in turn.
 
 The moulding step joins this station next; until then a visit ends after
 the slicing and the station is not finished, so it can be played again.
 
 The rules and their scoring live in counter_rules.py. This file draws the
-blocks and the knife, turns strokes into those rules, and adds the effects.
+fish and the knife, turns strokes into those rules, and adds the effects.
 """
 
 import math
 import random
+from dataclasses import dataclass
 
 import arcade
 from PIL import Image, ImageChops, ImageDraw
@@ -25,13 +28,15 @@ from game.locations.kitchen.panel import CREAM, GOLD, INK
 from game.locations.kitchen.stations import counter_rules as rules
 from game.locations.kitchen.stations.base import StationPanel, Step
 
-# Where things are in the panel, as fractions of its area. The block sits in
+# Where things are in the panel, as fractions of its area. The fish lies in
 # the middle of the cutting board painted into the backdrop; the finished
 # slices line up on the clear worktop to its right.
-BLOCK = (0.336, 0.363)
+BOARD = (0.336, 0.363)
 SLOTS = ((0.66, 0.36), (0.78, 0.36), (0.90, 0.36))
 
-BLOCK_WIDTH = 360       # px
+# The two stages of each fish, and how wide each is drawn (px).
+WHOLE, BLOCK = "whole", "block"
+WIDTHS = {WHOLE: 520, BLOCK: 360}
 SLICES_HEIGHT = 90      # a finished plate of slices in its slot
 TURN_HEIGHT = 120       # the slices where the block was, as it turns into them
 KNIFE_HEIGHT = 150
@@ -41,21 +46,37 @@ KNIFE_HEIGHT = 150
 KNIFE_TIP = (-0.46, -0.46)
 KNIFE_POINTING = 225
 
-# The fish, in the order they are cut: (block picture, slices picture, flesh
-# colour, lines, twist). The twists: every line shows at once, the lines
-# show one after another, or one after another against a timer.
+
+@dataclass(frozen=True)
+class Fish:
+    whole: str      # picture of the whole fish, head to the left
+    block: str      # picture of the block cut from it
+    slices: str     # picture of its slices
+    skin: tuple     # colours of the stand-ins drawn until the pictures exist
+    flesh: tuple    # (the flesh is also the colour of the juice)
+    lines: int      # lines across the block
+    twist: str      # "all" show at once, "one by one", or "timed" one by one
+
+
+# In the order they are cut, each one harder to slice than the last.
 FISH = {
-    "salmon": ("salmon_block", "salmon_slices", (246, 128, 84), 3, "all"),
-    "red_tuna": ("red_tuna_block", "red_tuna_slices", (190, 36, 48), 3, "one by one"),
-    "white_tuna": ("white_tuna_block", "white_tuna_slices", (240, 212, 198), 4, "timed"),
+    "salmon": Fish("salmon_whole", "salmon_block", "salmon_slices",
+                   (196, 200, 210), (246, 128, 84), 3, "all"),
+    "red_tuna": Fish("red_tuna_whole", "red_tuna_block", "red_tuna_slices",
+                     (52, 70, 110), (190, 36, 48), 3, "one by one"),
+    "white_tuna": Fish("white_tuna_whole", "white_tuna_block", "white_tuna_slices",
+                       (96, 118, 150), (240, 212, 198), 4, "timed"),
 }
-LINE_SECONDS = 2.5      # the white tuna's timer for each line
+FILLET_CUTS = 3         # head, tail and along the back
+LINE_SECONDS = 2.5      # the white tuna block's timer for each line
 GAP = 8                 # px the strips slide apart at each cut
 MIN_STROKE = 20         # px: anything shorter is a click, not a swipe
 
-ARRIVING, CUTTING, TURNING, LEAVING = "arriving", "cutting", "turning", "leaving"
-ARRIVE_SECONDS = 0.4    # the block sliding in from the right
-TURN_SECONDS = 0.4      # the strips becoming the slices picture
+ARRIVING, CUTTING, BREAKING, TURNING, LEAVING = (
+    "arriving", "cutting", "breaking", "turning", "leaving")
+ARRIVE_SECONDS = 0.4    # the fish sliding in from the right
+BREAK_SECONDS = 0.4     # the head and tail going, the body becoming the block
+TURN_SECONDS = 0.4      # the block's strips becoming the slices picture
 LEAVE_SECONDS = 0.5     # the slices moving to their slot
 END_SECONDS = 0.4       # after the last slices land, before the stars
 
@@ -79,15 +100,31 @@ def _smooth(t):
 # ==========================================================================
 # Pictures
 # ==========================================================================
-def _stand_in_block(colour):
+def _stand_in_fish(skin):
+    """A whole fish until its picture exists: a plain fish shape in chunky
+    pixels, head to the left."""
+    width, height = 130, 44
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    back = tuple(max(0, c - 60) for c in skin)
+    belly = tuple(min(255, c + 45) for c in skin)
+    draw.polygon([(100, 22), (127, 3), (121, 22), (127, 41)], fill=back, outline=INK)
+    draw.ellipse((2, 5, 112, 39), fill=skin, outline=INK)
+    draw.chord((6, 18, 108, 37), 0, 180, fill=belly)
+    draw.line([(28, 9), (25, 35)], fill=back, width=2)
+    draw.ellipse((11, 14, 18, 21), fill=(250, 250, 250), outline=INK)
+    return image.resize((width * 4, height * 4), Image.NEAREST)
+
+
+def _stand_in_block(flesh):
     """A fish block until its picture exists: a rounded slab with fat
     stripes, in chunky pixels."""
     width, height = 90, 38
     image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    dark = tuple(max(0, c - 80) for c in colour)
-    light = tuple(min(255, c + 45) for c in colour)
-    draw.rounded_rectangle((1, 1, width - 2, height - 2), radius=6, fill=colour)
+    dark = tuple(max(0, c - 80) for c in flesh)
+    light = tuple(min(255, c + 45) for c in flesh)
+    draw.rounded_rectangle((1, 1, width - 2, height - 2), radius=6, fill=flesh)
     for x in range(6, width - 8, 12):
         draw.line([(x, 4), (x + 9, height - 5)], fill=light, width=3)
     draw.rounded_rectangle((1, 1, width - 2, height - 2), radius=6, outline=dark, width=2)
@@ -107,36 +144,43 @@ def _stand_in_knife():
     return image.resize((size * 6, size * 6), Image.NEAREST)
 
 
-def block_image(fish):
-    """The fish block as a Pillow picture, BLOCK_WIDTH px wide."""
-    if fish not in _pictures:
-        name, _slices, colour, _count, _twist = FISH[fish]
-        image = art.trimmed_image(name) if art.exists(name) else _stand_in_block(colour)
-        height = max(1, round(image.height * BLOCK_WIDTH / image.width))
-        _pictures[fish] = image.resize((BLOCK_WIDTH, height), Image.NEAREST)
-    return _pictures[fish]
+def piece_image(fish, stage):
+    """The whole fish or its block as a Pillow picture, as wide as its stage
+    is drawn."""
+    key = (fish, stage)
+    if key not in _pictures:
+        kind = FISH[fish]
+        name = kind.whole if stage == WHOLE else kind.block
+        if art.exists(name):
+            image = art.trimmed_image(name)
+        else:
+            image = _stand_in_fish(kind.skin) if stage == WHOLE else _stand_in_block(kind.flesh)
+        width = WIDTHS[stage]
+        height = max(1, round(image.height * width / image.width))
+        _pictures[key] = image.resize((width, height), Image.NEAREST)
+    return _pictures[key]
 
 
-def strip_textures(fish, cuts):
-    """The block cut at `cuts`, each cut given as its x at the top and at
-    the bottom of the block picture: one texture per strip, left to right.
-    Each is the size of the whole block, clear outside its own strip."""
-    key = (fish, cuts)
+def strip_textures(fish, stage, cuts):
+    """The piece cut at `cuts`, each cut given as its x at the top and at the
+    bottom of the picture: one texture per strip, left to right. Each is the
+    size of the whole picture, clear outside its own strip."""
+    key = (fish, stage, cuts)
     if key not in _textures:
-        block = block_image(fish)
-        width, height = block.size
-        alpha = block.getchannel("A")
+        picture = piece_image(fish, stage)
+        width, height = picture.size
+        alpha = picture.getchannel("A")
         edges = [(-2, -2), *cuts, (width + 2, width + 2)]
         strips = []
         for index, ((left_top, left_bottom), (right_top, right_bottom)) in enumerate(
                 zip(edges, edges[1:])):
-            mask = Image.new("L", block.size, 0)
+            mask = Image.new("L", picture.size, 0)
             ImageDraw.Draw(mask).polygon([(left_top, -2), (right_top, -2),
                                           (right_bottom, height + 2), (left_bottom, height + 2)],
                                          fill=255)
-            piece = block.copy()
+            piece = picture.copy()
             piece.putalpha(ImageChops.multiply(alpha, mask))
-            strips.append(arcade.Texture(piece, hash=f"kitchen-strip-{fish}-{cuts}-{index}"))
+            strips.append(arcade.Texture(piece, hash=f"kitchen-strip-{fish}-{stage}-{cuts}-{index}"))
         _textures[key] = strips
     return _textures[key]
 
@@ -150,7 +194,7 @@ def knife_texture():
 
 
 def slices_texture(fish, height):
-    return art.prop_texture(FISH[fish][1], height)
+    return art.prop_texture(FISH[fish].slices, height)
 
 
 def draw_dashed(start, end, alpha, dash=12, gap=8):
@@ -168,20 +212,34 @@ def draw_dashed(start, end, alpha, dash=12, gap=8):
 
 
 # ==========================================================================
-# One block
+# The fish on the board
 # ==========================================================================
 class Block:
-    """A fish block on the board: its lines and the strips it is cut into."""
+    """One fish on the board: whole when it arrives, then the block cut from
+    it. Keeps its lines and the strips it has been cut into."""
 
-    def __init__(self, fish, rect, rng):
+    def __init__(self, fish, centre, rng):
         self.fish = fish
-        _picture, _slices, self.colour, count, self.twist = FISH[fish]
-        self.rect = rect            # where it rests: left, bottom, right, top
-        self.lines = sorted(rules.make_lines(rect, count, rng), key=lambda line: line.middle[0])
+        self.kind = FISH[fish]
+        self.centre = centre
+        self.rng = rng
         self.state = ARRIVING
         self.clock = 0.0
-        self.timer = LINE_SECONDS   # the timed line's time left
+        self.set_stage(WHOLE)
+
+    def set_stage(self, stage):
+        """Lay the whole fish or its block on the board, with its lines."""
+        self.stage = stage
+        width, height = piece_image(self.fish, stage).size
+        x, y = self.centre
+        self.rect = (x - width / 2, y - height / 2, x + width / 2, y + height / 2)
+        if stage == WHOLE:
+            self.lines = rules.make_fillet_lines(self.rect)
+        else:
+            self.lines = sorted(rules.make_lines(self.rect, self.kind.lines, self.rng),
+                                key=lambda line: line.middle[0])
         self.offsets = [0.0]        # each strip's slide, px, left to right
+        self.timer = LINE_SECONDS   # the timed line's time left
 
     @property
     def all_cut(self):
@@ -189,14 +247,18 @@ class Block:
 
     def visible_lines(self):
         """The uncut lines the player can see now."""
-        uncut = [line for line in self.lines if not line.cut]
         if self.state != CUTTING:
             return []
-        return uncut if self.twist == "all" else uncut[:1]
+        uncut = [line for line in self.lines if not line.cut]
+        if self.stage == WHOLE:
+            # The head and the tail first; the cut along the back comes last.
+            return [line for line in uncut if line.upright] or uncut
+        return uncut if self.kind.twist == "all" else uncut[:1]
 
     def strip_of(self, line):
-        """Which strip (from the left) an uncut line lies on."""
-        return sum(1 for other in self.lines if other.cut and other.middle[0] < line.middle[0])
+        """Which strip (from the left) a line lies on."""
+        return sum(1 for other in self.lines
+                   if other.cut and other.upright and other.middle[0] < line.middle[0])
 
     def shown(self, line):
         """A line where it is drawn: moved along with the strip it lies on."""
@@ -205,9 +267,12 @@ class Block:
         return rules.CutLine((x0 + shift, y0), (x1 + shift, y1))
 
     def cut(self, line):
-        """Split the strip under the line in two; they slide apart."""
-        index = self.strip_of(line)
-        self.offsets.insert(index, self.offsets[index])
+        """An upright cut splits the strip under it in two, and they slide
+        apart. (The cut along the back splits nothing: the body becomes the
+        block straight after it.)"""
+        if line.upright:
+            index = self.strip_of(line)
+            self.offsets.insert(index, self.offsets[index])
         line.cut = True
         self.timer = LINE_SECONDS
 
@@ -218,12 +283,12 @@ class Block:
             self.offsets[index] = offset + (target - offset) * min(1.0, dt * 14)
 
     def cuts(self):
-        """The cut lines in block-picture pixels: (x at its top, x at its
+        """The upright cuts in picture pixels: (x at its top, x at its
         bottom), left to right."""
         left, bottom, _right, top = self.rect
         found = []
         for line in self.lines:
-            if line.cut:
+            if line.cut and line.upright:
                 (x0, y0), (x1, y1) = line.start, line.end
                 found.append(tuple(round(x0 + (x1 - x0) * (y - y0) / (y1 - y0) - left)
                                    for y in (top + 2, bottom - 2)))
@@ -240,7 +305,7 @@ class SliceStep(Step):
     def __init__(self):
         super().__init__()
         self.cursor_hidden = False
-        self.block = None           # the block on the board, once the step starts
+        self.block = None           # the fish on the board, once the step starts
 
     @property
     def fx(self):
@@ -251,29 +316,29 @@ class SliceStep(Step):
         self.rng = random.Random()
         self.order = list(FISH)
         self.index = 0
-        self.block = self._new_block(0)
+        self.block = Block(self.order[0], self.context.at(*BOARD), self.rng)
         self.placed = []            # fish whose slices are in their slots
         self.score = rules.SliceScore()
         self.stroke = None          # the points of the swipe in progress
         self.trail = SlashTrail(self.context.area)
-        self.cursor = self.context.at(BLOCK[0] + 0.2, BLOCK[1])
+        self.cursor = self.context.at(BOARD[0] + 0.25, BOARD[1])
         self.heading = None         # degrees the knife is moving, while dragging
         self.knife_angle = 0.0
         self.ending = None
 
-    def _new_block(self, index):
-        x, y = self.context.at(*BLOCK)
-        width, height = block_image(self.order[index]).size
-        rect = (x - width / 2, y - height / 2, x + width / 2, y + height / 2)
-        return Block(self.order[index], rect, self.rng)
-
     # -- what the panel shows ------------------------------------------------
     @property
     def instruction(self):
-        twist = self.block.twist if self.block is not None else "all"
-        if twist == "timed":
+        block = self.block
+        if block is None:
+            return "Swipe the knife along each dashed line in one smooth stroke"
+        if block.stage == WHOLE:
+            if any(line.upright and not line.cut for line in block.lines):
+                return "Cut off the head and the tail - one smooth stroke each"
+            return "Now slice along its back to fillet it"
+        if block.kind.twist == "timed":
             return "Quick! Cut each line before its timer runs out"
-        if twist == "one by one":
+        if block.kind.twist == "one by one":
             return "The lines appear one at a time - swipe along each"
         return "Swipe the knife along each dashed line in one smooth stroke"
 
@@ -347,24 +412,25 @@ class SliceStep(Step):
             for share in (0.25, 0.5, 0.75):
                 x = drawn.start[0] + (drawn.end[0] - drawn.start[0]) * share
                 y = drawn.start[1] + (drawn.end[1] - drawn.start[1]) * share
-                fx.screen.burst(presets.JUICE, x, y, count=random.randint(3, 4), tint=block.colour)
+                fx.screen.burst(presets.JUICE, x, y, count=random.randint(3, 4),
+                                tint=block.kind.flesh)
             fx.shake_screen(3, 0.12)
             if perfect:
                 fx.freeze(0.05)
                 fx.screen.burst(presets.GLINTS, *drawn.end, count=8)
-            fx.pop(f"{grade}!", drawn.end[0], drawn.end[1] + 30,
-                   GOLD if perfect else CREAM)
+            fx.pop(f"{grade}!", drawn.end[0], drawn.end[1] + 30, GOLD if perfect else CREAM)
         if perfect:
             self.context.events.emit(ev.PERFECT, station=self.context.station_id,
                                      step=self.id, kind="cut")
         if block.all_cut:
-            block.state, block.clock = TURNING, 0.0
+            block.state = BREAKING if block.stage == WHOLE else TURNING
+            block.clock = 0.0
             if fx is not None:
-                fx.screen.burst(presets.GLINTS, *self.context.at(*BLOCK), count=14)
+                fx.screen.burst(presets.GLINTS, *self.context.at(*BOARD), count=14)
 
     def force_perfect(self):
-        """The presenter's skip: every line Perfect, no misses."""
-        lines = sum(FISH[fish][3] for fish in FISH)
+        """The presenter's skip: every cut Perfect, no misses."""
+        lines = sum(FILLET_CUTS + kind.lines for kind in FISH.values())
         self.score.grades, self.score.misses = [3] * lines, 0
         self._finish(presenter=True)
 
@@ -401,23 +467,26 @@ class SliceStep(Step):
             return
         block = self.block
         block.clock += dt
-        if block.state in (CUTTING, TURNING):
+        if block.state in (CUTTING, BREAKING, TURNING):
             block.slide_strips(dt)      # the last cut still opens up as it fades
         if block.state == ARRIVING and block.clock >= ARRIVE_SECONDS:
             block.state, block.clock, block.timer = CUTTING, 0.0, LINE_SECONDS
         elif block.state == CUTTING:
-            if block.twist == "timed":
+            if block.stage == BLOCK and block.kind.twist == "timed":
                 block.timer -= dt
                 if block.timer <= 0:
                     # Too slow: the line is cut for you, and only scores Good.
                     self._cut(block.visible_lines()[0], 1, "Good", swiped=False)
+        elif block.state == BREAKING and block.clock >= BREAK_SECONDS:
+            block.set_stage(BLOCK)
+            block.state, block.clock = CUTTING, 0.0
         elif block.state == TURNING and block.clock >= TURN_SECONDS:
             block.state, block.clock = LEAVING, 0.0
         elif block.state == LEAVING and block.clock >= LEAVE_SECONDS:
             self.placed.append(block.fish)
             self.index += 1
             if self.index < len(self.order):
-                self.block = self._new_block(self.index)
+                self.block = Block(self.order[self.index], self.context.at(*BOARD), self.rng)
             else:
                 self.block, self.ending = None, END_SECONDS
 
@@ -441,13 +510,22 @@ class SliceStep(Step):
         if block.state == ARRIVING:
             slide = (1.0 - _ease_out(block.clock / ARRIVE_SECONDS)) * 900
 
-        if block.state in (ARRIVING, CUTTING, TURNING):
-            fade = 1.0 - block.clock / TURN_SECONDS if block.state == TURNING else 1.0
-            strips = strip_textures(block.fish, block.cuts())
-            for texture, offset in zip(strips, block.offsets):
-                arcade.draw_texture_rect(texture, arcade.LBWH(left + offset + slide, bottom,
-                                                              width, height),
-                                         alpha=int(255 * max(0.0, fade)), pixelated=True)
+        if block.state in (ARRIVING, CUTTING, BREAKING, TURNING):
+            strips = strip_textures(block.fish, block.stage, block.cuts())
+            fade, away = 1.0, 0.0
+            if block.state in (BREAKING, TURNING):
+                fade = max(0.0, 1.0 - block.clock / (BREAK_SECONDS if block.state == BREAKING
+                                                     else TURN_SECONDS))
+            if block.state == BREAKING:
+                away = 60 * _ease_out(block.clock / BREAK_SECONDS)   # head and tail go
+            last = len(strips) - 1
+            for index, (texture, offset) in enumerate(zip(strips, block.offsets)):
+                push = -away if index == 0 else away if index == last else 0.0
+                arcade.draw_texture_rect(texture, arcade.LBWH(left + offset + slide + push,
+                                                              bottom, width, height),
+                                         alpha=int(255 * fade), pixelated=True)
+        if block.state == BREAKING:
+            self._draw_new_block(block)
         if block.state in (TURNING, LEAVING):
             self._draw_turning(block)
         if block.state != CUTTING:
@@ -457,13 +535,21 @@ class SliceStep(Step):
         for line in block.visible_lines():
             drawn = block.shown(line)
             draw_dashed(drawn.start, drawn.end, pulse)
-            if block.twist == "timed":
+            if block.stage == BLOCK and block.kind.twist == "timed":
                 self._draw_timer(drawn.end, block.timer)
+
+    def _draw_new_block(self, block):
+        """The block fading in where the fish's body was."""
+        texture = strip_textures(block.fish, BLOCK, ())[0]
+        x, y = self.context.at(*BOARD)
+        arcade.draw_texture_rect(texture, arcade.XYWH(x, y, texture.width, texture.height),
+                                 alpha=int(255 * min(1.0, block.clock / BREAK_SECONDS)),
+                                 pixelated=True)
 
     def _draw_turning(self, block):
         """The slices picture fading in where the block was, then moving to
         its slot and shrinking to fit."""
-        start_x, start_y = self.context.at(*BLOCK)
+        start_x, start_y = self.context.at(*BOARD)
         end_x, end_y = self.context.at(*SLOTS[self.index])
         if block.state == TURNING:
             t, alpha = 0.0, min(1.0, block.clock / TURN_SECONDS)

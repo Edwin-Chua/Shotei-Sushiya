@@ -760,11 +760,23 @@ def swipe(scene, start, end, steps=12, wobble=0.0, save_as=None):
 
 
 def cut_block(scene, step, wobble=0.0, short_swipes=0, wait=False, save_as=None):
-    """Cut the block on the board: `short_swipes` misses first, then every
-    line in turn (or, with `wait`, let each line's timer cut it)."""
+    """Cut one fish all the way. First, cleanly, off with its head and tail
+    and along its back; then the block: `short_swipes` misses first, then
+    every line in turn (or, with `wait`, let each line's timer cut it)."""
     run_until(scene, lambda: step.block is not None and step.block.state == "cutting",
-              2.0, "a block to cut")
+              2.0, "a fish to cut")
     block = step.block
+    for _ in range(200):
+        if block.stage != "whole":
+            break
+        lines = block.visible_lines()
+        if lines:
+            line = block.shown(lines[0])
+            swipe(scene, line.end, line.start, save_as=save_as)
+            save_as = None
+        else:
+            run(scene, 0.05)
+    run_until(scene, lambda: block.state == "cutting", 2.0, "the block")
     for _ in range(short_swipes):
         line = block.shown(block.visible_lines()[0])
         (x0, y0), (x1, y1) = line.start, line.end
@@ -808,7 +820,7 @@ def check_phase_08(window):
     result = step.result
     assert result.stars == 3 and result.perfect and result.details["knife_master"], \
         f"clean strokes gave {result.stars} stars, details {result.details}"
-    assert result.details["lines"] == [3] * 10 and len(perfects) == 10
+    assert result.details["lines"] == [3] * 19 and len(perfects) == 19
     run_until(scene, lambda: scene.panel is None, 6.0, "the counter to close")
     inventory = scene.state.inventory
     assert (inventory.sushi_fish, inventory.sashimi_slices) == (0, 3)
@@ -835,9 +847,10 @@ def check_phase_08(window):
         f"a sloppy visit gave {result.stars} stars, details {result.details}"
     run_until(scene, lambda: scene.panel is None, 6.0, "the counter to close")
     print(f"  sloppy visit: {result.details['lines']}, {result.details['misses']} misses")
-    print("PASS phase 08: clean strokes are all Perfect with Knife Master, wobbly strokes grade "
-          "lower, short swipes miss and cost a star, the white tuna's timers cut for you, "
-          "F5 off keeps judging without a trail, the counter stays open after slicing")
+    print("PASS phase 08: each fish is cut from whole to block to slices, clean strokes are all "
+          "Perfect with Knife Master, wobbly strokes grade lower, short swipes miss and cost a "
+          "star, the white tuna's timers cut for you, F5 off keeps judging without a trail, "
+          "the counter stays open after slicing")
 
 
 CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,

@@ -208,13 +208,13 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
 
 ## Phase 08 — Cutting counter: Slice (2026-11-14)
 
-- **What was built:** slicing three fish blocks into sashimi. The knife is the pointer; swipe it along each dashed line in one stroke. A salmon block shows all three lines, a red tuna block shows its three lines one at a time, and a white tuna block puts a 2.5 s timer on each of its four lines. Every cut splits the block, and each finished block turns into its plate of slices.
+- **What was built:** cutting the fish caught in the fishing scene into sashimi. Each fish arrives whole: cut off its head and tail and slice along its back, and it becomes a block. The knife is the pointer; swipe it along each dashed line in one stroke. The salmon block shows all three lines, the red tuna block shows its three lines one at a time, and the white tuna block puts a 2.5 s timer on each of its four lines. Every cut splits the piece, and each finished block turns into its plate of slices.
 - **Techniques:**
   - **Swipe recognition:** a stroke is resampled every 4 px along its length, then projected onto the nearest visible line. Coverage is how much of the line the projection spans (at least 80 %, in either direction); the mean perpendicular distance then sets the grade: 8 px or less is Perfect, 18 Great, 30 Good, anything else a miss.
   - **Slash trail:** the last 0.35 s of the stroke is drawn as a line that thins and fades with age, white over an aqua edge. It is drawn with Pillow into a quarter-size picture and shown four times bigger with crisp pixels and additive light, so the streak is chunky pixels like the art, and the gaps between the points of a fast swipe are bridged.
   - **Game feel:** every cut has juice droplets in the fish's colour, the knife sound pitched a few percent up or down, and a 3 px shake for 0.12 s. A Perfect adds a 50 ms freeze-frame (hit-stop), a glint and a "Perfect!" pop.
   - **The block is really cut:** the block picture is split along the cut lines with polygon masks (Pillow), and the strips slide 8 px apart with an ease-out, so the cut you made is the cut you see.
-  - **Food transformation:** a fully cut block crossfades into its plate of slices, which then slides into its place in a row.
+  - **Food transformation, twice:** after the head, tail and back cuts, the head and tail slide away while the body crossfades into a clean block (whole fish to saku); a fully cut block then crossfades into its plate of slices, which slides into its place in a row.
   - **Difficulty ramp:** relaxed (every line shown), then sequential (one line at a time), then timed (a ring per line; a line left to run out is cut for you and only scores Good).
   - **Scoring:** the line grades averaged, one star off for three or more misses; Knife Master needs every line Perfect and no miss.
 - **Effect → brief category:** particles (juice droplets, glints), motion (slash trail, strips sliding, block arriving, slices moving), game feel (shake, hit-stop, pop text), transformation (block to slices), sound (pitched knife slice).
@@ -227,4 +227,4 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - **Strokes are not evenly sampled:** mouse events come faster on slow parts of a stroke, so averaging raw points let a stroke that crawled along the line hide a part that strayed. Resampling the stroke every 4 px fixed it.
   - **Lines moving with the strips:** after a cut the strips slide apart, so the uncut lines are drawn, and judged, where their strip has moved to.
   - **The last cut not opening up:** the strips stopped sliding the moment the block began turning into slices; they now keep sliding while they fade.
-- **Numbers:** clean strokes along every line score 10 Perfects (Knife Master). Strokes swinging 22 px either side of the line grade Great, 40 px Good. Three short swipes cost a star.
+- **Numbers:** clean strokes along every line score 19 Perfects: 9 fillet cuts and 10 slices (Knife Master). Strokes swinging 22 px either side of the line grade Great, 40 px Good. Three short swipes cost a star.

@@ -1,10 +1,11 @@
 """The rules of slicing, kept apart from the drawing so they can be tested.
 
-    CutLine         one line across a fish block
-    evaluate_swipe  how well a stroke followed a line
-    match_line      which line a stroke was meant for
-    make_lines      the lines across a block
-    SliceScore      the grades, the misses, the stars and the Knife Master badge
+    CutLine            one line to cut along
+    evaluate_swipe     how well a stroke followed a line
+    match_line         which line a stroke was meant for
+    make_fillet_lines  the cuts that turn a whole fish into a block
+    make_lines         the lines across a block, into slices
+    SliceScore         the grades, the misses, the stars and the Knife Master badge
 
 Pure Python, no arcade import.
 """
@@ -20,6 +21,11 @@ GRADES = ((8.0, 3, "Perfect"), (18.0, 2, "Great"), (30.0, 1, "Good"))
 OVERHANG = 12           # px the lines run past the block's top and bottom
 TILT = (12.0, 18.0)     # degrees from upright
 SAMPLE_STEP = 4.0       # px between the points a stroke is measured at
+# Where a whole fish (head on the left) is cut into a block, as shares of its
+# length: behind the head, before the tail, and how far those cuts lean.
+HEAD_CUT = 0.24
+TAIL_CUT = 0.84
+FILLET_LEAN = 10.0
 
 
 @dataclass
@@ -35,6 +41,12 @@ class CutLine:
     @property
     def middle(self):
         return ((self.start[0] + self.end[0]) / 2, (self.start[1] + self.end[1]) / 2)
+
+    @property
+    def upright(self):
+        """More up-and-down than across: a cut that splits a piece in two
+        side by side."""
+        return abs(self.end[1] - self.start[1]) > abs(self.end[0] - self.start[0])
 
     def along(self, point):
         """(how far along the line, 0 at its start and 1 at its end; px off
@@ -105,6 +117,25 @@ def match_line(points, lines):
         return None
     middle = path[len(path) // 2]
     return min(lines, key=lambda line: line.distance(middle))
+
+
+def make_fillet_lines(fish):
+    """The cuts that turn a whole fish (left, bottom, right, top; head on the
+    left) into a block: off with the head, off with the tail, then one long
+    cut along its back between them. The first two stand nearly upright and
+    run OVERHANG px past the fish; the last lies flat."""
+    left, bottom, right, top = fish
+    middle_y = (bottom + top) / 2
+    reach = (top - bottom) / 2 + OVERHANG
+    lean = math.tan(math.radians(FILLET_LEAN)) * reach
+    lines = []
+    for share, sign in ((HEAD_CUT, 1), (TAIL_CUT, -1)):
+        x = left + (right - left) * share
+        lines.append(CutLine((x - sign * lean, middle_y - reach), (x + sign * lean, middle_y + reach)))
+    start = left + (right - left) * (HEAD_CUT + 0.04)
+    end = left + (right - left) * (TAIL_CUT - 0.04)
+    lines.append(CutLine((start, middle_y), (end, middle_y)))
+    return lines
 
 
 def make_lines(block, count, rng):

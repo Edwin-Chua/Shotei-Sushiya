@@ -51,8 +51,8 @@ STAND_SPOTS = {
 PASS_ANCHOR = (1365, 455)         # the plates at the counter's right-hand end
 # Where each finished dish waits at the pass: on the clear stretch of counter
 # between the knife and the plates. The platter is drawn this wide.
-PASS_DISHES = {"nigiri": (1268, 484)}
-PASS_PLATTER_WIDTH = 84
+PASS_DISHES = {"nigiri": (1320, 516)}
+PASS_PLATTER_WIDTH = 78
 PASS_STAND = (1310, 300)
 TABLE_CENTRE = (913, 375)
 SERVE_STAND = (760, 518)          # north-west of the table, facing it

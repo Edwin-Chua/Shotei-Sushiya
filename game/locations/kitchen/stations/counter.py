@@ -45,7 +45,7 @@ WHOLE, BLOCK = "whole", "block"
 WIDTHS = {WHOLE: 520, BLOCK: 360}
 SLICES_HEIGHT = 90      # a finished plate of slices in its slot
 GETA_WIDTH = 300
-SUSHI_HEIGHT = 70       # a finished nigiri
+SUSHI_HEIGHT = 56       # a finished nigiri
 RICE_SOURCE_HEIGHT = 100
 TURN_HEIGHT = 120       # the slices where the block was, as it turns into them
 KNIFE_HEIGHT = 150
@@ -200,7 +200,9 @@ def geta_texture():
 def geta_spot(index, geta_x, geta_y, geta_height):
     """Where the bottom middle of the nigiri number `index` (0-2) sits on a
     geta drawn with its middle at (geta_x, geta_y)."""
-    return geta_x + (index - 1) * GETA_WIDTH * 0.3, geta_y + geta_height * 0.18
+    # Spaced to leave an even margin at each end of the board, and standing
+    # on the middle of its top rather than on its far edge.
+    return geta_x + (index - 1) * GETA_WIDTH * 0.25, geta_y + geta_height * 0.02
 
 
 def nigiri_platter():

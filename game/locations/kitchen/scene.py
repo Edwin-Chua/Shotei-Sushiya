@@ -352,8 +352,11 @@ class KitchenScene(GameplayScene):
             platter = nigiri_platter()
             x, y = layout.PASS_DISHES["nigiri"]
             scale = layout.PASS_PLATTER_WIDTH / platter.width
-            arcade.draw_texture_rect(platter, arcade.XYWH(x, y, platter.width * scale,
-                                                          platter.height * scale),
+            width, height = platter.width * scale, platter.height * scale
+            # A soft shadow under the board, so it sits on the counter
+            # instead of floating above it.
+            arcade.draw_ellipse_filled(x, y - height / 2 + 4, width, 10, (30, 18, 10, 110))
+            arcade.draw_texture_rect(platter, arcade.XYWH(x, y, width, height),
                                      pixelated=True)
 
     def _sparkle_pass(self, dt):

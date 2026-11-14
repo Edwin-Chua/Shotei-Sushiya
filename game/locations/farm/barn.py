@@ -330,6 +330,7 @@ class BarnInteriorScene(GameplayScene):
         # already updates its own dependents in after moving the character.
         self._update_barn_camera()
         self.barn_keeper.update(dt)
+        self.collection_popup.update(dt)   # keep the banner playing out here too
 
         near = self._at_exit(*self.character.feet)
         if self.prompt.update(dt, near, self.controls.interact_seconds):
@@ -359,7 +360,8 @@ class BarnInteriorScene(GameplayScene):
             if not self.journal.active:
                 self.prompt.draw(SCREEN_WIDTH / 2, self.EXIT_ZONE[3] + 30)
                 if not self.talking:
-                    self.cattle_prompt.draw(*self.barn_keeper.label_point)
+                    screen_point = self.barn_camera.project(self.barn_keeper.label_point)
+                    self.cattle_prompt.draw(screen_point.x, screen_point.y)
             draw_location_title("Barn")
             draw_key_hints(self.FOOTER)
             self.journal.draw()

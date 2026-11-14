@@ -3,6 +3,20 @@
 **Goal:** Split the cooked rice — sushi rice into the hangiri, plain rice into the ohitsu — then season it with vinegar and fan it to skin-warm while the steam blows sideways. It ends with the "Rice Ready!" moment.
 
 **Depends on:** Phases 01–06.
+
+> **As built (2026-11-14).**
+> - **Files.** The station is `stations/hangiri.py`; the pure models are in `stations/hangiri_rules.py`, tested in `tests/test_kitchen_steps.py`.
+> - **The bench.** Both steps share one `RiceBench`:
+>   - the kama of cooked rice on the painted burner (the same `KamaPot` as the kama visit, drawn without the gas knob)
+>   - the hangiri at the front of the worktop, and the ohitsu just behind it
+>   - the rice in each container is drawn in code as chunky pixels: the tub's opening sunk below the rim, so the far wall shows above it and the near rim hides its front edge. Each scoop raises it, and the kama empties as the rice goes out
+> - **The paddle.** There is no separate shamoji image: the wooden rice scoop from the kama visit doubles as the paddle. It rests in the kama, and while carried its bowl follows the mouse.
+> - **Spills.** The paddle's speed is smoothed over 0.05 s, so one jerky frame alone is not a spill. A scoop let go over both containers goes into the one whose opening is nearer.
+> - **Vinegar.** The bottle glides over the tub and tips, like the jug in the kama visit. The water clip loops while pouring and stops on release, instead of a one-shot cut at 0.8 s.
+> - **Fan.** The uchiwa picture is mirrored so it leans in from the right, and it swings round the end of its handle. Each stroke is a gust on the panel's particle layer (`ParticleSystem.gust`), which pushes all the steam.
+> - **Rice Ready.** The banner's icon is the hangiri picture with the same pixel rice composited into it with Pillow. J1 is left for Phase 17: the banner still plays the shared collected chime.
+> - **Map.** After the visit, the same pixel rice (3 px pixels, like the painting) lies in the front hangiri on the map (`layout.HANGIRI_OPENING`, measured inside its rim) and steams while the dishes are cooked.
+
 **Requirement IDs:** S4-F11, S4-G01 (hangiri rows), S4-G06, S4-V03, S4-V04, S4-V16 (map rice mound), S4-A04, S4-T05.
 
 ## Read first

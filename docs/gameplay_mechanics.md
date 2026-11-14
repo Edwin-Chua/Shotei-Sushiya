@@ -2,12 +2,33 @@
 
 Implementation details retained during the October 2026 source reorganization. See [project_structure.md](project_structure.md) for package ownership, launch commands, and current integration status.
 
+### Game font and in-game UI style
+
+Player-facing text uses **Fredoka** (`assets/fonts/Fredoka-Variable.ttf`, SIL Open Font License in `Fredoka-OFL.txt`), mostly in its bold weight. `game/shared/text.py` loads it lazily (`game_font()`), builds text in it (`label()`), draws outlined text for words placed straight on the artwork (`draw_outlined()`, cached per string), and draws location titles (`draw_location_title()`). If the file is missing, Arcade's default font is used. Fredoka is a variable font; Arcade's Windows text engine draws its bold weight correctly, other platforms are untested. Developer overlays (F1/F3/F4/F6, collider editor) keep the default font on purpose. The kitchen (Scene 4) draws its panel and HUD text in the same font, through `draw_label()` in `game/locations/kitchen/panel.py`, and uses `game/screens/showcase.py` for its panel frames. The title, character select, Settings, Guide, pause and About screens all use the same style (below).
+
+`game/shared/widgets/panel.py` holds the shared shapes: rounded panels (soft shadow, timber border, light rim, warm paper), capsules, and keyboard keycaps, all drawn as single polygons so translucent fills never double up. In-game elements built from them:
+- **Hold E prompt** (`interaction.py`): an E keycap inside a ring that fills as the key is held, beside a paper capsule label.
+- **Control hints** (`widgets/hints.py`): `draw_key_hints(FOOTER)` turns a scene's footer string ("WASD walk - Hold E to interact - ESCAPE pause") into keycap + word pairs on a dark strip; developer keys F1-F10 are hidden from the player but still work. Used by every scene and menu screen; the plain `draw_footer` is left only for the F4 collider editor.
+- **Objective card** (restaurant): a rounded card with a coral "!" badge that slides in whenever the objective changes (real-time clock, so it also animates while a document is open).
+- **Collection banner**: Fredoka with a thick outline.
+- **Buttons** (`panel.draw_button`, used by `Menu` on the title screen, pause menu and Guide, and by Settings' Back): capsules that turn honey, lift and glow when picked, with a nudging coral pointer. Headings use `panel.draw_ribbon`, a banner with notched tails.
+- **Title screen**: the "Shōtei Sushiya" logo is drawn as chunky 3D lettering (cream face, orange underside, thick dark outline) that floats gently, with twinkling sparkles and the subtitle on a ribbon.
+- **Settings**: a rounded paper panel with a "Settings" ribbon (the painted board image is no longer used); the bamboo sliders, coin/shell knobs and lantern stay; the selected row gets a honey band, values sit in pills, and Display is a sliding Windowed/Fullscreen switch.
+- **Guide**: a "Controls" page listing every current control as keycaps in four groups (Getting around, Conversations, Your journal, Game).
+- **About**: a rounded paper frame with a ribbon heading, a sliding pill switch for the two pages, and a capsule Back button. Developer cards keep their slanted shape and hover behaviour. Their artwork is pre-painted with Pillow in `game/screens/card_art.py` (cached once per run, about half a second): rounded corners, a border in a deep shade of the member's colour, a light-to-rich gradient, a soft spotlight behind the portrait, a faint seigaiha wave pattern that strengthens towards the bottom, and a thin inner frame with corner diamonds. The hovered card crossfades to a golden-framed version with a soft pulsing glow and sparkles; the others are slightly dimmed. Shadows and glows are blurred copies of the card outline (`halo_texture`). Name plates are tinted to each member's colour, with outlined names and a number badge. The Game page frames the restaurant picture in a rounded panel and puts each of the four stages on its own card. All text and hit areas are unchanged.
+- **Character select**: a ribbon heading with an outlined subtitle, and two upright cards painted by the same `card_art.py` painter as the About cards (`geom=UPRIGHT`; teal for Iketei, coral for Shōtei). Each card has the name, a coloured Male/Female pill, the character on a soft ground shadow, and a capsule button ("Embark as …" when chosen). The chosen card lifts, glows gold and sparkles; the other is dimmed.
+- Every front screen draws its `FOOTER` as keycap hints (`FrontScene.on_draw`; character select calls it in its own `on_draw`), so footer text must read "KEY action - KEY action".
+
 ### Shared speaking dialogue presentation
 
-`game/shared/dialogue/box.py` uses a centered 1440-pixel-wide parchment panel raised
-115 pixels above the canvas bottom, with a layered timber frame, brass accents,
-and a separate speaker nameplate. Body text is 24-point with 44-pixel line
-spacing. Complete messages are word-wrapped once using actual font metrics;
+`game/shared/dialogue/box.py` uses a centered 1440-pixel-wide rounded paper panel raised
+110 pixels above the canvas bottom, with a timber border. The speaker's name sits on a
+coloured tab across the top edge (colour per speaker: postman blue, player coral, others
+from a small palette). Body text is Fredoka bold, 25-point, with 44-pixel line spacing.
+A finished line shows a bobbing coral arrow. Choices sit in a matching
+rounded panel above the box's right end, with a honey highlight and a coral pointer.
+The class's `PAPER`/`SHADE`/`INK`/`PICKED` colours are unchanged because the menus
+borrow them. Complete messages are word-wrapped once using actual font metrics;
 cached `arcade.Text` objects reveal each line at fixed positions to prevent
 overlap or changing word positions during typewriter playback. Panel height
 expands for additional lines. Choice labels have larger text and measured
@@ -91,7 +112,7 @@ Generic texture/mask helpers live in `game/shared/art.py`; terrain rendering liv
   * `IslandBackdrop` — Scene 2's fishing island (`get_island_backdrop()`)
   * `FarmBackdrop` — Scene 3's farming island (`get_farm_backdrop()`)
 
-### About Showcase & Developer Cards (`game/screens/about.py` & `game/screens/showcase.py`)
+### About Showcase & Developer Cards (`game/screens/about.py` & `game/screens/card_art.py`)
 
 The title menu includes an **About** button. `game/screens/about.py` extends the shared
 `FrontScene`, preserving its GameState, music, and 1920x1080 canvas. It opens on
@@ -100,16 +121,17 @@ Developer cards support mouse hover and A/D or arrow selection, smooth scaling
 and pose crossfades; Tab switches pages and Escape/Back returns to the title.
 Slanted hit areas stay fixed while card artwork animates. Characters are aligned
 by their feet so expressive gestures do not shift their bodies sideways.
-`game/screens/showcase.py` draws the wooden frames, parchment, brass corners and angled
-banners, reusing texture regions from the Settings board. The supplied restaurant
+The frame, tabs and buttons use the shared shapes in `game/shared/widgets/panel.py`;
+the developer cards are painted by `game/screens/card_art.py`. The supplied restaurant
 illustration is stored in `assets/backgrounds/scene1.png` and shown on
 The Game tab.
 
 Permanent reference sheets live in `assets/characters/team/*-clean.png`.
 Transparent `<name>-poses.png` atlases contain two equal cells: idle on the left,
 expressive hover on the right (names: edwin, joanne, hongyi, jack). They are sliced
-and alpha-bounds-trimmed in memory. Optional `<name>-idle.png` / `<name>-hover.png`
-files override the atlas cells; the original references remain as a fallback.
+and alpha-bounds-trimmed in memory; the game needs all four atlases. The `-clean.png`
+sheets are kept only as references. `about.TEAM` keeps its crop fractions for other
+scenes' plans, although the About page no longer uses them.
 Generation prompts are documented in `assets/characters/team/README.md`.
 Developer roles and individual biographies are pending; the screen displays
 names and a shared team introduction.
@@ -118,6 +140,14 @@ keyboard wrap, fullscreen and Back, and renders all four selected cards plus
 idle and game previews into `generated_assets/about-preview/` for visual checks.
 
 ---
+
+### Family letter artwork
+
+The family letter is drawn on pixel-art paper from `game/shared/journal/letter_art.py`. Pillow paints the sheet once at one-third resolution and upscales it with nearest-neighbour sampling: a warm vignette with grain and fibres, deckled edges, a dashed inner border, a cherry-blossom sprig, a postage stamp of the home island with a postmark, and a scalloped wax seal with ribbon tails. `documents.py` sets all document text in the game font, Fredoka (greeting, body, "With love," and the signature with a pixel heart). The archipelago map uses the same paper without the stamp and seal (`letter_paper(..., keepsakes=False)`), the same red title with a diamond divider, and a timber frame with gold corner brackets around the map picture. The checklist keeps the wooden parchment frame, with rounded tick boxes and count pills.
+
+### Archipelago map artwork
+
+The map document (`game/shared/journal/documents.py`) draws `assets/backgrounds/archipelago_map.png` inside its parchment frame. The image (1120×550, drawn 1:1 on the canvas) combines the three island paintings (`scene1.png`, `island.jpeg`, `farm_island.png`) on one pixel-art sea. Label positions come from `MAP_ISLANDS` in `documents.py`; if the image is replaced, adjust them to match where its islands sit. Pressed M, the map is simple: the island names and a "You are here" pin on `GameState.island`, so the pin moves with the player from island to island. Once the player can travel it opens in travel mode (below).
 
 ### Scene 1 delivery artwork
 
@@ -132,3 +162,36 @@ Scene 1 waterfall overlays use `assets/effects/waterfall-sheet.png`. `game/locat
 Shared player movement plays `assets/audio/footstep_grass.mp3` through `game/shared/audio.py` on successful grounded steps at the walking stride cadence. Blocked movement, idle and jumping do not trigger footsteps. Short playback segments avoid a continuing walking loop during menus or dialogue and follow the Sound settings volume.
 
 `game/shared/audio.py` provides reusable `LoopingSoundEffect` activity playback with explicit start/stop ownership. Scene 1 loops `assets/audio/boat_sail.mp3` during boat arrival/departure only, follows Sound volume, and stops on docking, pause, editor, presentations or leaving the scene.
+
+### Music and the Settings volume
+
+Each place has one looping track, created with `get_music(path, base_volume)` in `game/shared/audio.py`. The base volume evens out how loudly each file was mastered (see the measurements beside `RESTAURANT_BGM` and `FARM_BGM` in `game/app/constants.py`). Scene 1 plays `assets/audio/main_island.mp3` (`get_restaurant_music()`); the title, character select, Settings, Guide and About play `main_menu.mp3`.
+
+`play_music(track)` stops every other track and starts that one, so moving between the menus and Scene 1 never overlaps two songs. Settings and Guide opened from a scene's pause menu (they have a `return_view`) leave that scene's music playing.
+
+The Settings "Music" slider calls `set_music_volume(level)`. The slider reads in the menu track's own scale (default 20), and every track is set to `base_volume * level / 20`, so the balance between tracks is kept and tracks loaded later start at the current level. Scenes that still call `track.start()` directly (the farm and barn) do not stop other music; switch them to `play_music()` when they are connected to the story.
+
+### Sound effect volumes and the Settings "Sound" slider
+
+Every sound effect has its own base volume in `game/app/constants.py` (0-100): click `CLICK_SFX_VOLUME` 15, footsteps `FOOTSTEP_VOLUME` 40, Animalese speech `VOICE_VOLUME` 40, boat sailing `BOAT_SAIL_VOLUME` 12, "Collected!" chime 55, watering 45, rice mill 70. Change one number to rebalance one sound without affecting the others.
+
+The "Sound" slider calls `set_sound_volume(level)` in `game/shared/audio.py`. Like the Music slider, it reads in the click's own scale (default 15) and sets every effect to `base * level / 15` (capped at 100), so the balance between sounds is kept and 0 mutes them all. Effects are created through `_effect()`, which registers them so the slider reaches them, including sounds created later such as Scene 1's boat. Speech reads `voice_level()` fresh on every letter. The kitchen's own "ding" copies the click's volume, so it follows the slider too.
+
+### Travel between islands
+
+`game/app/travel.py` lists the islands (`ISLANDS`): each one's name, scene class, optional arrival spot, and a `warm` function that loads its slow parts (its backdrop masks). `travel_to(scene, "farming")` snapshots the current island and opens the sailing cutscene (`game/screens/sailing.py`):
+
+1. A circle closes onto the player on the island being left (0.5 s), then the archipelago map fades in (0.25 s) with a "Sailing to ..." ribbon.
+2. The empty boat from the postman's boat sheet sails a curved route from the origin dock to the destination dock, with the wake from `boat-water-sheet.png`, a dotted trail, drifting cloud shadows, seagulls and `boat_sail.mp3`. The music stops while sailing.
+3. A splash at the destination dock. If the island is still loading, the boat bobs there until it is ready; the destination scene is then built while the map is still showing.
+4. The map fades to black (0.25 s), the destination scene opens and `GameWindow.iris_open()` grows a circle from the player to the whole screen (0.5 s, `game/shared/iris.py`). The destination's own music starts as it opens.
+
+ENTER, SPACE, ESC or a click skips to the arrival. `GameState.island` records where the player is. An island whose scene is not built yet (Momoshima) reports itself closed through `is_open()`.
+
+Loading: the farm's backdrop takes about 9 s to build the first time in a run (cached afterwards). `warm_up(key)` runs it in a background thread, started when the travel map opens and again (shared, never twice) when the cutscene starts. The backdrop loaders hold a lock, so anything else that needs the same backdrop meanwhile waits for that build instead of starting a second one. On the very first trip of a run the boat may wait at the dock for 2-4 s; later trips do not wait. `Backdrop` sprite lists are created with `lazy=True` so they can be built off the main thread.
+
+Travel is from the map: press M anywhere on an island and the archipelago map opens in travel mode (`DocumentPopup(MAP, state, on_travel=...)`). Hovering an island draws a golden ring; the island you can sail to says "Click to sail"; one whose scene is not built says "Coming soon" (clicking it shows a notice on the map); the "You are here" pin follows `GameState.island`. Click an island, or use A/D (or the arrows) and Enter; the first open island starts highlighted. A "Sail to ...?" question (Set sail / Not yet) confirms, then the cutscene plays. Esc or a right-click closes the map. In Scene 1 travel unlocks once the postman's delivery story is finished; before that, M shows the same map just to look. There is no dock sign or "Hold E to set sail" prompt. Arrivals still land at each island's dock: the farm at (1330, 380), the top of its pier beside the lantern post (its pier is not walkable yet, and the spot is clear of the barn door's prompt), and Scene 1 at (1205, 192) (`ISLANDS[...].arrival`). Scene 1 built with `spawn_at` (arriving by boat) skips the opening story. Test a trip directly with `python -m dev.run_travel` (add `home` to sail back to Scene 1, or `--from`).
+
+### Map and checklist in every location
+
+`game/shared/journal/hotkeys.py` gives a location the journal shortcuts with one object: `Journal(scene)`. M opens the map and Tab/I the ingredient checklist (once `has_map` / `has_menu` are set), using the same popups as Scene 1. An open document is modal and freezes the scene; Esc closes it any time, and E, Enter or the same key close it after the minimum reading time. `Journal(scene, travel=True)` makes M open the travel map, and the journal asks "Sail to ...?" and starts the trip itself. The farm and barn use it; Scene 1 keeps its own document code because its story delivers the documents. The farm launcher (`python -m dev.run_farm`) starts as if the player had sailed there: on the farm, with the letter, map and checklist.

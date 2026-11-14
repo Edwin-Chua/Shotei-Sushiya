@@ -61,17 +61,15 @@ from game.shared.player.art import get_character_art
 from game.shared.player.character import DirectionalCharacter
 from game.shared.player.controls import JUMP, ROD
 from game.shared.widgets.menu import (
-    draw_cloud,
     draw_dithered_ground,
     draw_footer,
     draw_gradient_sky,
     draw_readable_text,
-    draw_scene_title,
-    draw_sun,
 )
 from game.locations.fishing.backdrop import get_island_backdrop
 from game.locations.fishing.catching import CatchingScene
 from game.locations.fishing.fish import MYTHICAL_CHANCE, FishArt, get_fish_art
+from game.locations.fishing.shapes import draw_cloud, draw_scene_title, draw_sun
 from game.locations.fishing.transitions import Fade, Iris
 from game.locations.fishing.waves import WaveCrests
 

@@ -8,7 +8,7 @@ letter from her family, a map, and an ingredient checklist. She island-hops acro
 fishing island and the farm, then returns to her kitchen to cook a feast.
 
 **Current state:** the title screens and the restaurant opening (Scene 1) are playable,
-and the restaurant's departure sign sails on to the fishing island (Scene 2), where the
+and the restaurant's travel map sails to the fishing island (Scene 2), where the
 fishing and catching encounter are playable; Captain Hook's trade is not built yet. The
 farm (Scene 3) is playable through a developer launcher. The kitchen (Scene 4) is not
 finished yet. See

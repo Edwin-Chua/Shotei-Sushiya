@@ -9,6 +9,12 @@
 - the F5 all-effects toggle
 
 **Depends on:** Phases 01–03.
+
+> **As built (2026-11-13), kept simple.** No offscreen low-resolution buffer. Particles are tiny pixel-art textures scaled up 3× with hard edges, and their positions snap to a 3-px grid. That gives the same chunky look without framebuffer code.
+>
+> The particle sheet is drawn by `game/locations/kitchen/particle_art.py`. `tools/make_kitchen_fx_textures.py` needs only the standard library; it has been run and its output committed.
+>
+> The two particle layers are `fx.world` (over the room) and `fx.screen` (over panels and banners). F5 toggles particles, shake, the freeze and pop text; the station zoom stays.
 **Requirement IDs:** S4-V01, S4-V02, S4-V07, S4-V18, S4-G05 (pop text), S4-T04.
 
 ## Read first
@@ -19,7 +25,7 @@
   - `game/shared/particles.py` (the team's circle-based fields — understand them, do not modify them)
   - `game/app/render.py` (canvas camera)
   - `game/shared/widgets/collection.py` (`_pixel_font`)
-  - `game/app/constants.py` (`PIXEL_FONT`)
+  - `game/shared/text.py` (`game_font()`)
 - Arcade 3.3 API: `window.ctx.framebuffer`, `window.ctx.texture(..., filter=...)`, `arcade.SpriteList`, and (optional) `arcade.particles`. Check against the installed version.
 
 ## Tasks
@@ -55,7 +61,7 @@
 5. **Juice** — `game/locations/kitchen/fx/juice.py`
    - **`Shake`:** trauma-based, decaying; read by the world camera as an offset.
    - **`HitStop`:** scales the scene's simulation `dt` to 0 for N ms; `disable()` for rhythm steps.
-   - **`PopText`:** Pixelify Sans; rises 40 px while scaling 0.6 → 1.15 → 1.0, then fades. Colours: Good cream, Great aqua, Perfect gold.
+   - **`PopText`:** the game font (Fredoka); rises 40 px while scaling 0.6 → 1.15 → 1.0, then fades. Colours: Good cream, Great aqua, Perfect gold.
    - **Easing helpers:** `ease_out_back`, `ease_in_out_sine`, `smoothstep`, and `squash(t)` returning (sx, sy).
 6. **Facade** — `game/locations/kitchen/fx/__init__.py`: `KitchenFX`, owned by the scene:
    - `enabled`, plus world and panel particle systems and pixel layers, shake, hit-stop, pop texts

@@ -76,7 +76,7 @@ The player may be **Shōtei** (female) or **Iketei** (male, the game's default).
 - The camera only moves for transitions: zooming into a station (§7.7), the intro, and the feast tour.
 - The player is drawn at **1.5×** (about 130 px tall instead of 86 px) so they match the furniture. Pixel art is always scaled with nearest-neighbour sampling.
 - **Walkable area:** the wooden floor and entrance ramp, defined by a polygon outline JSON. Furniture is blocked by obstacle rectangles edited with F4 — the same system as Scene 1.
-- **Depth:** the front pieces of the counter, table, stove row and rice platforms are cut out of the painting and drawn over the player whenever the player stands behind them (the farm's overlay system).
+- **Depth:** furniture the player can walk behind is cut out of the painting at load time and drawn over the player whenever he stands behind it. That covers the counter, table, screen, posts, tubs and jars (`depth.py`, outlines in `layout.py`). The farm sorts against one horizontal ground line per object, which is wrong for furniture painted on the diagonal: at the cutting board the player would count as behind the counter. So each kitchen piece sorts against a front *line* that follows its angled base.
 
 ### 4.3 Map coordinates (starting estimates)
 
@@ -238,7 +238,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 **Assets:**
 - Existing: `kama.png`, `plant/rice.png`.
 - New: `kama_open`, `kama_lid`, the `closeup_rice` backdrop.
-- Nice to have: `rice_scoop`, `water_jug`, `flame_strip`.
+- Nice to have: `rice_scoop`, `water_jug`. The gas flames are simulated in code (a pixel fire), so no flame art is needed.
 
 **Inventory:** `processed_rice −1` when the visit ends.
 
@@ -461,7 +461,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 **Assets:**
 - Existing: `pan.png`, `fried_rice.png`, `egg.png`, and the `carrot`, `onion` and `corn` icons.
 - New, already listed for other stations: `vinegar_bottle`, `bowl_rice`.
-- Nice to have: `wok`, `flame_strip`.
+- Nice to have: `wok`. The burner flames use the same code-simulated pixel fire as the kama.
 
 **Inventory:** `eggs −1`, `vegetables −3`, one plain-rice portion, `dish_fried_rice += 1`.
 
@@ -858,7 +858,7 @@ Transitions take 3.5 s with smoothstep easing. `time_of_day_changed` drives the 
 | Feature | Behaviour |
 | --- | --- |
 | Music | **Afternoon Kitchen** while cooking → **Lantern Evening** from dusk → **Family Feast** from "Itadakimasu!" → existing `main_menu.mp3` for the credits. 2 s crossfades between tracks. |
-| Ducking | Music drops to ×0.7 inside panels and to ×0.3 during the toss, smoothed over 0.3 s |
+| Ducking | Music drops to ×0.5 inside panels and to ×0.3 during the toss, smoothed over 0.3 s, so the quiet close-recorded station effects stay audible |
 | Ambience | Afternoon birdsong and distant waves crossfade into evening crickets, following §12.4 |
 | Loops | Boil, sizzle and flame loops are owned by their stations; their volume follows the state; they stop on exit, pause and leaving the scene |
 | Variation | One-shots get ±4 % random pitch (playback speed); star dings rise ×1.00 / ×1.12 / ×1.26; lantern chimes rise from ×1.0 to ×1.5 |
@@ -908,7 +908,7 @@ Full list with paths, sizes and ready-to-paste generation prompts: [assets_neede
 | Existing team assets reused | — | egg, rice sack, carrot/onion/corn icons, team portraits, About frames, `water_pouring`, `received_an_item`, `clicked`, `main_menu`, Animalese |
 | New — must | 25 | 3 close-up backdrops, parents ×2, emotes, 7 rice tools, 3 fish blocks and a knife, 6 gyudon items, sushi geta, tray |
 | New — nice to have | 8 | rice scoop, water jug, wok, flame strip, star icons, badge icons, rank stamp, ending illustration |
-| Made by script | 2 groups | particle texture sheet; front-piece overlays cut from `kitchen.jpg` |
+| Made by script | 2 groups | particle texture sheet (committed); furniture depth pieces cut from `kitchen.jpg` at load time |
 
 Until a file arrives, the game draws a procedural stand-in, so development never waits for art.
 
@@ -919,8 +919,10 @@ Until a file arrives, the game draws a procedural stand-in, so development never
 ```text
 game/locations/kitchen/
 ├── scene.py          # KitchenScene: lifecycle, input routing, update/draw orchestration
-├── layout.py         # map coordinates: spawns, station anchors/stand spots, pass, table, seats, lanterns
+├── layout.py         # map coordinates and depth-piece outlines (pure data)
+├── geometry.py       # y-up/y-down flips, point-in-polygon, front lines (pure)
 ├── backdrop.py       # KitchenBackdrop (outline JSON) + get_kitchen_backdrop()
+├── depth.py          # furniture pieces cut from the painting, sorted by front lines
 ├── character.py      # KitchenCharacter: DirectionalCharacter drawn at 1.5x with scaled feet
 ├── art.py            # image manifest, trimming/normalising, procedural stand-ins
 ├── sounds.py         # audio manifest (music, ambience, SFX)
@@ -950,7 +952,6 @@ game/locations/kitchen/
 └── presenter.py      # F-keys, captions, debug overlay
 dev/run_kitchen.py                  # direct launcher (--male, --stage, --no-shaders)
 tools/check_kitchen.py              # graphical checks + previews in generated_assets/kitchen-preview/
-tools/cut_kitchen_overlays.py       # front-piece overlays cut from kitchen.jpg
 tools/make_kitchen_fx_textures.py   # particle texture sheet
 tests/test_kitchen_*.py             # scoring, progress, rhythm, step logic
 assets/data/kitchen_outline.json, kitchen_obstacles.json, kitchen_credits.json

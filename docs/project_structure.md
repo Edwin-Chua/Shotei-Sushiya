@@ -36,9 +36,9 @@ This guide describes the code that exists in the repository after the feature/lo
 | --- | --- |
 | Front screens | Title, character selection, settings, guide, and About are implemented. |
 | Restaurant / Scene 1 | Opening story, postman delivery, documents, player exploration, effects, and departure interaction are implemented. Scene 1 remains in progress. |
-| Fishing / Scene 2 | `FishIslandScene` is implemented, ported from the fishing prototype (`run.py`): island walking on the painted shoreline mask, fishing blind from the shore or hooking a visible fish with the rod out, rare mythical (rainbow) fish, the iris into the `CatchingScene` encounter (Catch / Run), and a day loop. Landed fish go to `state.inventory.sushi_fish` / `mythical_fish`. Restaurant departure now travels here. Captain Hook's ticket trade, the netting minigame and the boat onward to the farm are not implemented yet. |
+| Fishing / Scene 2 | `FishIslandScene` is implemented, ported from the fishing prototype (`run.py`): island walking on the painted shoreline mask, fishing blind from the shore or hooking a visible fish with the rod out, rare mythical (rainbow) fish, the iris into the `CatchingScene` encounter (Catch / Run), and a day loop. Landed fish go to `state.inventory.sushi_fish` / `mythical_fish`. The restaurant's travel map sails here. Captain Hook's ticket trade, the netting minigame and the boat onward to the farm are not implemented yet. |
 | Farm / Scene 3 | Exploration, poultry/egg collection, crops, rice mill, and barn interior are implemented and accessible with the developer launcher. This is not yet connected through Scene 2. |
-| Kitchen / Scene 4 | Package and `KitchenScene` placeholder exist; gameplay and navigation are pending. The approved design, asset and audio request lists, and a 20-phase build plan are in [`docs/kitchen/`](kitchen/README.md). |
+| Kitchen / Scene 4 | Phases 01–07 are built and reachable with `python -m dev.run_kitchen` (`--stage` starts part-way through). The walkable painted kitchen has floor and furniture collision, the player at 1.5x and depth pieces. Its stations zoom into close-up panels that score 1–3 stars. They are played in cooking order (rice, then the three dishes in any order, then dusk) with an objective, a dish tracker and a pantry HUD. Ingredients come from and go back to the shared inventory; Tab opens the checklist. Pixel particles and juice (F5) and a shader layer (F6: heat haze, bloom, grade, panel blur) are in. The kama is the first real station: pour rice and water, follow the "choro-choro, pappa" heat rhyme, then resist lifting the lid. The hangiri follows: carry the rice into the hangiri and the ohitsu without spilling, season it, and fan it to skin-warm while the steam blows sideways; "Rice ready!" then opens the dishes. Practice minigames stand in at the dish stations until theirs arrive. Story and navigation follow phases 08–20. The approved design, asset and audio request lists, and the build plan are in [`docs/kitchen/`](kitchen/README.md). |
 | Persistence | One in-memory `GameState` carries inventory and flags between views. Disk saves and restoration of local crop/story progress are not implemented. |
 
 ## 4. Directory layout
@@ -58,6 +58,7 @@ Shotei-Sushiya/
 │   │   ├── window.py               # GameWindow, fullscreen, mouse conversion
 │   │   ├── render.py               # Virtual canvas camera helpers
 │   │   ├── navigation.py           # Settings/guide/title navigation
+│   │   ├── travel.py               # Islands, their scenes and arrival spots; travel_to()
 │   │   ├── session.py              # GameState and Inventory
 │   │   └── constants.py            # Project paths, display, palette, assets
 │   ├── shared/
@@ -70,15 +71,20 @@ Shotei-Sushiya/
 │   │   │   └── voice.py            # Character voices and WAV cache
 │   │   ├── pause/menu.py           # PauseOverlay with navigation callbacks
 │   │   ├── journal/documents.py    # Letter, map, ingredient checklist
+│   │   ├── journal/letter_art.py   # Pixel-art letter paper built with Pillow
+│   │   ├── journal/hotkeys.py      # M map / Tab-I checklist for any location (Journal)
 │   │   ├── world/
 │   │   │   ├── backdrop.py         # Generic map masks and animated surf
 │   │   │   ├── collision.py        # Collider types and JSON obstacle layers
 │   │   │   ├── overlays.py         # Foreground artwork and depth ordering
 │   │   │   └── npc.py              # Generic NPC entity
 │   │   ├── widgets/
-│   │   │   ├── menu.py             # Buttons, labels, panels, fallback scenery
+│   │   │   ├── menu.py             # Menu buttons, labels, plain footer, farm sky/ground
 │   │   │   ├── collection.py       # Item collection banner
+│   │   │   ├── panel.py            # Rounded panels, pills and keycaps (UI style)
+│   │   │   ├── hints.py            # In-game control hints drawn as keycaps
 │   │   │   └── sparkle.py
+│   │   ├── text.py                 # Game font (Fredoka), outlined text, location titles
 │   │   ├── interaction.py          # HoldPrompt, shared by NPCs/doors/stations
 │   │   ├── art.py                  # Generic textures and image-mask helpers
 │   │   ├── audio.py                # Music, one-shot and looping effects
@@ -93,7 +99,9 @@ Shotei-Sushiya/
 │   │   ├── settings_art.py         # Runtime settings-sprite preparation
 │   │   ├── guide.py
 │   │   ├── about.py
-│   │   └── showcase.py             # About-screen artwork helpers
+│   │   ├── sailing.py           # Sailing cutscene between islands
+│   │   ├── card_art.py          # Pre-painted About and character-select cards (Pillow)
+│   │   ├── showcase.py          # Wood-and-brass frame art, used by the kitchen panels
 │   └── locations/
 │       ├── restaurant/
 │       │   ├── scene.py            # Restaurant lifecycle, story orchestration,
@@ -107,6 +115,7 @@ Shotei-Sushiya/
 │       │   ├── catching.py         # CatchingScene encounter (Catch / Run)
 │       │   ├── fish.py             # Fish sheet cutting and the mythical sheen
 │       │   ├── waves.py            # Wave crests drifting over the sea
+│       │   ├── shapes.py           # Title sign; fallback sky's sun and cloud
 │       │   ├── transitions.py      # Fade and Iris screen hand-overs
 │       │   └── backdrop.py         # Island map, obstacles and start point
 │       ├── farm/
@@ -117,12 +126,40 @@ Shotei-Sushiya/
 │       │   ├── colliders.py        # Farm-specific footprints/interaction zones
 │       │   ├── backdrop.py         # Farm terrain configuration
 │       │   └── art.py              # Egg collection artwork
-│       └── kitchen/
-│           └── scene.py            # KitchenScene placeholder; gameplay pending
+│       └── kitchen/                # Scene 4 - plan in docs/kitchen/
+│           ├── scene.py            # KitchenScene: walking, collision, depth, F1/F4, pause
+│           ├── layout.py           # Map points and depth-piece outlines (pure data)
+│           ├── geometry.py         # y-up/y-down flips, polygons, front lines (pure)
+│           ├── backdrop.py         # KitchenBackdrop: kitchen.jpg + floor outline
+│           ├── depth.py            # Furniture pieces cut from the painting, line-sorted
+│           ├── character.py        # KitchenCharacter: the shared player at 1.5x
+│           ├── art.py              # Image manifest with stand-ins (props, close-up backdrops)
+│           ├── camera.py           # World camera that zooms in on an open station
+│           ├── panel.py            # Station panel drawing: frame, bands, ghost hand, stars
+│           ├── events.py           # Small event bus (stations announce, others listen)
+│           ├── scoring.py          # StepResult, dish stars, feast rank, badges
+│           ├── progress.py         # Cooking order (stages) and the Pantry on the shared inventory
+│           ├── hud.py              # Objective, dish tracker, rice left, pantry strip
+│           ├── banner.py           # "Gyudon complete!" banner (subclass of CollectionPopup)
+│           ├── presenter.py        # F5 effects, F6 shaders, F7 next station, F8 finish step
+│           ├── post.py             # Shaders: heat shimmer, glow, colour grade, panel blur
+│           ├── particle_art.py     # Particle pixel art drawn in code (pure)
+│           ├── fire.py             # Gas-flame fire simulation, a "Doom fire" automaton (pure)
+│           ├── sounds.py           # Kitchen sounds and music by name, with stand-ins for missing files
+│           ├── fx/                 # Effects: particles, pixel fire, shake/freeze/pop text, F5 switch
+│           └── stations/
+│               ├── base.py         # Step and StationPanel timing (no drawing)
+│               ├── kama.py         # Kama: pour, the heat rhyme, the rest and the reveal
+│               ├── kama_rules.py   # Kama water, heat and rest scoring (pure)
+│               ├── hangiri.py      # Hangiri: split the rice, season it and fan it
+│               ├── hangiri_rules.py  # Hangiri split, vinegar and fan scoring (pure)
+│               └── demo.py         # Practice station at spots whose station is not built yet
 ├── dev/
 │   ├── collider_editor.py          # F4 editor used by restaurant and farm
 │   ├── run_farm.py                 # Direct farm launcher
-│   └── run_fishing.py              # Direct fishing island launcher
+│   ├── run_fishing.py              # Direct fishing island launcher
+│   ├── run_travel.py               # Sailing cutscene test (default Scene 1 -> farm)
+│   └── run_kitchen.py              # Direct kitchen launcher (seeded pantry, --male)
 ├── tools/
 │   ├── slice_settings_sheet.py     # CLI wrapper around settings_art
 │   ├── farm_grid.py                # Map reference grid
@@ -130,9 +167,16 @@ Shotei-Sushiya/
 │   ├── check_overlay.py            # Overlay alignment previews
 │   ├── check_scene1_cleanup.py     # Before/after Scene 1 regression snapshot
 │   ├── check_about.py              # About navigation and render checks
-│   └── check_gameplay.py           # Cross-screen/location navigation checks
+│   ├── check_gameplay.py           # Cross-screen/location navigation checks
+│   ├── check_kitchen.py            # Kitchen checks and previews, one function per phase
+│   └── make_kitchen_fx_textures.py # Writes assets/effects/kitchen/particles.png (stdlib only)
 ├── tests/
-│   └── test_architecture.py        # Imports, boundaries, paths, session isolation
+│   ├── test_architecture.py        # Imports, boundaries, paths, session isolation
+│   ├── test_kitchen_layout.py      # Kitchen floor, reachability and depth data (no window)
+│   ├── test_kitchen_stations.py    # Station timing, step results, event bus (no window)
+│   ├── test_kitchen_steps.py       # Kama water, heat-rhyme and rest scoring (no window)
+│   ├── test_kitchen_fire.py        # Gas-flame fire simulation (no window)
+│   └── test_kitchen_progress.py    # Kitchen scoring, cooking order, pantry (no window)
 ├── assets/                        # Authored media and saved level data
 │   ├── audio/
 │   ├── sound_effect/
@@ -177,7 +221,7 @@ The base deliberately does not take over each scene's update loop. Locations sti
 
 Input is offered to the active document/dialogue or local mode first, then the editor/pause overlay, then normal gameplay. Escape closes the active modal before it opens pause. Preserve each location's current precedence when adding features. The scene gates simulation while paused; music/UI can continue according to existing behavior. Key releases always reach shared controls, including while a modal is open.
 
-Current controls: WASD walks, Space hops, and holding E drives interaction prompts. Q toggles the rod in views that enable it. On the fishing island, clicking the sea from the shore offers a blind cast, and clicking a fish with the rod out hooks it; Enter starts a new day once the day's catch is in. M and Tab/I open the restaurant map/checklist after receipt. Other scenes can reuse these documents but do not yet wire those shortcuts. F4 edits colliders; F1 shows the terrain mask in restaurant/farm; F11 or Alt+Enter toggles fullscreen globally.
+Current controls: WASD walks, Space hops, and holding E drives interaction prompts. Q toggles the rod in views that enable it. On the fishing island, clicking the sea from the shore offers a blind cast, and clicking a fish with the rod out hooks it; Enter starts a new day once the day's catch is in. M and Tab/I open the map/checklist after receipt, in Scene 1, the farm and the barn (the map's pin shows the island the player is on); once the player can travel (in Scene 1, after the delivery story), the map opens in travel mode: click an island to sail there. F4 edits colliders; F1 shows the terrain mask in restaurant/farm/kitchen; F11 or Alt+Enter toggles fullscreen globally.
 
 ### State ownership
 
@@ -191,7 +235,7 @@ Keep sprites, active dialogue, boat timers, particles and held keys local to the
 2. Keep story content and map/art configuration alongside it. Extract a component when it has an independent responsibility; avoid files that merely hold arbitrary chunks of a scene.
 3. Use `shared.player` and `shared.dialogue` rather than copying movement or textbox code. Feed key presses to the active modal first, and draw pause last.
 4. Use the inherited session and controls. Preserve current freeze/audio behavior in the update loop and stop owned looping effects when leaving the view.
-5. Pass `self.state` during travel. Restaurant departure imports `game.locations.fishing.scene.FishIslandScene` and constructs it with the shared state.
+5. Pass `self.state` during travel. Islands are listed in `game/app/travel.py` (`ISLANDS`): `travel_to(scene, key)` plays the sailing cutscene and then constructs the destination's scene with the shared state. An island whose module is missing shows as closed on the travel map.
 6. Add a developer launcher if needed, then exercise normal transitions and pause/settings return before integration.
 
 Restaurant delivery/effects and farm station orchestration remain in their scene classes. They can be extracted into owned components incrementally as those mechanics change; the folder migration does not claim those classes are fully decomposed.
@@ -206,10 +250,13 @@ python -m dev.run_fishing
 python -m dev.run_farm
 # Existing shortcut still works:
 python run_farm.py
+python -m dev.run_kitchen          # add --male for Iketei
+python -m dev.run_travel           # sail to the farm (or: fishing, home, --from)
 
 python -m unittest discover -s tests -v
 python tools/check_gameplay.py
 python tools/check_about.py
+python tools/check_kitchen.py      # previews in generated_assets/kitchen-preview/
 ```
 
 Before another behavior-preserving refactor, capture a fresh baseline, then compare after editing:
@@ -241,7 +288,7 @@ Generated previews are in `generated_assets/about-preview/` and `generated_asset
 | `ui/menu.py` | `game/shared/widgets/menu.py`, `game/shared/pause/menu.py`, `game/screens/background.py` |
 | `ui/document_popup.py` | `game/shared/journal/documents.py` |
 | `ui/collection_popup.py`, `ui/sparkle.py` | `game/shared/widgets/` |
-| `ui/showcase.py` | `game/screens/showcase.py` |
+| `ui/showcase.py` | `game/screens/showcase.py` (now used only by the kitchen panels; About uses `game/shared/widgets/panel.py` and `game/screens/card_art.py`) |
 | `ui/collider_editor.py` | `dev/collider_editor.py` |
 | `scenes/main_menu.py` | `game/screens/base.py`, `title.py`, `settings.py`, `guide.py` |
 | `scenes/character_select.py`, `scenes/about.py` | `game/screens/` |

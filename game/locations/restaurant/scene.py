@@ -29,9 +29,9 @@ owned by this scene; grounded footsteps come from the shared player. The music
 is the shared island track that is already playing on the title screen.
 """
 
-import importlib
 from game.shared.animation import Clip
 import math
+import time
 import random
 
 import arcade
@@ -39,7 +39,8 @@ import arcade
 from game.gameplay import GameplayScene
 
 from game.locations.restaurant.backdrop import get_restaurant_backdrop
-from game.shared.audio import get_click_sound, get_collected_sound, get_island_music
+from game.shared.audio import (get_click_sound, get_collected_sound, get_restaurant_music,
+                               play_music)
 from game.shared.world.collision import PROP, ColliderLayer
 from game.app.constants import FISHERMEN, SCENE1_OBSTACLES_JSON, SCREEN_HEIGHT, SCREEN_WIDTH
 from game.shared.player.controls import CHECKLIST, JUMP, MAP
@@ -51,9 +52,12 @@ from game.app.session import GameState
 from game.shared.dialogue.voice import get_voice
 from dev.collider_editor import ColliderEditor
 from game.shared.dialogue.box import DialogueBox
+from game.app.travel import ISLANDS, is_open, travel_to, warm_up
 from game.shared.interaction import HoldPrompt
 from game.shared.journal.documents import DocumentPopup, LETTER, MAP as MAP_DOC, MENU
-from game.shared.widgets.menu import draw_footer
+from game.shared.text import game_font, label
+from game.shared.widgets import panel
+from game.shared.widgets.hints import draw_key_hints
 from game.locations.restaurant.art import (
     get_delivery_textures,
     get_boat_water_textures,
@@ -115,10 +119,6 @@ class Scene1RestaurantScene(GameplayScene):
     DOCK_SPOT = (1245, 140)         # fully on the planks, clear of the dock edge
     POSTMAN_HEIGHT = 100
 
-    # The sign at the west end of the dock that opens the way to Scene 2.
-    TRAVEL_SPOT = (1205, _flip_y(968))
-    TRAVEL_RADIUS = 95
-
     # Lanterns, canvas pixels with y DOWN, read off the painting. They are
     # only given a warm flickering glow - the lamps themselves are painted.
     HOUSE_LANTERNS = ((875, 305), (995, 325), (1058, 322), (1110, 322),
@@ -134,9 +134,11 @@ class Scene1RestaurantScene(GameplayScene):
     MASK_KEY = arcade.key.F1
     EDITOR_KEY = arcade.key.F4
 
-    def __init__(self, state: GameState = None):
+    def __init__(self, state: GameState = None, spawn_at=None):
+        """`spawn_at`: arriving back by boat (travel.ISLANDS["home"].arrival).
+        The opening story is skipped and the player stands at the dock."""
         super().__init__(state)
-        self.music = get_island_music()
+        self.music = get_restaurant_music()
 
         self.island = get_restaurant_backdrop()
         self.mask_overlay = None
@@ -157,7 +159,7 @@ class Scene1RestaurantScene(GameplayScene):
 
         # -- the player -------------------------------------------------------
         art = get_character_art(self.state.character)
-        start = self.START_AT
+        start = spawn_at or self.START_AT
         if self.island:
             start = self.island.nearest_land(*start)
         self.character = DirectionalCharacter(art, *start)
@@ -223,7 +225,6 @@ class Scene1RestaurantScene(GameplayScene):
 
         # -- interaction and presentations -----------------------------------
         self.postman_prompt = HoldPrompt(label="Hold E to talk to the postman")
-        self.travel_prompt = HoldPrompt(label="Hold E to sail to Momoshima")
         self.dialogue = None
         self.document = None
         self.document_scripted = False
@@ -232,6 +233,9 @@ class Scene1RestaurantScene(GameplayScene):
         self.scripts = self._build_scripts()
         self.phase = PHASE_INTRO
         self.started = False
+        if spawn_at is not None:     # back from another island: story done
+            self.phase = PHASE_READY
+            self.started = True
         self.transitioning = False
 
     # ======================================================================
@@ -239,9 +243,9 @@ class Scene1RestaurantScene(GameplayScene):
     # ======================================================================
     def on_show_view(self):
         arcade.set_background_color(self.SEA)
-        # start() on a track already running (the title music) is a no-op, so
-        # returning from Settings or Guide never doubles the loop.
-        self.music.start()
+        # Scene 1's own track replaces the menu music; returning from the
+        # pause menu's Settings or Guide finds it already playing.
+        play_music(self.music)
         get_click_sound().load()
         if not self.started:
             # Once per scene: on_show_view runs again on every return from
@@ -437,7 +441,14 @@ class Scene1RestaurantScene(GameplayScene):
     # ======================================================================
     def on_key_press(self, key, modifiers):
         if self.document is not None:
+            if self.document.on_key_press(key):     # travel map: pick an island
+                return
             self._document_key(key)
+            return
+        if self.talking and self.dialogue.options:
+            # A question (the dock sign): W/S or arrows move, ENTER picks,
+            # ESCAPE backs out - handled by the box itself.
+            self.dialogue.on_key_press(key)
             return
         if self.talking:
             if key == arcade.key.ESCAPE:
@@ -464,7 +475,10 @@ class Scene1RestaurantScene(GameplayScene):
         if action == JUMP:
             self.character.jump()
         elif action == MAP and self.state.has_map:
-            self._open_document(MAP_DOC, scripted=False)
+            if self.phase == PHASE_READY:
+                self._travel()           # after the delivery, the map is for sailing
+            else:
+                self._open_document(MAP_DOC, scripted=False)
         elif action == CHECKLIST and self.state.has_menu:
             self._open_document(MENU, scripted=False)
 
@@ -518,16 +532,29 @@ class Scene1RestaurantScene(GameplayScene):
 
 
     def on_mouse_motion(self, x, y, dx, dy):
+        if self.document is not None:
+            self.document.on_mouse_motion(x, y)
+            return
+        if self.talking and self.dialogue.options:
+            self.dialogue.on_mouse_motion(x, y)
+            return
         if self.presenting or self.editor.active:
             return
         self.pause.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_press(self, x, y, button, modifiers):
         if self.document is not None:
+            if self.document.on_mouse_press(x, y, button):     # travel map
+                return
+            if self.document.travel and button == arcade.MOUSE_BUTTON_LEFT:
+                return          # a click on the sea does not close the travel map
             if button == arcade.MOUSE_BUTTON_LEFT and self.document.can_dismiss:
                 self._document_done()
             elif button == arcade.MOUSE_BUTTON_RIGHT:
                 self._close_document_early()
+            return
+        if self.talking and self.dialogue.options:
+            self.dialogue.on_mouse_press(x, y, button)
             return
         if self.talking:
             if button == arcade.MOUSE_BUTTON_LEFT:
@@ -589,7 +616,6 @@ class Scene1RestaurantScene(GameplayScene):
 
         self._update_boat(dt)
         self._update_postman(dt)
-        self.boat_audio.volume = get_click_sound().volume
         self.boat_audio.set_active(self.boat_mode in ("arriving", "departing"))
         self._update_effects(dt)
         self._update_interactions(dt)
@@ -610,38 +636,40 @@ class Scene1RestaurantScene(GameplayScene):
                                       self.controls.interact_seconds):
             self._begin_delivery()
             return
-        near_sign = (self.phase == PHASE_READY and
-                     math.hypot(feet[0] - self.TRAVEL_SPOT[0],
-                                feet[1] - self.TRAVEL_SPOT[1]) <= self.TRAVEL_RADIUS)
-        if self.travel_prompt.update(dt, near_sign, self.controls.interact_seconds):
-            self._travel()
+
+    SAIL, STAY = "Set sail", "Not yet"
 
     def _travel(self):
-        """Explicit departure to Scene 2, handing over the same GameState
-        (S1-F30, S1-F31). If Scene 2 is not in this build, say so and stay
-        (S1-F32) - only a genuinely missing module is tolerated, so a real
-        bug inside Scene 2 still shows up."""
+        """M once the delivery story is done: open the map in travel mode so
+        the player picks an island (S1-F30). One whose scene is not built in
+        this checkout says so on the map (S1-F32)."""
         if self.transitioning:
             return
-        self.travel_prompt.reset()
         get_click_sound().play()
-        try:
-            module = importlib.import_module("game.locations.fishing.scene")
-            scene_class = module.FishIslandScene
-        except ModuleNotFoundError as missing:
-            if missing.name != "game.locations.fishing.scene":
-                raise
-            scene_class = None
-        except AttributeError:
-            scene_class = None
-        if scene_class is None:
-            self._say_once("Momoshima Fishing Island is not open in this build "
-                           "yet. Explore a little longer - the sign will work "
-                           "once the island is ready.")
+        self.controls.clear()
+        for key in ISLANDS:          # start loading while the player decides
+            if key != "home":
+                warm_up(key)
+        self.document = DocumentPopup(MAP_DOC, self.state, on_travel=self._map_picked)
+        self.document_scripted = False
+        self._paper_burst()
+
+    def _map_picked(self, key):
+        """An island was clicked on the travel map: confirm, then sail."""
+        self.document = None
+        self.script_name = None
+        self._sail_to = key
+        self.dialogue = DialogueBox(f"Sail to {ISLANDS[key].name}?", [self.SAIL, self.STAY],
+                                    self._sail_confirmed)
+
+    def _sail_confirmed(self, label):
+        self.dialogue = None
+        if label != self.SAIL:
             return
+        # The same GameState sails with the player (S1-F31).
         self.transitioning = True
         self.controls.clear()
-        self.window.show_view(scene_class(self.state))
+        travel_to(self, self._sail_to)
 
     # -- boat and postman -----------------------------------------------------
     def _path_point(self, u):
@@ -823,19 +851,39 @@ class Scene1RestaurantScene(GameplayScene):
             return "Watch the postman leave."
         if self.phase == PHASE_CLOSING:
             return "Time to go shopping!"
-        return "Travel to Momoshima Fishing Island (sign at the dock)."
+        return "Press M to open the map and pick an island to sail to."
+
+    OBJECTIVE_SLIDE = 0.35      # seconds for a new objective to slide in
 
     def _draw_objective(self):
-        left, top = 30, SCREEN_HEIGHT - 28
-        width, height = 760, 84
-        arcade.draw_lrbt_rectangle_filled(left, left + width, top - height, top,
-                                          (18, 26, 34, 190))
-        arcade.draw_lrbt_rectangle_outline(left, left + width, top - height, top,
-                                           (150, 170, 186), 2)
-        arcade.draw_text("OBJECTIVE", left + 18, top - 30, (247, 214, 138),
-                         font_size=14, bold=True)
-        arcade.draw_text(self._objective(), left + 18, top - 64, (240, 236, 224),
-                         font_size=22, bold=True)
+        """A small quest card in the top-left corner. When the objective
+        changes, the card slides in again so the player notices."""
+        text = self._objective()
+        if getattr(self, "_objective_label", None) is None:
+            self._objective_heading = label("OBJECTIVE", 0, 0, panel.CORAL, 15,
+                                            anchor_y="center")
+            self._objective_label = label("", 0, 0, panel.INK, 23, anchor_y="center")
+        if self._objective_label.text != text:
+            self._objective_label.text = text
+            self._objective_since = time.perf_counter()
+        t = min(1.0, (time.perf_counter() - self._objective_since) / self.OBJECTIVE_SLIDE)
+        ease = 1 - (1 - t) ** 3
+        left = 26 - (1 - ease) * 80
+        top = SCREEN_HEIGHT - 24
+        width = max(380, self._objective_label.content_width + 120)
+        height = 100
+        panel.draw_panel(left, top - height, left + width, top, radius=20,
+                         rim_width=3)
+        badge_x, badge_y = left + 44, top - height / 2
+        arcade.draw_circle_filled(badge_x, badge_y - 2, 22, (20, 14, 10, 70))
+        arcade.draw_circle_filled(badge_x, badge_y, 21, panel.TIMBER)
+        arcade.draw_circle_filled(badge_x, badge_y, 17, panel.CORAL)
+        arcade.draw_text("!", badge_x, badge_y + 1, panel.PAPER, 22, anchor_x="center",
+                         anchor_y="center", bold=True, font_name=game_font())
+        self._objective_heading.position = (left + 80, top - 31)
+        self._objective_heading.draw()
+        self._objective_label.position = (left + 80, top - 65)
+        self._objective_label.draw()
 
     def _draw_lanterns(self):
         lamps = self.HOUSE_LANTERNS + self.PATH_LANTERNS
@@ -859,22 +907,6 @@ class Scene1RestaurantScene(GameplayScene):
                 ((x, SCREEN_HEIGHT), (x + 110, SCREEN_HEIGHT),
                  (x + 480, 0), (x + 330, 0)),
                 (255, 240, 190, int(20 * breathe)))
-
-    def _draw_travel_marker(self):
-        if self.phase != PHASE_READY:
-            return
-        x, y = self.TRAVEL_SPOT
-        bob = math.sin(self.elapsed * 3.0) * 5.0
-        arcade.draw_ellipse_filled(x, y - 4, 70, 18, (30, 45, 55, 90))
-        arcade.draw_lrbt_rectangle_filled(x - 5, x + 5, y, y + 70, (85, 55, 33))
-        arcade.draw_lrbt_rectangle_filled(x - 44, x + 44, y + 70, y + 108,
-                                          (178, 130, 84))
-        arcade.draw_lrbt_rectangle_outline(x - 44, x + 44, y + 70, y + 108,
-                                           (85, 55, 33), 3)
-        arcade.draw_text("MOMOSHIMA", x, y + 83, (58, 38, 24), font_size=12,
-                         anchor_x="center", anchor_y="center", bold=True)
-        arcade.draw_triangle_filled(x - 14, y + 128 + bob, x + 14, y + 128 + bob,
-                                    x, y + 110 + bob, (247, 214, 138))
 
     def _draw_actors(self):
         """Player and postman, the one lower on screen in front."""
@@ -906,7 +938,6 @@ class Scene1RestaurantScene(GameplayScene):
             if self.boat_mode != "away":
                 self.boat_sprites.draw()
             self.splashes.draw()
-            self._draw_travel_marker()
             if self.postman_mode == "aboard":
                 self._draw_player_only()
             else:
@@ -917,15 +948,13 @@ class Scene1RestaurantScene(GameplayScene):
                 self.mask_overlay.draw()
 
             self._draw_objective()
-            draw_footer(self.FOOTER)
+            draw_key_hints(self.FOOTER)
             if self.document is not None:
                 self.document.draw()
             elif self.talking:
                 self.dialogue.draw()
             else:
                 self.postman_prompt.draw(*self.postman.label_point)
-                self.travel_prompt.draw(self.TRAVEL_SPOT[0],
-                                        self.TRAVEL_SPOT[1] + 170)
             self.sparkles.draw()
             self.editor.draw()
             self.pause.draw()

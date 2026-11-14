@@ -20,6 +20,7 @@ from game.locations.fishing.scene import FishIslandScene
 from game.locations.restaurant.scene import Scene1RestaurantScene
 from game.screens.character_select import CharacterSelectScene
 from game.screens.guide import GuideScene
+from game.screens.sailing import SailingScene
 from game.screens.settings import SettingsScene
 from game.screens.title import TitleScene
 from game.shared.journal.documents import MAP, MENU
@@ -128,9 +129,26 @@ def main():
             assert restaurant.document is None and not restaurant.pause.active
         restaurant.on_draw()
         arcade.get_image().save(out / "restaurant.png")
+        # The dock opens the map in travel mode; choosing Momoshima asks to
+        # set sail, and the sailing cutscene lands the player on the island.
         restaurant._travel()
+        travel_map = restaurant.document
+        assert window.current_view is restaurant and travel_map is not None and travel_map.travel
+        for _ in range(40):
+            restaurant.on_update(1 / 30)
+        x, y, _, _ = travel_map._island_box("fishing")
+        restaurant.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+        assert restaurant.document is None and not travel_map.notice
+        assert restaurant.dialogue.options == [restaurant.SAIL, restaurant.STAY]
+        restaurant.dialogue.picked = 0
+        restaurant.on_key_press(arcade.key.ENTER, 0)
+        sailing = window.current_view
+        assert isinstance(sailing, SailingScene) and sailing.destination == "fishing"
+        sailing.on_key_press(arcade.key.ENTER, 0)      # skip to the arrival
+        run_until(window, sailing, 60, lambda: window.current_view is not sailing)
         fishing = window.current_view
         assert isinstance(fishing, FishIslandScene) and fishing.state is state
+        assert state.island == "fishing"
         check_pause(window, fishing)
         check_fishing(window, fishing, out)
 

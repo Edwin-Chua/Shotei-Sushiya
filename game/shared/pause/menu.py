@@ -2,7 +2,9 @@
 
 import arcade
 from game.app.constants import SCREEN_WIDTH, SCREEN_HEIGHT
-from game.shared.widgets.menu import Menu, draw_wood_sign, draw_footer
+from game.shared.widgets import panel
+from game.shared.widgets.hints import draw_key_hints
+from game.shared.widgets.menu import Menu
 
 
 class PauseOverlay:
@@ -102,20 +104,11 @@ class PauseOverlay:
             0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, (10, 18, 26, 185)
         )
 
-        # 2. Wooden sign header "PAUSED"
-        draw_wood_sign(SCREEN_WIDTH / 2, 735, w=320, h=56)
-        arcade.draw_text(
-            "PAUSED",
-            SCREEN_WIDTH / 2,
-            722,
-            (255, 250, 230),
-            font_size=24,
-            anchor_x="center",
-            bold=True,
-        )
+        # 2. Ribbon header
+        panel.draw_ribbon(SCREEN_WIDTH / 2, 735, "Paused", size=30)
 
         # 3. The 4 menu buttons
         self.menu.draw()
 
         # 4. Footer guidance
-        draw_footer("W/S or mouse to choose - ENTER to select - ESCAPE to resume")
+        draw_key_hints("W/S choose - ENTER select - ESCAPE resume")

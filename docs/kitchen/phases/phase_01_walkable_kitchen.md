@@ -3,6 +3,12 @@
 **Goal:** `KitchenScene` shows `kitchen.jpg`. The player walks on the floor only, drawn at 1.5× with correct depth against the furniture. A developer launcher and a graphical check tool exist.
 
 **Depends on:** nothing (first phase).
+
+> **As built (2026-11-13).** Two deliberate changes from the tasks below:
+> 1. **Big furniture collision.** The counter, table and folding screen footprints are polygons in `kitchen_outline.json` → `blocked_regions`, not rectangles in `kitchen_obstacles.json`. Their footprints are diagonal. The obstacles file holds only the small props, which you can edit with F4.
+> 2. **Depth pieces.** These are cut at load time by `game/locations/kitchen/depth.py` from outlines in `layout.py`, instead of PNGs from a `tools/cut_kitchen_overlays.py` attached to obstacle ids. Each piece sorts against a front *line*, because the shared one-ground-line test (`Collider.behind`) puts the player behind the counter while he stands at the cutting board.
+>
+> `geometry.py` holds the pure maths. `tests/test_kitchen_layout.py` checks the floor, reachability and depth without a window.
 **Requirement IDs:** S4-F01 (launcher part), S4-F02, S4-F03, S4-F04, S4-F24 (pause), S4-F25 (variant art), S4-T01, S4-T02 (manifest skeleton), S4-T03, S4-T06, S4-D01 (partial).
 
 ## Read first

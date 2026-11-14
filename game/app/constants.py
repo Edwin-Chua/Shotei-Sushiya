@@ -67,17 +67,13 @@ SCREEN_HEIGHT = 1080  # Standard 16:9 Full HD
 WINDOW_WIDTH = 1280
 WINDOW_HEIGHT = 720
 SCREEN_TITLE = "Shōtei Sushiya"
-FPS = 60
 TEX_SCALE = 6
 
 # =============================================
 # 3. COLOR PALETTE TOKENS - doc's named tokens (RGB Tuples)
 # =============================================
 WOOD_DARK = (58, 38, 24)
-INK_COLOR = (24, 20, 16)
 PARCHMENT_BG = (250, 246, 232)
-WHITE = (255, 255, 255)
-BLACK = (0, 0, 0)
 
 # =============================================
 # 4. COLOR PALETTE TOKENS - prototype's own palette (scene2/run.py)
@@ -142,6 +138,10 @@ FARM_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "farm_island.png")
 # same painting is shown on the About page (ABOUT_RESTAURANT_BG).
 RESTAURANT_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "scene1.png")
 
+# The archipelago map shown by the map document: the three island paintings
+# placed on one sea.
+ARCHIPELAGO_MAP = os.path.join(str(BACKGROUNDS_DIR), "archipelago_map.png")
+
 # The barn on its own, on a transparent background, drawn to the same
 # 1672x941 layout as the map above so it lines up pixel for pixel. Used to
 # measure the barn's ground footprint for collision, and later to redraw the
@@ -175,9 +175,16 @@ SCENE1_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "scene1_obstacles.json")
 ISLAND_BGM = os.path.join(str(AUDIO_DIR), "main_menu.mp3")
 CATCHING_BGM = os.path.join(str(AUDIO_DIR), "catching_fish_scene.mp3")
 MYTHICAL_BGM = os.path.join(str(AUDIO_DIR), "mythical_fish_scene.mp3")
-ISLAND_BGM_VOLUME = 20       # 0-100, read the way a device volume slider does
+ISLAND_BGM_VOLUME = 10       # 0-100, read the way a device volume slider does
 CATCHING_BGM_VOLUME = 10
 MYTHICAL_BGM_VOLUME = 10
+
+# Scene 1, the restaurant island. Its own track, distinct from the menu
+# music. Measured the same way as the farm track below (first 30 seconds,
+# RMS): main_menu -13.47 dBFS, main_island -17.09 dBFS, so 3.6 dB quieter.
+# 20 * 10**(3.6/20) = 30 makes the two sound equally loud.
+RESTAURANT_BGM = os.path.join(str(AUDIO_DIR), "main_island.mp3")
+RESTAURANT_BGM_VOLUME = 30
 
 # Scene 3's farming island. Its own track rather than the fishing island's,
 # since the two islands are meant to feel like different places.
@@ -206,14 +213,21 @@ FISHING_BGM_VOLUME = 10
 # the music on the same scale, because it is a fraction of a second long
 # and has to be heard over a track that is playing continuously.
 CLICK_SFX = os.path.join(str(SOUND_EFFECT_DIR), "clicked.mp3")
-CLICK_SFX_VOLUME = 35
+CLICK_SFX_VOLUME = 15
+
+# Each of these has its own volume on the same 0-100 scale. The Settings
+# "Sound" slider scales all sound effects together (game/shared/audio.py's
+# set_sound_volume), keeping the differences between them.
+FOOTSTEP_VOLUME = 40         # grass footsteps under the player
+VOICE_VOLUME = 40            # animalese speech blips in dialogue
+BOAT_SAIL_VOLUME = 15        # the postman's boat arriving and leaving (Scene 1)
 
 # The chime under every "XXX Collected!" banner (game/shared/widgets/collection.py).
 # Louder than the click - it plays over open-air farm ambience rather than a
 # menu's silence, and it is the whole point of the moment rather than a tick
 # under something else.
 COLLECTED_SFX = os.path.join(str(SOUND_EFFECT_DIR), "received_an_item.mp3")
-COLLECTED_SFX_VOLUME = 55
+COLLECTED_SFX_VOLUME = 35
 
 # The splash under watering a tile (game/locations/farm/scene.py's _tile_menu_chosen).
 # Between the other two on this scale - it plays over open-air farm ambience
@@ -241,16 +255,11 @@ RICE_MILL_SFX_VOLUME = 70
 # holding the animalese voice library alongside the BGM tracks.
 ANIMALESE_WAV = os.path.join(str(AUDIO_DIR), "animalese.wav")
 
-# The pixel display face used for the "XXX Collected!" banner
-# (game/shared/widgets/collection.py) - Google's Pixelify Sans, SIL Open Font License
-# (assets/fonts/PixelifySans-OFL.txt), free to bundle and ship. Shipped as
-# a static Bold instance (assets/fonts/PixelifySans-Bold.ttf) rather than
-# the variable font Google Fonts publishes it as - pyglet/Arcade's font
-# loader picks a single weight the way a normal TTF works, not a wght
-# axis, so the variable source was instantiated once with fontTools at
-# 700 and saved as its own file (see the family's OFL.txt for why this is
-# allowed - the OFL permits redistributing modified/instanced copies).
-# Not used for body text or dialogue: it is a display face, drawn best in
-# short, all-caps-reading bursts rather than a paragraph at a time.
-PIXEL_FONT = os.path.join(str(FONTS_DIR), "PixelifySans-Bold.ttf")
-PIXEL_FONT_NAME = "Pixelify Sans"
+# The game's font for player-facing text: Fredoka, a rounded display face
+# from Google Fonts under the SIL Open Font License
+# (assets/fonts/Fredoka-OFL.txt), free to bundle and ship. Shipped as
+# Google's variable file; Arcade's Windows text engine (DirectWrite) draws
+# both its regular and bold weights from it. Loaded lazily through
+# game.shared.text.game_font(). Developer overlays keep the default font.
+GAME_FONT = os.path.join(str(FONTS_DIR), "Fredoka-Variable.ttf")
+GAME_FONT_NAME = "Fredoka"

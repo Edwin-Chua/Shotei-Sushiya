@@ -33,6 +33,8 @@
    - The strength follows the keyframe; they are gone by `dusk`.
 3. **Lanterns**
    - Each lantern in `layout.py` has a light: warm colour (255, 190, 120), radius about 220 px (smaller for distant houses), and a two-sine flicker like the restaurant's (0.9–1.05). Lights are off until lit.
+   - The lights are added over the player too. In Phase 05 a daylight test pool at the entrance washed the player out, so keep them off before `dusk` and check the player still reads clearly when standing under the entrance lantern at night.
+   - `WorldCamera.to_screen(x, y)` gives a lantern's screen position and the zoom, so the pools follow the camera.
    - At `dusk`, the entrance-post lantern gets the station glow and a "Hold E — Light the lanterns" prompt. The objective is the §11.2 dusk text.
    - **When the hold completes,** a cascade lights one lantern every 0.25 s, ordered by distance from the entrance. Each lantern:
      - fades its light in over 0.4 s

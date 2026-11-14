@@ -39,14 +39,9 @@ from game.shared.dialogue.box import DialogueBox
 from game.shared.particles import ParticleField
 from game.shared.player.art import get_character_art
 from game.shared.player.character import DirectionalCharacter
-from game.shared.widgets.menu import (
-    draw_cloud,
-    draw_dithered_ground,
-    draw_gradient_sky,
-    draw_scene_title,
-    draw_sun,
-)
+from game.shared.widgets.menu import draw_dithered_ground, draw_gradient_sky
 from game.locations.fishing.fish import FishArt
+from game.locations.fishing.shapes import draw_cloud, draw_scene_title, draw_sun
 from game.locations.fishing.transitions import Fade
 
 

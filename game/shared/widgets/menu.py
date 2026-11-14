@@ -1,4 +1,4 @@
-"""Reusable menu buttons, readable labels, panels and fallback scenery.
+"""Reusable menu buttons, readable labels, footers and the farm's plain scenery.
 
 The front-screen island background lives in game.screens.background; the pause
 overlay lives in game.shared.pause.menu."""
@@ -12,12 +12,10 @@ from game.app.constants import (
     SKY_BOTTOM,
     GRASS_LIGHT,
     GRASS_DARK,
-    WOOD,
-    WOOD_DARK_PROTOTYPE as WOOD_DARK,
 )
 from game.shared.art import build_texture, make_sprite
 from game.shared.audio import get_click_sound
-from game.shared.dialogue.box import DialogueBox
+from game.shared.widgets import panel
 
 
 # =========================================================================
@@ -25,7 +23,7 @@ from game.shared.dialogue.box import DialogueBox
 # =========================================================================
 
 def draw_gradient_sky(bands=8, top_y=SCREEN_HEIGHT, bottom_y=380):
-    """Vertical gradient sky fallback when backdrop is missing."""
+    """Vertical gradient sky (the farm draws it if its painting is missing)."""
     band_height = (top_y - bottom_y) / bands
     for i in range(bands):
         t = i / (bands - 1)
@@ -55,29 +53,6 @@ def draw_dithered_ground(top_y=380, color_a=GRASS_LIGHT, color_b=GRASS_DARK, blo
     _GROUND[key].draw()
 
 
-def draw_sun(x=820, y=520, radius=44):
-    arcade.draw_circle_filled(x, y, radius, (255, 214, 120))
-    arcade.draw_circle_filled(x, y, radius * 0.7, (255, 232, 170))
-
-
-def draw_cloud(x, y):
-    arcade.draw_circle_filled(x, y, 18, (255, 255, 255, 230))
-    arcade.draw_circle_filled(x + 20, y + 6, 14, (255, 255, 255, 230))
-    arcade.draw_circle_filled(x - 20, y + 4, 12, (255, 255, 255, 230))
-
-
-def draw_wood_sign(x, y, w=180, h=50):
-    arcade.draw_lrbt_rectangle_filled(x - w / 2, x + w / 2, y - h / 2, y + h / 2, WOOD)
-    arcade.draw_lrbt_rectangle_outline(x - w / 2, x + w / 2, y - h / 2, y + h / 2, WOOD_DARK, 4)
-
-
-def draw_scene_title(title):
-    """Hanging wooden sign header at the top of sub-screens."""
-    draw_wood_sign(SCREEN_WIDTH / 2, SCREEN_HEIGHT - 40, w=420, h=60)
-    arcade.draw_text(title, SCREEN_WIDTH / 2, SCREEN_HEIGHT - 55,
-                      (255, 250, 230), font_size=24, anchor_x="center", bold=True)
-
-
 def draw_readable_text(text, x, y, color, font_size=14, anchor_x="left"):
     """Text with an offset dark drop shadow for high-contrast over artwork."""
     arcade.draw_text(text, x + 3, y - 3, (18, 26, 32, 210), font_size=font_size,
@@ -87,7 +62,7 @@ def draw_readable_text(text, x, y, color, font_size=14, anchor_x="left"):
 
 
 def draw_footer(text):
-    """Bottom navigation helper bar."""
+    """Plain bottom help bar (used by the F4 collider editor)."""
     arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, 36, (30, 24, 20, 210))
     arcade.draw_text(text, 24, 10, (255, 250, 230), font_size=15, bold=True)
 
@@ -97,20 +72,13 @@ def draw_footer(text):
 # =========================================================================
 
 class Menu:
-    """A column of buttons in wood and paper, worked with mouse or keyboard.
+    """A column of capsule buttons, worked with mouse or keyboard.
 
-    Used by:
-      - Main Menu (Start Game, Settings, Guide)
-      - Settings / Guide (Back button)
-      - In-game Pause Menus (Resume, Settings, Quit) across all scenes
+    Used by the title screen, the Guide's Back button and the pause menu.
     """
 
     HEIGHT = 65
     GAP = 18
-    PAPER = DialogueBox.PAPER
-    SHADE = DialogueBox.SHADE
-    INK = DialogueBox.INK
-    PICKED = DialogueBox.PICKED
 
     UP_KEYS = (arcade.key.UP, arcade.key.W)
     DOWN_KEYS = (arcade.key.DOWN, arcade.key.S)
@@ -140,23 +108,10 @@ class Menu:
         return None
 
     def draw(self):
+        """Rounded capsule buttons (game.shared.widgets.panel.draw_button)."""
         for index, label in enumerate(self.labels):
             left, bottom, right, top = self._row(index)
-            picked = index == self.picked
-            arcade.draw_lrbt_rectangle_filled(left - 6, right + 6, bottom - 6, top + 6,
-                                              WOOD)
-            arcade.draw_lrbt_rectangle_outline(left - 6, right + 6, bottom - 6, top + 6,
-                                               WOOD_DARK, 3)
-            arcade.draw_lrbt_rectangle_filled(left, right, bottom, top,
-                                              self.PICKED if picked else self.PAPER)
-            if not picked:
-                arcade.draw_lrbt_rectangle_filled(left, right, top - 4, top, self.SHADE)
-            middle = (bottom + top) / 2
-            if picked:
-                arcade.draw_triangle_filled(left + 20, middle + 9, left + 20, middle - 9,
-                                            left + 34, middle, self.INK)
-            arcade.draw_text(label, self.centre_x, middle, self.INK, font_size=23,
-                              anchor_x="center", anchor_y="center", bold=True)
+            panel.draw_button(left, bottom, right, top, label, index == self.picked)
 
     def on_mouse_motion(self, x, y):
         row = self._row_at(x, y)

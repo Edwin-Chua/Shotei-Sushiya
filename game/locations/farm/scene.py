@@ -121,10 +121,12 @@ from game.shared.dialogue.voice import get_voice
 from game.shared.widgets.collection import CollectionPopup
 from dev.collider_editor import ColliderEditor
 from game.shared.dialogue.box import DialogueBox
+from game.shared.text import draw_location_title
+from game.shared.widgets.hints import draw_key_hints
+from game.shared.journal.hotkeys import Journal
 from game.shared.interaction import HoldPrompt
 from game.shared.widgets.menu import (
     draw_dithered_ground,
-    draw_footer,
     draw_gradient_sky,
     draw_readable_text,
 )
@@ -134,6 +136,7 @@ class FarmIslandScene(GameplayScene):
     """Momoshima's neighbour: the farming island, walked end to end."""
 
     FOOTER = ("WASD walk - Hold E at the barn/nest/plot - SPACE hop - Q rod - "
+              "M map - TAB/I checklist - "
               "F1 mask - F3 colliders - F4 edit - F6 objects - ESCAPE pause")
 
     # The sea the map is painted on, used as the clear colour so the edges
@@ -328,6 +331,8 @@ class FarmIslandScene(GameplayScene):
         self.plot_tiles = [PlotTile(tile.label)
                            for tile in farm_colliders.PLOT_TILES]
         self.plot_prompt = HoldPrompt(label="Hold E to tend the plot")
+        # M opens the travel map (sail to another island), Tab/I the checklist.
+        self.journal = Journal(self, travel=True)
         self.tending = False
         self.tile_cursor = 0     # index into plot_tiles / PLOT_TILES
         # What the open dialogue is FOR, since the same self.dialogue slot
@@ -593,6 +598,10 @@ class FarmIslandScene(GameplayScene):
         self.dialogue = None
 
     def on_key_press(self, key, modifiers):
+        # An open map or checklist is modal, ahead of everything else.
+        if not (self.talking or self.tending or self.editor.active or self.pause.active) \
+                and self.journal.on_key_press(key):
+            return
         # Modal, ahead of everything else - even the editor and the pause
         # overlay: while a line is up, nothing else sees the key.
         if self.talking:
@@ -878,12 +887,21 @@ class FarmIslandScene(GameplayScene):
 
 
     def on_mouse_motion(self, x, y, dx, dy):
+        if self.journal.on_mouse_motion(x, y):
+            return
         if self.talking:
             self.dialogue.on_mouse_motion(x, y)
             return
         self.pause.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_press(self, x, y, button, modifiers):
+        if self.journal.on_mouse_press(x, y, button):
+            return
+        if self.talking and self.dialogue.options:
+            # A question (the tile menu, the crop picker, "Sail to ...?"):
+            # a click picks the option under the mouse.
+            self.dialogue.on_mouse_press(x, y, button)
+            return
         if self.talking:
             if button == arcade.MOUSE_BUTTON_LEFT:
                 if self.dialogue.finished:
@@ -909,6 +927,11 @@ class FarmIslandScene(GameplayScene):
         # is paused or the editor is open, so its dead-stream watchdog has to
         # keep being fed in those frames too.
         self.music.keep_going(dt)
+        if self.journal.active:
+            self.journal.update(dt)
+            self.character.walk(0, 0, dt)
+            self.character.update_animation(dt)
+            return
         if self.talking:
             # The typewriter and its voice keep going, everything else stands
             # still, and walk(0, 0) rather than skipping it so he settles
@@ -1681,15 +1704,14 @@ class FarmIslandScene(GameplayScene):
             # under it should still read as available.
             if self.talking:
                 self.dialogue.draw()
+            self.journal.draw()
 
             if self.editor.active:
                 # The editor draws its own title and footer, so the scene's
                 # are left off rather than fighting it for the same strip.
                 self.editor.draw()
             else:
-                draw_readable_text("Farming Island", SCREEN_WIDTH / 2,
-                                   SCREEN_HEIGHT - 70, (255, 250, 230),
-                                   font_size=26, anchor_x="center")
-                draw_footer(self.FOOTER)
+                draw_location_title("Farming Island")
+                draw_key_hints(self.FOOTER)
             # Last, so the overlay sits over everything rather than under it.
             self.pause.draw()

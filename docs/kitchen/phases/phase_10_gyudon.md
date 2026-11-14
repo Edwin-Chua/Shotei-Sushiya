@@ -26,7 +26,7 @@
    - `Tilt`: 0 → 1 over 1.6 s while held; `judge()` per §7.5; `splash` when > 0.90.
    - Tests: the flip window edges, the charred path, needle edges, tilt edges and splash.
 3. **Sear step**
-   - **The pan:** `frying_pan_empty` on the burner, with a burner flame and a heat region over the pan (`post.heat_regions`).
+   - **The pan:** `frying_pan_empty` on the burner, with a burner flame (`fx/fire.py` `PixelFire`, as under the kama, its strength following the heat) and a heat region over the pan (`post.heat_regions`).
    - **Placing slices:** drag `beef_slice_raw` slices from the raw plate (`beef_slice.png`) into three drop spots. Each landing gives:
      - `sizzle_burst`
      - an `oil_splatter` burst and a `smoke` puff

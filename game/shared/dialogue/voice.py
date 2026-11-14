@@ -48,7 +48,7 @@ import wave
 import arcade
 import numpy as np
 
-from game.shared.audio import get_click_sound
+from game.shared.audio import voice_level
 from game.app.constants import ANIMALESE_WAV, PROJECT_DIR, VOICE_DIR
 
 
@@ -237,12 +237,9 @@ class Voice:
 
     @property
     def level(self):
-        """As loud as the click under a menu answer, read fresh every blip so
-        the Settings sliders still mean something. Mirroring the click rather
-        than carrying a volume of its own is deliberate: both are short
-        interface sounds heard over the same background track, and a voice
-        with its own scale would be one more thing to keep in step."""
-        return get_click_sound().level
+        """VOICE_VOLUME after the Settings "Sound" slider, read fresh every
+        blip so moving the slider mid-conversation is heard at once."""
+        return voice_level()
 
     def blip(self, char):
         """Speak one character. Anything that is not a letter - a space, a

@@ -30,7 +30,9 @@ from game.shared.player.character import DirectionalCharacter
 from game.shared.player.art import get_character_art
 from game.app.session import GameState
 from game.shared.interaction import HoldPrompt
-from game.shared.widgets.menu import draw_footer, draw_readable_text
+from game.shared.journal.hotkeys import Journal
+from game.shared.text import draw_location_title
+from game.shared.widgets.hints import draw_key_hints
 
 BARN_INTERIOR_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR),
                                         "inside_barn.png")
@@ -39,7 +41,8 @@ BARN_INTERIOR_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR),
 class BarnInteriorScene(GameplayScene):
     """One room: the inside of the barn."""
 
-    FOOTER = "WASD walk - Hold E at the doors to leave - ESCAPE pause"
+    FOOTER = ("WASD walk - Hold E at the doors to leave - M map - TAB/I checklist - "
+              "ESCAPE pause")
 
     FLOOR = (58, 44, 30)      # shown if the background art is missing
 
@@ -90,6 +93,8 @@ class BarnInteriorScene(GameplayScene):
 
         self.prompt = HoldPrompt(label="Hold E to leave")
         self.music = get_farm_music()
+        # M opens the travel map (sail to another island), Tab/I the checklist.
+        self.journal = Journal(self, travel=True)
 
     def on_show_view(self):
         arcade.set_background_color(self.FLOOR)
@@ -114,6 +119,8 @@ class BarnInteriorScene(GameplayScene):
 
     # -- input ----------------------------------------------------------------
     def on_key_press(self, key, modifiers):
+        if not self.pause.active and self.journal.on_key_press(key):
+            return
         if self.pause.on_key_press(key, modifiers):
             return
         action = self.controls.on_key_press(key)
@@ -124,14 +131,23 @@ class BarnInteriorScene(GameplayScene):
 
 
     def on_mouse_motion(self, x, y, dx, dy):
+        if self.journal.on_mouse_motion(x, y):
+            return
         self.pause.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_press(self, x, y, button, modifiers):
+        if self.journal.on_mouse_press(x, y, button):
+            return
         self.pause.on_mouse_press(x, y, button, modifiers)
 
     # -- the frame ------------------------------------------------------------
     def on_update(self, dt):
         self.music.keep_going(dt)
+        if self.journal.active:
+            self.journal.update(dt)
+            self.character.walk(0, 0, dt)
+            self.character.update_animation(dt)
+            return
         if self.pause.active:
             return
         self.controls.update(dt)
@@ -151,9 +167,9 @@ class BarnInteriorScene(GameplayScene):
             self.character.draw_shadow()
             self.characters.draw()
 
-            self.prompt.draw(SCREEN_WIDTH / 2, self.EXIT_ZONE[3] + 30)
-            draw_readable_text("Barn", SCREEN_WIDTH / 2, SCREEN_HEIGHT - 70,
-                               (255, 250, 230), font_size=26,
-                               anchor_x="center")
-            draw_footer(self.FOOTER)
+            if not self.journal.active:
+                self.prompt.draw(SCREEN_WIDTH / 2, self.EXIT_ZONE[3] + 30)
+            draw_location_title("Barn")
+            draw_key_hints(self.FOOTER)
+            self.journal.draw()
             self.pause.draw()

@@ -52,7 +52,7 @@ from game.app.session import GameState
 from game.shared.dialogue.voice import get_voice
 from dev.collider_editor import ColliderEditor
 from game.shared.dialogue.box import DialogueBox
-from game.app.travel import ISLANDS, is_open, travel_to, warm_up
+from game.app.travel import ISLANDS, enter_kitchen, is_open, travel_to, warm_kitchen, warm_up
 from game.shared.interaction import HoldPrompt
 from game.shared.journal.documents import DocumentPopup, LETTER, MAP as MAP_DOC, MENU
 from game.shared.text import game_font, label
@@ -118,6 +118,11 @@ class Scene1RestaurantScene(GameplayScene):
     DECK_OFFSET = (35 * BOAT_SCALE, 14 * BOAT_SCALE)
     DOCK_SPOT = (1245, 140)         # fully on the planks, clear of the dock edge
     POSTMAN_HEIGHT = 100
+
+    # The restaurant's front door: Hold E on the top step to go inside to the
+    # kitchen (Scene 4), once the delivery is done.
+    DOOR_SPOT = (1195, 650)
+    DOOR_RADIUS = 55
 
     # Lanterns, canvas pixels with y DOWN, read off the painting. They are
     # only given a warm flickering glow - the lamps themselves are painted.
@@ -225,6 +230,7 @@ class Scene1RestaurantScene(GameplayScene):
 
         # -- interaction and presentations -----------------------------------
         self.postman_prompt = HoldPrompt(label="Hold E to talk to the postman")
+        self.door_prompt = HoldPrompt(label="Hold E to enter")
         self.dialogue = None
         self.document = None
         self.document_scripted = False
@@ -636,6 +642,15 @@ class Scene1RestaurantScene(GameplayScene):
                                       self.controls.interact_seconds):
             self._begin_delivery()
             return
+        at_door = (self.phase == PHASE_READY and
+                   math.hypot(feet[0] - self.DOOR_SPOT[0],
+                              feet[1] - self.DOOR_SPOT[1]) <= self.DOOR_RADIUS)
+        if at_door:
+            warm_kitchen()               # load the kitchen while the player is here
+        if self.door_prompt.update(dt, at_door, self.controls.interact_seconds):
+            self.transitioning = True
+            self.controls.clear()
+            enter_kitchen(self)
 
     SAIL, STAY = "Set sail", "Not yet"
 
@@ -955,6 +970,7 @@ class Scene1RestaurantScene(GameplayScene):
                 self.dialogue.draw()
             else:
                 self.postman_prompt.draw(*self.postman.label_point)
+                self.door_prompt.draw(self.DOOR_SPOT[0], self.DOOR_SPOT[1] + 150)
             self.sparkles.draw()
             self.editor.draw()
             self.pause.draw()

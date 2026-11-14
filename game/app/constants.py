@@ -121,6 +121,10 @@ FISHERMEN = {
 DEFAULT_FISHERMAN = "male"
 FISH_SHEET = os.path.join(str(ITEMS_DIR), "fish", "fish.jpeg")
 
+# Captain Hook, who stands on the fishing island's jetty: one painting of him
+# in profile, on a checkerboard - see game/locations/fishing/captain.py.
+CAPTAIN_SHEET = os.path.join(str(CHARACTERS_DIR), "captain", "captain_hook.png")
+
 # The two places: the island he fishes from, and where a fish is met face
 # to face once it is on the line.
 FISHING_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "island.jpeg")
@@ -201,6 +205,13 @@ RESTAURANT_BGM_VOLUME = 30
 # attenuation - Music.level is volume/100 - so there is no clipping risk.
 FARM_BGM = os.path.join(str(AUDIO_DIR), "farming_island.mp3")
 FARM_BGM_VOLUME = 40
+
+# Scene 2's fishing island (Momoshima). Its own track, like the farm's: the
+# menus and the restaurant keep ISLAND_BGM above, and the island the fishing
+# is done from has the prototype's island_scene.mp3 under it - the "island
+# (fishing)" row of the loudness table above, at the level it was balanced at.
+FISHING_BGM = os.path.join(str(AUDIO_DIR), "island_scene.mp3")
+FISHING_BGM_VOLUME = 10
 
 # The tick under every answer the player gives a message box. Louder than
 # the music on the same scale, because it is a fraction of a second long

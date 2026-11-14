@@ -195,3 +195,11 @@ Travel is from the map: press M anywhere on an island and the archipelago map op
 ### Map and checklist in every location
 
 `game/shared/journal/hotkeys.py` gives a location the journal shortcuts with one object: `Journal(scene)`. M opens the map and Tab/I the ingredient checklist (once `has_map` / `has_menu` are set), using the same popups as Scene 1. An open document is modal and freezes the scene; Esc closes it any time, and E, Enter or the same key close it after the minimum reading time. `Journal(scene, travel=True)` makes M open the travel map, and the journal asks "Sail to ...?" and starts the trip itself. The farm and barn use it; Scene 1 keeps its own document code because its story delivers the documents. The farm launcher (`python -m dev.run_farm`) starts as if the player had sailed there: on the farm, with the letter, map and checklist.
+
+### Doors: the restaurant and the kitchen
+
+Once Scene 1's delivery story is finished, "Hold E to enter" at the restaurant's front door (`Scene1RestaurantScene.DOOR_SPOT`, radius 55, on the top step) takes the player into the kitchen (Scene 4). Inside, "Hold E to go outside" on the kitchen's entrance landing (`layout.ENTRANCE_OUTSIDE`, `KitchenScene.EXIT_RANGE` 90) brings them back out, standing just below the front door (`travel.RESTAURANT_DOOR_OUTSIDE`, clear of the door prompt) with the story skipped. `GameState.island` stays "home" throughout.
+
+Both use `through_door(scene, build)` in `game/app/travel.py` and `DoorTransition` in `game/screens/doorway.py`: a circle closes on the player (0.45 s), the next scene is built, and a circle opens on the player there (0.45 s). Music is stopped in between, so each side starts only its own track. The kitchen takes about 1.8 s to load the first time; standing at the door starts loading it in the background (`warm_kitchen()`), and the transition waits for that load rather than building a second copy. Re-entering builds a new kitchen, so its cooking progress restarts (the pantry top-up runs again).
+
+Story note: the door opens after the delivery for now, which keeps the kitchen testable before the other islands exist. The story-accurate rule (only once the ingredients are collected) is still to do.

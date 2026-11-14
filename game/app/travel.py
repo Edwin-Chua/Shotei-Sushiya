@@ -7,8 +7,8 @@ the window. The shared GameState travels with the player and remembers the
 island they are on (`state.island`).
 
 Scene classes are looked up by name and imported only when needed, so an
-island whose scene is not built yet (fishing, at the moment) simply reports
-itself as closed instead of breaking the import of this module.
+island whose scene is not built in a checkout simply reports itself as
+closed instead of breaking the import of this module.
 """
 
 import importlib
@@ -84,7 +84,12 @@ def warm_up(key):
     target = ISLANDS[key].warm
     if not target or not is_open(key):
         return None
-    running = _WARMING.get(key)
+    return _warm(key, target, ISLANDS[key].name)
+
+
+def _warm(name, target, label):
+    """Run "module:function" once in a background thread (shared by name)."""
+    running = _WARMING.get(name)
     if running is not None and running.is_alive():
         return running
     module, function = target.split(":")
@@ -93,12 +98,50 @@ def warm_up(key):
         try:
             getattr(importlib.import_module(module), function)()
         except Exception as error:      # the scene will load it itself
-            print(f"background load of {ISLANDS[key].name} failed ({error})")
+            print(f"background load of {label} failed ({error})")
 
-    thread = threading.Thread(target=load, name=f"warm-{key}", daemon=True)
+    thread = threading.Thread(target=load, name=f"warm-{name}", daemon=True)
     thread.start()
-    _WARMING[key] = thread
+    _WARMING[name] = thread
     return thread
+
+
+# -- doors: walking into a building and back out --------------------------------
+# Scene 1: where the player stands after walking back out of the restaurant
+# (just below its front door), and the kitchen's slow part to pre-load.
+RESTAURANT_DOOR_OUTSIDE = (1195, 585)   # just clear of the door prompt's range
+KITCHEN_WARM = "game.locations.kitchen.backdrop:get_kitchen_backdrop"
+
+
+def warm_kitchen():
+    """Start loading the kitchen while the player stands at the door."""
+    return _warm("kitchen", KITCHEN_WARM, "the kitchen")
+
+
+def through_door(scene, build, loading=None):
+    """Leave `scene` through a door: a circle closes on the player, `build`
+    (called with the GameState) makes the next scene, and a circle opens on
+    the player there. `loading` is a background load to wait for first."""
+    from game.screens.doorway import DoorTransition
+
+    scene.window.show_view(DoorTransition(scene.state, build, snapshot(scene),
+                                          focus(scene), loading))
+
+
+def enter_kitchen(scene):
+    """Scene 1's front door -> the kitchen (Scene 4), at its entrance."""
+    def build(state):
+        from game.locations.kitchen.scene import KitchenScene
+        return KitchenScene(state)
+    through_door(scene, build, warm_kitchen())
+
+
+def leave_kitchen(scene):
+    """The kitchen's entrance -> back outside Scene 1's front door."""
+    def build(state):
+        from game.locations.restaurant.scene import Scene1RestaurantScene
+        return Scene1RestaurantScene(state, spawn_at=RESTAURANT_DOOR_OUTSIDE)
+    through_door(scene, build)
 
 
 def focus(scene):

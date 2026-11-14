@@ -56,6 +56,9 @@ class KitchenScene(GameplayScene):
 
     # How close the boots must be to a stand spot for its Hold E prompt.
     STATION_RANGE = 110
+    # How close to the entrance landing (layout.ENTRANCE_OUTSIDE) to be offered
+    # "Hold E to go outside", back to Scene 1's front door.
+    EXIT_RANGE = 90
     # How dark the room gets behind an open panel (0-255).
     DARKEN = 140
     # How blurred the room gets behind an open panel (0-1, with shaders).
@@ -130,6 +133,8 @@ class KitchenScene(GameplayScene):
         self.panel_view = PanelView()
         self.prompts = {name: HoldPrompt(label=f"Hold E - {station.title}")
                         for name, station in self.STATIONS.items()}
+        self.exit_prompt = HoldPrompt(label="Hold E to go outside")
+        self._leaving = False
         self.presenter = Presenter(self)
         self.toast = None       # [message, seconds left]
 
@@ -255,8 +260,13 @@ class KitchenScene(GameplayScene):
 
     def _update_station_prompts(self, dt):
         """Offer the nearest open station, and open it once E is held long
-        enough."""
+        enough. At the entrance, offer the way back outside instead."""
         feet_x, feet_y = self.character.feet
+        out_x, out_y = layout.ENTRANCE_OUTSIDE
+        at_exit = math.hypot(feet_x - out_x, feet_y - out_y) <= self.EXIT_RANGE
+        if self.exit_prompt.update(dt, at_exit, self.controls.interact_seconds):
+            self._go_outside()
+            return
         nearest, best = None, self.STATION_RANGE
         for name in self.available_stations():
             stand_x, stand_y = layout.STAND_SPOTS[name]
@@ -605,6 +615,17 @@ class KitchenScene(GameplayScene):
         for name, prompt in self.prompts.items():
             x, y = layout.STATION_ANCHORS[name]
             prompt.draw(x, y + 100)
+        out_x, out_y = layout.ENTRANCE_OUTSIDE
+        self.exit_prompt.draw(out_x + 60, out_y + 180)
+
+    def _go_outside(self):
+        """Back out through the front door to Scene 1 (game.app.travel)."""
+        if self._leaving:
+            return
+        self._leaving = True
+        self.controls.clear()
+        from game.app.travel import leave_kitchen
+        leave_kitchen(self)
 
     def _draw_toast(self):
         if self.toast is None:

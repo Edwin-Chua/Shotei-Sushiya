@@ -74,9 +74,18 @@ def main():
             assert restaurant.document is None and not restaurant.pause.active
         restaurant.on_draw()
         arcade.get_image().save(out / "restaurant.png")
+        # The dock opens the map in travel mode; Momoshima is not built yet,
+        # so choosing it leaves the player in Scene 1 with a notice.
         restaurant._travel()
-        assert window.current_view is restaurant and restaurant.talking
-        restaurant._abort_presentation()
+        travel_map = restaurant.document
+        assert window.current_view is restaurant and travel_map is not None and travel_map.travel
+        for _ in range(40):
+            restaurant.on_update(1 / 30)
+        x, y, _, _ = travel_map._island_box("fishing")
+        restaurant.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+        assert window.current_view is restaurant and travel_map.notice
+        restaurant.on_key_press(arcade.key.ESCAPE, 0)
+        assert restaurant.document is None and not restaurant.pause.active
 
         state.inventory.eggs = 2
         farm = FarmIslandScene(state)

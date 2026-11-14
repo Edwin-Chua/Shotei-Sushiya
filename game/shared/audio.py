@@ -14,6 +14,7 @@ play without cutting each other off).
 """
 
 import os
+import weakref
 
 import arcade
 from game.app.constants import AUDIO_DIR
@@ -38,6 +39,9 @@ from game.app.constants import (
     WATER_SFX_VOLUME,
     RICE_MILL_SFX,
     RICE_MILL_SFX_VOLUME,
+    FOOTSTEP_VOLUME,
+    VOICE_VOLUME,
+    BOAT_SAIL_VOLUME,
 )
 
 
@@ -218,6 +222,12 @@ def get_music(path, volume):
     return _MUSIC[path]
 
 
+def stop_music():
+    """Silence every music track (for example during a travel cutscene)."""
+    for track in _MUSIC.values():
+        track.stop()
+
+
 def play_music(track):
     """Make `track` the music that is playing: stop every other track, then
     start this one (a no-op if it is already going)."""
@@ -370,9 +380,49 @@ class LoopingSoundEffect(SoundEffect):
             self.player = None
 
 
+# The Settings "Sound" slider. Every sound effect has its own base volume
+# (game/app/constants.py); the slider reads in the click's own scale (so its
+# default shows CLICK_SFX_VOLUME) and scales every effect relative to its base.
+SOUND_REFERENCE = CLICK_SFX_VOLUME
+_sound_level = CLICK_SFX_VOLUME
+_EFFECTS = weakref.WeakSet()
+
+
+def sound_scaled(base):
+    """A base volume after the Sound slider, 0-100."""
+    return min(100, max(0, round(base * _sound_level / SOUND_REFERENCE)))
+
+
+def sound_volume():
+    """The Sound slider's current value, 0-100."""
+    return _sound_level
+
+
+def set_sound_volume(level):
+    """Set the Sound slider: every sound effect, including ones made later."""
+    global _sound_level
+    _sound_level = min(max(int(level), 0), 100)
+    for effect in list(_EFFECTS):
+        effect.volume = sound_scaled(effect.base_volume)
+
+
+def _effect(path, base, cls=None, **kwargs):
+    """A sound effect at its base volume, scaled by the Sound slider."""
+    effect = (cls or SoundEffect)(path, sound_scaled(base), **kwargs)
+    effect.base_volume = base
+    _EFFECTS.add(effect)
+    return effect
+
+
+def voice_level():
+    """Animalese speech volume as a 0-1 fraction, read fresh every blip."""
+    return sound_scaled(VOICE_VOLUME) / 100.0
+
+
 def create_boat_sail_sound():
     """Scene-owned playback, using Arcade's cached audio source."""
-    return LoopingSoundEffect(str(AUDIO_DIR / 'boat_sail.mp3'), get_click_sound().volume)
+    return _effect(str(AUDIO_DIR / 'boat_sail.mp3'), BOAT_SAIL_VOLUME,
+                   cls=LoopingSoundEffect)
 
 
 _CLICK = None
@@ -383,11 +433,10 @@ _FOOTSTEP = None
 
 
 def get_footstep_sound():
-    """Shared grass footsteps, following the existing Sound settings level."""
+    """Shared grass footsteps."""
     global _FOOTSTEP
     if _FOOTSTEP is None:
-        _FOOTSTEP = SoundEffect(str(AUDIO_DIR / 'footstep_grass.mp3'), 35)
-    _FOOTSTEP.volume = round(get_click_sound().volume * 1)
+        _FOOTSTEP = _effect(str(AUDIO_DIR / 'footstep_grass.mp3'), FOOTSTEP_VOLUME)
     return _FOOTSTEP
 
 
@@ -395,7 +444,7 @@ def get_click_sound():
     """The tick under every answer the player gives, loaded once."""
     global _CLICK
     if _CLICK is None:
-        _CLICK = SoundEffect(CLICK_SFX, CLICK_SFX_VOLUME)
+        _CLICK = _effect(CLICK_SFX, CLICK_SFX_VOLUME)
     return _CLICK
 
 
@@ -403,7 +452,7 @@ def get_collected_sound():
     """The chime under every "XXX Collected!" banner, loaded once."""
     global _COLLECTED
     if _COLLECTED is None:
-        _COLLECTED = SoundEffect(COLLECTED_SFX, COLLECTED_SFX_VOLUME)
+        _COLLECTED = _effect(COLLECTED_SFX, COLLECTED_SFX_VOLUME)
     return _COLLECTED
 
 
@@ -411,7 +460,7 @@ def get_water_sound():
     """The splash under watering a tile, loaded once."""
     global _WATER
     if _WATER is None:
-        _WATER = SoundEffect(WATER_SFX, WATER_SFX_VOLUME)
+        _WATER = _effect(WATER_SFX, WATER_SFX_VOLUME)
     return _WATER
 
 
@@ -424,6 +473,5 @@ def get_rice_mill_sound():
     recorded tempo."""
     global _RICE_MILL
     if _RICE_MILL is None:
-        _RICE_MILL = SoundEffect(RICE_MILL_SFX, RICE_MILL_SFX_VOLUME,
-                                 speed=1.5)
+        _RICE_MILL = _effect(RICE_MILL_SFX, RICE_MILL_SFX_VOLUME, speed=1.5)
     return _RICE_MILL

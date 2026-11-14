@@ -13,7 +13,10 @@ from game.locations.farm.scene import FarmIslandScene
 
 def main():
     window = GameWindow()
-    window.show_view(FarmIslandScene(GameState()))
+    # As if the player had sailed here: on the farm, with the letter, map and
+    # checklist from Scene 1, so M and Tab/I work and the map pin is right.
+    state = GameState(island="farming", has_letter=True, has_map=True, has_menu=True)
+    window.show_view(FarmIslandScene(state))
     arcade.run()
 
 

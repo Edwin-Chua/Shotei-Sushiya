@@ -3,6 +3,7 @@
 import math
 import random
 import arcade
+from game.shared.particles import ParticleField
 from game.shared.player.art import DIRECTION_VECTORS
 
 
@@ -39,6 +40,8 @@ class DirectionalCharacter(arcade.Sprite):
         self.rod_out = False      # whether the player has asked for the rod
         self.is_walking = False
         self.step = 0             # which drawing of the current pose is showing
+        self.dust = ParticleField(max_count=24)   # footstep dust behind the boots
+        self._dust_timer = 0.0
         super().__init__(self.current.texture(0), center_x=x, center_y=y)
         self.base_x, self.base_y = x, y
         self.bob_phase = random.uniform(0, math.tau)
@@ -108,6 +111,8 @@ class DirectionalCharacter(arcade.Sprite):
         """Stand him with his boots on (x, y) rather than his middle."""
         self.base_x = x - self.current.boot_offset
         self.base_y = y + self.current.foot_drop
+        if hasattr(self, 'dust'):
+            self.dust.clear()       # a teleport leaves no trail behind
 
     # -- moving ---------------------------------------------------------------
     def walk(self, dx, dy, dt, can_stand=None):
@@ -129,13 +134,35 @@ class DirectionalCharacter(arcade.Sprite):
         step = self.WALK_SPEED * dt
         for step_x, step_y in ((dx * step, dy * step), (dx * step, 0), (0, dy * step)):
             if (step_x or step_y) and self._step(step_x, step_y, can_stand):
-                if self.held != 'jump' and self._footstep_wait <= 0:
-                    from game.shared.audio import get_footstep_sound
-                    get_footstep_sound().play(stop_after=0.24)
-                    self._footstep_wait = math.pi / 11.0
+                if self.held != 'jump':
+                    self._emit_dust(dx, dy, dt)
+                    if self._footstep_wait <= 0:
+                        from game.shared.audio import get_footstep_sound
+                        get_footstep_sound().play(stop_after=0.24)
+                        self._footstep_wait = math.pi / 11.0
                 return True
         self._footstep_wait = 0.0
         return False
+
+    def _emit_dust(self, dx, dy, dt):
+        """Emit tiny dust motes behind the boots while walking."""
+        self._dust_timer -= dt
+        if self._dust_timer <= 0.0:
+            self._dust_timer = random.uniform(0.12, 0.16)
+            fx, fy = self.feet
+            bx = fx - dx * 7.0 + random.uniform(-2.5, 2.5)
+            by = fy - dy * 7.0 + random.uniform(1.0, 3.5)
+            vx = -dx * random.uniform(10.0, 20.0) + random.uniform(-5.0, 5.0)
+            vy = -dy * random.uniform(8.0, 16.0) + random.uniform(3.0, 10.0)
+            size = random.uniform(2.2, 3.4)
+            life = random.uniform(0.24, 0.35)
+            colour = (235, 226, 208, 175)
+            self.dust.emit(bx, by, vx, vy, life, size, colour, grow=0.8, soft=True)
+            if random.random() < 0.45:
+                bx2 = bx + random.uniform(-3.0, 3.0)
+                by2 = by + random.uniform(-1.5, 1.5)
+                self.dust.emit(bx2, by2, vx * 0.7, vy * 0.7, life * 0.8,
+                               random.uniform(1.4, 2.2), colour, grow=0.6, soft=True)
 
     def _step(self, step_x, step_y, can_stand):
         x, y = self.base_x + step_x, self.base_y + step_y
@@ -172,6 +199,7 @@ class DirectionalCharacter(arcade.Sprite):
         self._refresh()
         self.center_x = self.base_x
         self.center_y = self.base_y + lift
+        self.dust.update(dt)
 
     # -- where the game hangs things off him ---------------------------------
     @property
@@ -181,11 +209,16 @@ class DirectionalCharacter(arcade.Sprite):
         return (self.base_x + self.current.boot_offset,
                 self.base_y - self.current.foot_drop)
 
+    def draw_dust(self):
+        """Draw any dust particles kicked up behind the boots."""
+        self.dust.draw()
+
     def draw_shadow(self):
         """A shadow pinned to the ground while he moves above it. Without
         one the hop reads as floating rather than jumping, and there is no
         cue for how far down the beach he is standing. It tightens and fades
         the higher he gets, which is what sells the height."""
+        self.draw_dust()
         x, y = self.feet
         height = max(self.center_y - self.base_y, 0.0)
         close = 1.0 - min(height / (self.HOP_HEIGHT * 1.6), 0.55)

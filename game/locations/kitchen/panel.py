@@ -7,15 +7,15 @@ plays a ding as each star lands.
 """
 
 import math
-import os
 
 import arcade
 from PIL import Image
 
-from game.app.constants import CLICK_SFX, CLICK_SFX_VOLUME, PIXEL_FONT, PIXEL_FONT_NAME
-from game.locations.kitchen import art
+from game.app.constants import CLICK_SFX, CLICK_SFX_VOLUME
+from game.locations.kitchen import art, sounds
 from game.locations.kitchen.stations.base import RESULT, RUNNING, SUMMARY
 from game.shared.audio import SoundEffect, get_click_sound
+from game.shared.text import game_font
 
 # The frame, and the area inside it the steps play in (left, bottom, right, top).
 PANEL_BOX = (180, 110, 1740, 990)
@@ -34,6 +34,7 @@ GRADE_COLOURS = {3: GOLD, 2: AQUA, 1: CREAM}
 
 STAR_INTERVAL = 0.15              # between stars landing in a result beat
 DING_SPEEDS = (1.0, 1.12, 1.26)   # each star a little higher than the last
+DING_LOUDNESS = 1.5               # star_ding.wav against the click; it is a quiet file
 
 # The ghost hand, pointing up. # outline, w fill. Its fingertip is the top
 # of column 5.5.
@@ -58,30 +59,11 @@ HAND_TIP = 5.5
 
 
 # -- small drawing helpers ------------------------------------------------------
-_font_loaded = None
-
-
-def pixel_font():
-    """The pixel typeface, loaded once. None means arcade's default font."""
-    global _font_loaded
-    if _font_loaded is None:
-        _font_loaded = False
-        if os.path.isfile(PIXEL_FONT):
-            try:
-                arcade.load_font(PIXEL_FONT)
-                _font_loaded = True
-            except Exception as unloadable:
-                print(f"cannot load {os.path.basename(PIXEL_FONT)} ({unloadable}) "
-                      "- using the default font.")
-    return PIXEL_FONT_NAME if _font_loaded else None
-
 
 def draw_label(label, x, y, colour, size, anchor_x="center", anchor_y="center", bold=True):
-    """Text in the pixel typeface when it is available."""
-    font = pixel_font()
-    extra = {"font_name": font} if font else {}
+    """Text in the game font, the same one every other screen uses."""
     arcade.draw_text(label, x, y, colour, size, anchor_x=anchor_x, anchor_y=anchor_y,
-                     bold=bold, **extra)
+                     bold=bold, font_name=game_font())
 
 
 def draw_star(x, y, radius, fill, alpha=255, outline=INK):
@@ -121,6 +103,7 @@ class PanelView:
         self._frame_failed = False
         self._hand = None
         self._dings = None
+        self._ding_loudness = 1.0
         self._ding_result = None
         self._ding_count = 0
 
@@ -328,12 +311,16 @@ class PanelView:
 
     # -- sound ---------------------------------------------------------------------
     def _ding(self, index):
-        """A click pitched up for each star, following the Sound setting."""
+        """A ding pitched up for each star, following the Sound setting. The
+        click stands in until star_ding.wav exists."""
         if self._dings is None:
-            self._dings = [SoundEffect(CLICK_SFX, CLICK_SFX_VOLUME, speed=speed)
+            own = sounds.find("star_ding")
+            self._ding_loudness = DING_LOUDNESS if own else 1.0
+            self._dings = [SoundEffect(own or CLICK_SFX, CLICK_SFX_VOLUME, speed=speed)
                            for speed in DING_SPEEDS]
         ding = self._dings[min(index, len(self._dings) - 1)]
-        ding.volume = get_click_sound().volume
+        ding.volume = round(get_click_sound().volume * self._ding_loudness
+                            * sounds.SFX_GAIN)
         ding.play()
 
 

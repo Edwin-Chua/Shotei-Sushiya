@@ -106,6 +106,7 @@ class Step:
             perfect = stars >= 3
         self.result = StepResult(self.context.station_id, self.id, stars,
                                  perfect, details)
+        self.silence()
 
     def force_perfect(self):
         """The presenter's skip: three stars, marked so it can be told apart."""
@@ -119,6 +120,12 @@ class Step:
         pass
 
     def draw(self):
+        pass
+
+    def silence(self):
+        """Stop any looping sound. Called when the step ends and while the
+        game is paused; a step that is still running starts it again on its
+        next update."""
         pass
 
     def on_key_press(self, key, modifiers):
@@ -269,6 +276,10 @@ class StationPanel:
                          results=list(self.results))
         if self.on_complete is not None:
             self.on_complete(list(self.results))
+
+    def silence(self):
+        for step in self.steps:
+            step.silence()
 
     def force_perfect(self):
         """The presenter's skip. While a step is running it ends with three

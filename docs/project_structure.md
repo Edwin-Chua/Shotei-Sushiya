@@ -38,7 +38,7 @@ This guide describes the code that exists in the repository after the feature/lo
 | Restaurant / Scene 1 | Opening story, postman delivery, documents, player exploration, effects, and departure interaction are implemented. Scene 1 remains in progress. |
 | Fishing / Scene 2 | Only the existing fishing backdrop configuration is present. `game.locations.fishing.scene` and `FishIslandScene` are not implemented in this checkout. Restaurant departure displays a message and stays in place. |
 | Farm / Scene 3 | Exploration, poultry/egg collection, crops, rice mill, and barn interior are implemented and accessible with the developer launcher. This is not yet connected through Scene 2. |
-| Kitchen / Scene 4 | Phases 01–03 are built and reachable with `python -m dev.run_kitchen` (`--stage` starts part-way through). The walkable painted kitchen has floor and furniture collision, the player at 1.5x and depth pieces. Its stations zoom into close-up panels that score 1–3 stars. They are played in cooking order (rice, then the three dishes in any order, then dusk) with an objective, a dish tracker and a pantry HUD. Ingredients come from and go back to the shared inventory; Tab opens the checklist. Practice minigames stand in at every station until the real ones arrive. Story and navigation follow phases 04–20. The approved design, asset and audio request lists, and the build plan are in [`docs/kitchen/`](kitchen/README.md). |
+| Kitchen / Scene 4 | Phases 01–06 are built and reachable with `python -m dev.run_kitchen` (`--stage` starts part-way through). The walkable painted kitchen has floor and furniture collision, the player at 1.5x and depth pieces. Its stations zoom into close-up panels that score 1–3 stars. They are played in cooking order (rice, then the three dishes in any order, then dusk) with an objective, a dish tracker and a pantry HUD. Ingredients come from and go back to the shared inventory; Tab opens the checklist. Pixel particles and juice (F5) and a shader layer (F6: heat haze, bloom, grade, panel blur) are in. The kama is the first real station: pour rice and water, follow the "choro-choro, pappa" heat rhyme, then resist lifting the lid. Practice minigames stand in at the other stations until theirs arrive. Story and navigation follow phases 07–20. The approved design, asset and audio request lists, and the build plan are in [`docs/kitchen/`](kitchen/README.md). |
 | Persistence | One in-memory `GameState` carries inventory and flags between views. Disk saves and restoration of local crop/story progress are not implemented. |
 
 ## 4. Directory layout
@@ -134,10 +134,14 @@ Shotei-Sushiya/
 │           ├── presenter.py        # F5 effects, F6 shaders, F7 next station, F8 finish step
 │           ├── post.py             # Shaders: heat shimmer, glow, colour grade, panel blur
 │           ├── particle_art.py     # Particle pixel art drawn in code (pure)
-│           ├── fx/                 # Effects: particles, presets, shake/freeze/pop text, F5 switch
+│           ├── fire.py             # Gas-flame fire simulation, a "Doom fire" automaton (pure)
+│           ├── sounds.py           # Kitchen sounds and music by name, with stand-ins for missing files
+│           ├── fx/                 # Effects: particles, pixel fire, shake/freeze/pop text, F5 switch
 │           └── stations/
 │               ├── base.py         # Step and StationPanel timing (no drawing)
-│               └── demo.py         # Practice station at the kama until the real ones exist
+│               ├── kama.py         # Kama: pour, the heat rhyme, the rest and the reveal
+│               ├── kama_rules.py   # Kama water, heat and rest scoring (pure)
+│               └── demo.py         # Practice station at spots whose station is not built yet
 ├── dev/
 │   ├── collider_editor.py          # F4 editor used by restaurant and farm
 │   ├── run_farm.py                 # Direct farm launcher
@@ -156,6 +160,8 @@ Shotei-Sushiya/
 │   ├── test_architecture.py        # Imports, boundaries, paths, session isolation
 │   ├── test_kitchen_layout.py      # Kitchen floor, reachability and depth data (no window)
 │   ├── test_kitchen_stations.py    # Station timing, step results, event bus (no window)
+│   ├── test_kitchen_steps.py       # Kama water, heat-rhyme and rest scoring (no window)
+│   ├── test_kitchen_fire.py        # Gas-flame fire simulation (no window)
 │   └── test_kitchen_progress.py    # Kitchen scoring, cooking order, pantry (no window)
 ├── assets/                        # Authored media and saved level data
 │   ├── audio/

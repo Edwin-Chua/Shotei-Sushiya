@@ -30,6 +30,14 @@ KITCHEN_IMAGES = {
     "dish_gyudon": os.path.join(KITCHEN_ITEMS_DIR, "gyudon.png"),
     "dish_fried_rice": os.path.join(KITCHEN_ITEMS_DIR, "fried_rice.png"),
     "hangiri": os.path.join(KITCHEN_ITEMS_DIR, "hangiri.png"),
+    # Kama close-up. The open pot and its lid were drawn in the same frame, so
+    # the lid sits on the rim when both are drawn at the same spot.
+    "kama_open": os.path.join(KITCHEN_ITEMS_DIR, "kama_open.png"),
+    "kama_lid": os.path.join(KITCHEN_ITEMS_DIR, "kama_lid.png"),
+    "rice_sack": os.path.join(str(ITEMS_DIR), "plant", "rice.png"),
+    "rice_scoop": os.path.join(KITCHEN_ITEMS_DIR, "rice_scoop.png"),
+    "water_jug": os.path.join(KITCHEN_ITEMS_DIR, "water_jug.png"),
+    "finger_gauge": os.path.join(KITCHEN_ITEMS_DIR, "ui", "finger_gauge.png"),
     "icon_rice": os.path.join(str(ITEMS_DIR), "plant", "rice.png"),
     "icon_fish": os.path.join(KITCHEN_ITEMS_DIR, "salmon_slices.png"),
     "icon_beef": os.path.join(KITCHEN_ITEMS_DIR, "beef.png"),

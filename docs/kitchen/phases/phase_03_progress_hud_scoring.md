@@ -14,7 +14,7 @@
   - `game/shared/journal/documents.py` (`DocumentPopup(MENU, state)`)
   - `game/locations/restaurant/scene.py` — `_objective`, `_draw_objective` (copy the look), document opening and key handling for Tab/I
   - `game/shared/widgets/collection.py` (`CollectionPopup`, `_draw_banner`)
-  - `game/app/constants.py` (`PIXEL_FONT`, palette)
+  - `game/app/constants.py` (palette) and `game/shared/text.py` (`game_font()`)
 
 ## Tasks
 

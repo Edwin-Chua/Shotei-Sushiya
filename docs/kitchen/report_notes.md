@@ -133,3 +133,46 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - `camera.py`, `scene.py`, `presenter.py`, `stations/base.py`, `dev/run_kitchen.py` (updated)
 - **Screenshots:** `05_shaders_on.png`, `05_shaders_off.png`, `05_panel_blur.png`, `05_fallback.png`
 - **Numbers:** `check_kitchen.py` prints the frame time with and without shaders; copy it here.
+
+## Phase 06 — Kama visit: "Choro-choro, pappa" (2026-11-13)
+
+- **What was built:** the first real station. Drag two scoops of rice into the kama, then pour water up to one knuckle above the rice. Next comes twenty seconds on the gas knob following the traditional rhyme: gentle flame, then let it roar, then off. Last, the hard part: leave the lid on for eight seconds while Mum and Dad tempt you to peek. Waiting is rewarded with a steam reveal of glossy cooked rice.
+- **The rhyme as a mechanic:** *Hajime choro-choro, naka pappa, akago naitemo futa toruna* ("start gently, then let it roar, and even if the baby cries, never lift the lid") is how Japanese grandmothers teach kama rice. Each line becomes a band on a timeline, and the score is the share of time the flame stays in its band.
+- **Techniques:**
+  - **First-order lag boil model:** `boil += (flame − boil) × 0.6 × dt`. The pot takes time to come up to the boil and to calm down, like a heavy iron pot. Everything reads from that one number:
+    - steam rate
+    - lid-rattle jitter (above 0.75)
+    - heat-haze shader strength
+    - the boil sound's volume
+  - **Boil-over:** too much flame for 2 s spills foam particles over the rim and caps the step at 2★.
+  - **"Anti-input" temptation:** the last step is won by doing nothing. Timed baits (a hard lid rattle, a 2 px shake, a speech bubble, a flashing "[E] Lift lid?") pull the player towards the wrong input.
+  - **Food transformation:** the lid tweens up and aside while a steam burst, a bloom flash and glints play. The rice colour lerps from raw to glossy cooked white.
+  - **Procedural gas fire ("Doom fire" cellular automaton):**
+    - an 80×22 grid of heat values
+    - the bottom row is fuel along a row of burner jets
+    - each tick (30 a second), every cell takes the heat of the cell below it, randomly cooled by 0–3 and nudged one cell sideways, so heat rises, fades and splits into flickering tongues
+    - heat is mapped through a six-colour palette with blue for the bottom two rows (a gas flame), and the top rows fade out
+    - the grid is written into a texture in the atlas every tick and drawn at 4 px per cell with nearest-neighbour, so it matches the pixel art
+    - the fuel follows the knob, so the flames visibly grow when the player turns up the gas and die away when it goes off
+  - **Fitting the generated art (2026-11-14):** the pot, lid, jug, scoop, finger and backdrop are generated images, lined up by measuring them rather than by eye:
+    - the open pot and its lid were generated in the same frame, so the lid sits on the rim when both are drawn at the same spot; the pot is placed so its lowest pixel rests on the burner painted into the backdrop
+    - the rice and water are still drawn in code inside the painted opening, so the raw-to-cooked change stays an effect
+    - the finger is scaled so its knuckle line lands exactly on the gauge's target mark
+    - the jug's spout tip and the scoop's bowl are stored as fractions of each picture, so the water stream and the rice heap follow the jug as it tilts and the scoop as it is dragged
+  - **Sound that follows the simulation:** the boil loop's volume follows the boil, and a second loop, the lid rattle, fades in from three-quarters boil, so the pot sounds as hard-pressed as it looks. Each star's ding is played a little higher than the last.
+  - **Music:** the kitchen's own track starts when the scene opens, at the Music setting's level, and stops the other scenes' tracks.
+- **Effect → brief category:** steam/smoke (boil steam, reveal, early-lift jet), particles (grains bouncing on the rim, water drops, foam spill, flame), lighting/glow (bloom flash, additive flame), heat haze (shader), sound (pour, ignite, rattle loop, hiss, thunk, pitched star dings, music); triggered by user input and by the boil model.
+- **Files:**
+  - `game/locations/kitchen/stations/kama.py`, `stations/kama_rules.py`, `sounds.py`, `fire.py`, `fx/fire.py`
+  - `scene.py`, `panel.py`, `stations/base.py`, `events.py`, `art.py` (updated)
+  - `tests/test_kitchen_steps.py`, `tests/test_kitchen_fire.py`, `tools/check_kitchen.py` (phase 06 check)
+- **Screenshots:** `06_kama_pour.png`, `06_kama_heat.png`, `06_kama_reveal.png`
+- **Problems and fixes:**
+  - **Check steering:** the check tool's steering first parked the flame at 0.053, just outside the 0.00–0.05 "off" band, because its ±0.03 dead band was wider than the band itself. A tighter ±0.02 fixed it. It also showed that the off band is narrow, though easy for a player, who just holds A down to zero.
+  - **Fire clipping:** in an 18-row grid, full flame reached the top row and would have looked cut off flat. Measuring the flame "body" (rows with 4+ burning cells) gave typical heights of 5 rows (gentle), 14 (roar) and 16 (full). The grid became 22 rows, and the top 4 rows fade out, so the rare wisp that reaches the top dissolves instead of ending in a hard edge.
+  - **A painted knob that turns:** the backdrop's gas knob is a shaded brass cylinder, so spinning a cut-out of it would have spun its highlights too. Instead its painted pointer is covered with the face colour and a pointer is drawn turning on top. At "off" it looks exactly as painted.
+  - **Sound files longer than their moment:** the lid-rattle file is 3 s long and was played every 0.3 s while the pot boiled hard, which would have stacked about ten copies. It became a loop whose volume follows the boil. The gas-ignite file runs 16 s, so only its first 2.5 s are played.
+  - **Fitting the pot on the burner:** with the pot on the painted burner there was no room above it for the rhyme banner and timeline, so both moved to the clear wall and worktop on the right, and the water gauge moved to the left.
+  - **Fake transparency:** the jug first arrived as a JPG with a checkerboard painted where the transparency should be. It was re-exported as a PNG with real transparency.
+- **Code effects vs generated art:** objects, backgrounds and icons come from generated images; every effect (fire, steam, splashes, glow, shimmer, transitions) is made in code, because the effects themselves are what is being assessed.
+- **Numbers:** water target 62 % (±3 for 3★, ±8 for 2★); pour rate 25 %/s; a key-steered run keeps the flame in band about 92 % of the time; a run that roars at full flame for 2.2 s keeps 89 % in band but boils over, so 3★ becomes 2★.

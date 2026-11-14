@@ -70,6 +70,12 @@ KITCHEN_IMAGES = {
     "eggshell_halves": os.path.join(KITCHEN_ITEMS_DIR, "eggshell_halves.png"),
     "bowl_empty": os.path.join(KITCHEN_ITEMS_DIR, "bowl_empty.png"),
     "bowl_rice": os.path.join(KITCHEN_ITEMS_DIR, "bowl_rice.png"),
+    # Fried-rice stove: the pan (its spatula suits tossing) and the farm's
+    # vegetables.
+    "pan": os.path.join(KITCHEN_ITEMS_DIR, "pan.png"),
+    "carrot": os.path.join(str(ITEMS_DIR), "plant", "carrot.png"),
+    "onion": os.path.join(str(ITEMS_DIR), "plant", "onion.png"),
+    "corn": os.path.join(str(ITEMS_DIR), "plant", "corn.png"),
     "icon_rice": os.path.join(str(ITEMS_DIR), "plant", "rice.png"),
     "icon_fish": os.path.join(KITCHEN_ITEMS_DIR, "salmon_slices.png"),
     "icon_beef": os.path.join(KITCHEN_ITEMS_DIR, "beef.png"),

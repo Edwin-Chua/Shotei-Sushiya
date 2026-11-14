@@ -47,6 +47,10 @@ ONE_SHOTS = {
     "oil_pop": (1.0, CLICK_SFX, 1.5, None),
     "egg_crack": (1.2, CLICK_SFX, 1.2, None),
     "cough": (1.0, None, 1.0, None),
+    "taiko_ka": (1.4, CLICK_SFX, 1.2, None),        # a very quiet file, so pushed up
+    "taiko_don": (0.9, CLICK_SFX, 0.6, None),
+    "pan_toss": (1.4, CLICK_SFX, 0.9, None),        # a quiet file, so pushed up
+    "flame_burst": (0.9, None, 1.0, None),
 }
 # The kitchen's own files that run longer than their moment, cut after s.
 OWN_CUTS = {

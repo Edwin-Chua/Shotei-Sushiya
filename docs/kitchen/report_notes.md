@@ -276,3 +276,27 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - **A pendulum needle is unfair:** a swinging needle is fastest through the middle, which would leave under two frames for a Perfect, so the needle moves at a steady speed.
   - **A late crack:** `egg_crack.wav` starts with almost half a second of silence, so the crack sounds late until the file is trimmed.
 - **Numbers:** three flips in the gold, a dead-centre crack and a 0.65 tilt give 3 stars each and a 3-star gyudon, with Sunny Side Up. One flip late (0.92), one early (0.40) and one left to char give the sear 1 star; a crack 0.5 off and a 0.95 tilt (which splashes) give 1 each; with 3-star rice the gyudon comes out at 2 stars.
+
+## Phase 11 — Stove: Golden Fried Rice and the rhythm engine (2026-11-14)
+
+- **What was built:** the fried-rice stove, two steps around one pan. First the ingredients are dragged from a mixed-up tray into the pan in the order on the recipe card (oil, egg, rice, then the vegetables in any order); a wrong one bounces back with a "Hmm...". Then the pan is tossed to a taiko beat: markers slide to a line beside the pan and Space (or a click) tosses it. Good tosses turn the rice golden and Perfect ones throw up a flare of flame. The rice is tipped onto a plate, "Golden Fried Rice complete!" follows, and with all three dishes done the evening moves on to dusk.
+- **Techniques:**
+  - **One beat clock for sound and judging:** the clock only moves on when the game updates it. Each frame it hands out the beats whose time has come, and their drums are played then (`taiko_ka` for the 4-beat count-in, `taiko_don` for the 12 toss beats, at 100 BPM). Presses are judged against the same clock, so the drums and the windows cannot drift apart, and pausing the game pauses the beat.
+  - **Judging at the moment of input:** a press is timed at the clock's time at the last update plus the real time since (capped at a frame), so it is judged when it happened rather than up to a frame late.
+  - **Windows and combo:** within 0.06 s of a beat is Perfect (3), 0.12 s Great (2), 0.20 s Good (1); further off a press is ignored, and a beat left alone past 0.20 s is a Miss (0) and breaks the combo. The step's stars come from the mean value (2.6 or more 3 stars, 1.8 or more 2); hitting all twelve is a full combo and earns Golden Touch.
+  - **No hit-stop during the beat:** the freeze-frame used elsewhere would steal time from the beat, so it is off for the toss.
+  - **Colour progress to golden:** each beat adds 1.0, 0.8, 0.6 or 0 twelfths of "golden"; the rice is the same pixel picture multiplied by a colour lerped from (245, 240, 230) to (235, 185, 90), and golden sparkles come faster as it fills.
+  - **Sprite to particles:** a vegetable dropped in the pan vanishes into 14 dice of its colour that bounce and settle, and diced cubes then show in the rice; the egg splats into scrambled bits the same way.
+  - **The flare:** a Perfect throws additive flame particles and sparks off the far rim, flashes the bloom, shakes the screen 4 px, plays a burst of flame and turns the gas up for a moment; three Perfects in a row get a "Wok hei!".
+  - **Toss physics:** each toss jerks the pan up 18 px over 0.12 s, and grains and dice arc up and bounce back down onto the pan's floor; a Miss spills a few grains over the rim.
+- **Effect → brief category:** transformation (vegetables into dice, white rice to golden, ingredients to the plated dish), particles (dice, grains, flare, sparks, sparkles), glow (bloom flashes), heat (flames, heat haze), motion (pan jerks, markers, ingredients bouncing back, the plate popping), sound (drums on the beat, tosses, flame bursts).
+- **Files:**
+  - `game/locations/kitchen/rhythm.py`, `stations/fried_rice.py`, `stations/fried_rice_rules.py` (new)
+  - `scene.py`, `layout.py`, `art.py`, `sounds.py`, `stations/base.py` (updated)
+  - `tests/test_kitchen_rhythm.py` (new), `tests/test_kitchen_steps.py`, `tools/check_kitchen.py` (phase 11 check)
+- **Screenshots:** `11_add.png`, `11_toss_flare.png`, `11_fried_done.png`, `11_map_pass.png`
+- **Problems and fixes:**
+  - **Combo order:** a press could arrive after a beat had passed but before the frame that marks it missed; the press now counts any beats it skipped as missed first, so the combo always breaks in order.
+  - **Floating-point edges:** a drum can be triggered a hair (10^-15 s) before its beat because the clock allows a tiny tolerance at the edges, so the check accepts that.
+  - **A very quiet count-in:** `taiko_ka.wav` peaks at only 3 % of full volume, so the count-in clicks are faint even at the highest setting until the file is louder.
+- **Numbers:** a full combo of Perfects gives 3 stars and fully golden rice; with one wrong ingredient (2 stars) and 3-star rice the fried rice comes out at 3 stars. Four Perfects, four Greats, two Goods and two misses give 22/12 = 1.83, 2 stars.

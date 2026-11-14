@@ -1,12 +1,13 @@
 """The station rules: the kama's water, heat and rest, the hangiri's split,
-vinegar and fan, the counter's slicing and moulding, and the gyudon's sear,
-egg and tilt."""
+vinegar and fan, the counter's slicing and moulding, the gyudon's sear, egg
+and tilt, and the fried rice's adding and toss scoring."""
 
 import math
 import random
 import unittest
 
 from game.locations.kitchen.stations import counter_rules as c
+from game.locations.kitchen.stations import fried_rice_rules as f
 from game.locations.kitchen.stations import gyudon_rules as g
 from game.locations.kitchen.stations import hangiri_rules as h
 from game.locations.kitchen.stations import kama_rules as k
@@ -509,6 +510,46 @@ class TiltTest(unittest.TestCase):
         self.assertFalse(tilt.splash)
         tilt.amount = 0.901
         self.assertTrue(tilt.splash)
+
+
+class AddOrderTest(unittest.TestCase):
+    def test_oil_egg_rice_then_vegetables_in_any_order(self):
+        order = f.AddOrder()
+        for item in ("oil", "egg", "rice", "corn", "carrot", "onion"):
+            self.assertTrue(order.drop(item), item)
+        self.assertTrue(order.done)
+        self.assertEqual((order.mistakes, order.score()), (0, 3))
+
+    def test_a_wrong_item_bounces_back_and_counts(self):
+        order = f.AddOrder()
+        self.assertFalse(order.drop("rice"))        # the oil comes first
+        self.assertEqual(order.added, [])
+        self.assertTrue(order.drop("oil"))
+        self.assertFalse(order.drop("oil"))         # it is in already
+        self.assertEqual(order.wanted, "egg")
+        self.assertEqual((order.mistakes, order.score()), (2, 1))
+
+    def test_score_by_mistakes(self):
+        order = f.AddOrder()
+        order.drop("carrot")
+        self.assertEqual(order.score(), 2)
+        order.drop("egg")
+        self.assertEqual(order.score(), 1)
+
+
+class TossScoreTest(unittest.TestCase):
+    def test_stars_from_the_mean_beat_value(self):
+        self.assertEqual(f.toss_stars([3] * 12), 3)
+        self.assertEqual(f.toss_stars([3] * 7 + [2] * 5), 2)          # 31 / 12 = 2.58
+        self.assertEqual(f.toss_stars([3] * 8 + [2] * 4), 3)          # 2.67
+        self.assertEqual(f.toss_stars([3] * 4 + [2] * 4 + [1] * 2 + [0] * 2), 2)    # 1.83
+        self.assertEqual(f.toss_stars([2] * 6 + [1] * 6), 1)          # 1.5
+        self.assertEqual(f.toss_stars([0] * 12), 1)
+
+    def test_golden_progress(self):
+        self.assertEqual(f.golden([3] * 12, 12), 1.0)
+        self.assertAlmostEqual(f.golden([2] * 6 + [None] * 6, 12), 0.4)
+        self.assertAlmostEqual(f.golden([1, 0, None], 12), 0.05)
 
 
 if __name__ == "__main__":

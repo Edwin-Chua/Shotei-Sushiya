@@ -44,6 +44,7 @@ class StepContext:
         self.events = events
         self.state = state
         self.fx = None          # the effects layer, once the scene has one
+        self.post = None        # the shader layer, for flashes of glow
         # Heat shimmer the step wants this frame:
         # (left, bottom, width, height, strength) in canvas px.
         self.heat = []

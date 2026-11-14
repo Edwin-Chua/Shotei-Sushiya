@@ -38,7 +38,7 @@ This guide describes the code that exists in the repository after the feature/lo
 | Restaurant / Scene 1 | Opening story, postman delivery, documents, player exploration, effects, and departure interaction are implemented. Scene 1 remains in progress. |
 | Fishing / Scene 2 | `FishIslandScene` is implemented, ported from the fishing prototype (`run.py`): island walking on the painted shoreline mask, fishing blind from the shore or hooking a visible fish with the rod out, rare mythical (rainbow) fish, the iris into the `CatchingScene` encounter (Catch / Run), and a day loop. Landed fish go to `state.inventory.sushi_fish` / `mythical_fish`. The restaurant's travel map sails here. Captain Hook stands on the jetty in front of the boat shed (`captain.py`): holding E by him plays the proposal's storyboard - his request for a Mythical Fish (shown in a thought bubble), the narration once one is landed, and the trade for the boat ticket (`state.inventory.boat_ticket`, `state.captain_met` / `captain_unlocked`). The netting minigame and the boat onward to the farm are not implemented yet. |
 | Farm / Scene 3 | Exploration, poultry/egg collection, crops, rice mill, and barn interior are implemented and accessible with the developer launcher. This is not yet connected through Scene 2. |
-| Kitchen / Scene 4 | Phases 01–10 are built and reachable with `python -m dev.run_kitchen` (`--stage` starts part-way through). The walkable painted kitchen has floor and furniture collision, the player at 1.5x and depth pieces. Its stations zoom into close-up panels that score 1–3 stars. They are played in cooking order (rice, then the three dishes in any order, then dusk) with an objective, a dish tracker and a pantry HUD. Ingredients come from and go back to the shared inventory; Tab opens the checklist. Pixel particles and juice (F5) and a shader layer (F6: heat haze, bloom, grade, panel blur) are in. The kama is the first real station: pour rice and water, follow the "choro-choro, pappa" heat rhyme, then resist lifting the lid. The hangiri follows: carry the rice into the hangiri and the ohitsu without spilling, season it, and fan it to skin-warm while the steam blows sideways; "Rice ready!" then opens the dishes. At the cutting counter each fish is cut from whole to block to slices by swiping the knife along dashed lines, then pressed onto rice on the beat of approach rings into nigiri; the platter waits at the pass. At the gyudon stove three slices of beef brown in the pan and are flipped before they char, the sauce hits the pan in a burst of steam, an egg is cracked on a sweeping needle and sets from clear to white, and the pan is tipped into a bowl of rice; the gyudon waits steaming at the pass. A practice minigame stands in at the fried-rice stove until it arrives. Story and navigation follow phases 11–20. The approved design, asset and audio request lists, and the build plan are in [`docs/kitchen/`](kitchen/README.md). |
+| Kitchen / Scene 4 | Phases 01–11 are built and reachable with `python -m dev.run_kitchen` (`--stage` starts part-way through, `--station` opens a station panel directly). The walkable painted kitchen has floor and furniture collision, the player at 1.5x and depth pieces. Its stations zoom into close-up panels that score 1–3 stars. They are played in cooking order (rice, then the three dishes in any order, then dusk) with an objective, a dish tracker and a pantry HUD. Ingredients come from and go back to the shared inventory; Tab opens the checklist. Pixel particles and juice (F5) and a shader layer (F6: heat haze, bloom, grade, panel blur) are in. The kama is the first real station: pour rice and water, follow the "choro-choro, pappa" heat rhyme, then resist lifting the lid. The hangiri follows: carry the rice into the hangiri and the ohitsu without spilling, season it, and fan it to skin-warm while the steam blows sideways; "Rice ready!" then opens the dishes. At the cutting counter each fish is cut from whole to block to slices by swiping the knife along dashed lines, then pressed onto rice on the beat of approach rings into nigiri; the platter waits at the pass. At the gyudon stove three slices of beef brown in the pan and are flipped before they char, the sauce hits the pan in a burst of steam, an egg is cracked on a sweeping needle and sets from clear to white, and the pan is tipped into a bowl of rice; the gyudon waits steaming at the pass. At the fried-rice stove the ingredients go in by the recipe card (the vegetables burst into dice), then the pan is tossed to a taiko beat played on the game's own clock: good tosses turn the rice golden and Perfect ones throw up a flare of flame. With all three dishes done the evening reaches dusk. Story and navigation follow phases 12–20. The approved design, asset and audio request lists, and the build plan are in [`docs/kitchen/`](kitchen/README.md). |
 | Persistence | One in-memory `GameState` carries inventory and flags between views. Disk saves and restoration of local crop/story progress are not implemented. |
 
 ## 4. Directory layout
@@ -141,6 +141,7 @@ Shotei-Sushiya/
 │           ├── events.py           # Small event bus (stations announce, others listen)
 │           ├── scoring.py          # StepResult, dish stars, feast rank, badges
 │           ├── progress.py         # Cooking order (stages) and the Pantry on the shared inventory
+│           ├── rhythm.py           # The beat clock for the fried rice's toss: drums and judging (pure)
 │           ├── hud.py              # Objective, dish tracker, rice left, pantry strip
 │           ├── banner.py           # "Gyudon complete!" banner (subclass of CollectionPopup)
 │           ├── presenter.py        # F5 effects, F6 shaders, F7 next station, F8 finish step
@@ -159,13 +160,15 @@ Shotei-Sushiya/
 │               ├── counter_rules.py  # Swipe judging, cut lines, approach rings and scoring (pure)
 │               ├── gyudon.py       # Gyudon stove: sear and flip the beef, crack the egg, tip it into the bowl
 │               ├── gyudon_rules.py # Beef doneness, the egg needle and the pan tilt (pure)
-│               └── demo.py         # Practice station at spots whose station is not built yet
+│               ├── fried_rice.py   # Fried-rice stove: add the ingredients in order, toss on the beat
+│               ├── fried_rice_rules.py  # Adding order, toss scoring and golden progress (pure)
+│               └── demo.py         # Practice station, kept for the station-framework checks
 ├── dev/
 │   ├── collider_editor.py          # F4 editor used by restaurant and farm
 │   ├── run_farm.py                 # Direct farm launcher
 │   ├── run_fishing.py              # Direct fishing island launcher
 │   ├── run_travel.py               # Sailing cutscene test (default Scene 1 -> farm)
-│   └── run_kitchen.py              # Direct kitchen launcher (seeded pantry, --male)
+│   └── run_kitchen.py              # Direct kitchen launcher (seeded pantry, --stage, --station, --male)
 ├── tools/
 │   ├── slice_settings_sheet.py     # CLI wrapper around settings_art
 │   ├── farm_grid.py                # Map reference grid
@@ -183,6 +186,7 @@ Shotei-Sushiya/
 │   ├── test_kitchen_steps.py       # Every station's rules and scoring (no window)
 │   ├── test_kitchen_fire.py        # Gas-flame fire simulation (no window)
 │   ├── test_kitchen_sounds.py      # Every kitchen sound played has an entry in sounds.py
+│   ├── test_kitchen_rhythm.py      # Beat times, judging windows, misses, combo, pausing (no window)
 │   └── test_kitchen_progress.py    # Kitchen scoring, cooking order, pantry (no window)
 ├── assets/                        # Authored media and saved level data
 │   ├── audio/
@@ -257,7 +261,7 @@ python -m dev.run_fishing
 python -m dev.run_farm
 # Existing shortcut still works:
 python run_farm.py
-python -m dev.run_kitchen          # add --male for Iketei
+python -m dev.run_kitchen          # --stage dishes / --station gyudon / --male
 python -m dev.run_travel           # sail to the farm (or: fishing, home, --from)
 
 python -m unittest discover -s tests -v

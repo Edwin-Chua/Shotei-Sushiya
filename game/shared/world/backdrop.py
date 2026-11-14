@@ -143,7 +143,9 @@ class Backdrop:
         view = self._cover_crop(self.path)
         page = os.path.join(GENERATED_DIR, f"{self.CACHE}.png")
         view.save(page)
-        self.sprites = arcade.SpriteList()
+        # lazy: no graphics-card work until first drawn, so a backdrop can be
+        # built in the background while a travel cutscene plays.
+        self.sprites = arcade.SpriteList(lazy=True)
         self.sprites.append(make_sprite(arcade.load_texture(page),
                                         SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2))
 
@@ -330,7 +332,7 @@ class Backdrop:
         of the sea instead. Measured a feather's width further out than the
         outermost band sits, or that band would be cut off mid-fade and leave
         a hard line ruled across the water."""
-        bands = arcade.SpriteList()
+        bands = arcade.SpriteList(lazy=True)
         if not self.SURF_BANDS:
             return bands
         shallows = self.SURF_REACH + self.SURF_FEATHER

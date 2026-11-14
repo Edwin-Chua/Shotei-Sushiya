@@ -65,6 +65,7 @@ class KitchenCharacter(DirectionalCharacter):
     def draw_shadow(self):
         """The shared shadow, scaled, in a warm brown that suits the
         floorboards."""
+        self.draw_dust()
         x, y = self.feet
         height = max(self.center_y - self.base_y, 0.0)
         close = 1.0 - min(height / (self.HOP_HEIGHT * 1.6), 0.55)

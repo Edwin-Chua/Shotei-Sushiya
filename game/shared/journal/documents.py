@@ -60,9 +60,6 @@ MAP_ISLANDS = {
     "fishing": (0.19, 0.72, 0.33, 0.37, 0.48),
     "farming": (0.81, 0.67, 0.33, 0.37, 0.43),
 }
-# Dotted route home -> Momoshima, over open water (same fractions, y up).
-MAP_ROUTE = ((0.42, 0.47), (0.39, 0.505), (0.36, 0.53), (0.33, 0.55))
-
 # The family letter, exactly as supplied in docs/Scene1_Req.md.
 LETTER_TEXT = ("Dear Shotei, we're coming to visit you soon! Make sure you "
                "prepare plenty of delicious food for us!")
@@ -85,13 +82,94 @@ class DocumentPopup:
         MENU: "Ingredient Checklist",
     }
 
-    def __init__(self, kind, state):
+    def __init__(self, kind, state, on_travel=None):
+        """`on_travel(island_key)`: for the map only - turns it into a travel
+        map where the player picks an island to sail to (opened at a dock)."""
         if kind not in KINDS:
             raise ValueError(f"unknown document kind: {kind!r}")
         self.kind = kind
         self.state = state
         self.age = 0.0
         self.centre = (SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 20)
+        self.on_travel = on_travel if kind == MAP else None
+        self.hovered = None          # island key under the mouse / keyboard
+        self.notice = ""             # a short message, e.g. "not open yet"
+        self.notice_until = 0.0
+        if self.travel:              # start on the first island you can sail to
+            from game.app.travel import is_open
+            self.hovered = next((k for k in self._destinations() if is_open(k)), None)
+
+    # -- travel map -------------------------------------------------------------
+    @property
+    def travel(self):
+        return self.on_travel is not None
+
+    @property
+    def here(self):
+        return getattr(self.state, "island", "home")
+
+    def _map_rect(self):
+        width, height = self.SIZES[MAP]
+        cx, cy = self.centre
+        inner_w, inner_h = width - 120, height - 190
+        return cx - inner_w / 2, cy - inner_h / 2 - 20, inner_w, inner_h
+
+    def _island_box(self, key):
+        left, bottom, inner_w, inner_h = self._map_rect()
+        fx, fy, fw, fh, _ = MAP_ISLANDS[key]
+        return left + fx * inner_w, bottom + fy * inner_h, fw * inner_w, fh * inner_h
+
+    def island_at(self, x, y):
+        """The island under (x, y) on the map, or None (an ellipse test)."""
+        for key in MAP_ISLANDS:
+            ix, iy, w, h = self._island_box(key)
+            if ((x - ix) / (w / 2)) ** 2 + ((y - iy) / (h / 2)) ** 2 <= 1.0:
+                return key
+        return None
+
+    def _destinations(self):
+        return [key for key in MAP_ISLANDS if key != self.here]
+
+    def _choose(self, key):
+        from game.app.travel import ISLANDS, is_open
+        if key is None or key == self.here:
+            return
+        if not is_open(key):
+            self.notice = f"{ISLANDS[key].name} is not open yet."
+            self.notice_until = self.age + 2.0
+            return
+        self.on_travel(key)
+
+    def on_mouse_motion(self, x, y):
+        if self.travel and self.unfolded:
+            key = self.island_at(x, y)
+            self.hovered = key if key != self.here else None
+
+    def on_mouse_press(self, x, y, button):
+        """Left-click an island to sail there. True if the click was used."""
+        if not (self.travel and self.unfolded and button == arcade.MOUSE_BUTTON_LEFT):
+            return False
+        key = self.island_at(x, y)
+        if key is None or key == self.here:
+            return False
+        self._choose(key)
+        return True
+
+    def on_key_press(self, key):
+        """A/D or arrows pick an island, ENTER sails. True if the key was used."""
+        if not (self.travel and self.unfolded):
+            return False
+        options = self._destinations()
+        if key in (arcade.key.LEFT, arcade.key.A, arcade.key.RIGHT, arcade.key.D,
+                   arcade.key.UP, arcade.key.W, arcade.key.DOWN, arcade.key.S):
+            step = -1 if key in (arcade.key.LEFT, arcade.key.A, arcade.key.UP, arcade.key.W) else 1
+            index = options.index(self.hovered) if self.hovered in options else (-1 if step > 0 else 0)
+            self.hovered = options[(index + step) % len(options)]
+            return True
+        if key in (arcade.key.ENTER, arcade.key.RETURN):
+            self._choose(self.hovered)
+            return True
+        return False
 
     # -- timing ---------------------------------------------------------------
     def update(self, dt):
@@ -175,6 +253,15 @@ class DocumentPopup:
         arcade.draw_circle_filled(cx, top - 78, 5, (160, 125, 90, alpha))
 
     def _draw_hint(self, cx, bottom, alpha, font=None):
+        if self.travel:
+            if self.notice and self.age < self.notice_until:
+                _draw_text(self.notice, cx, bottom + 26, self._ink(alpha, (170, 50, 46)),
+                           font_size=18, anchor_x="center")
+            else:
+                _draw_text("Click an island to set sail  -  A/D + Enter  -  Esc to close",
+                           cx, bottom + 26, self._ink(alpha, (120, 95, 75)),
+                           font_size=17, anchor_x="center")
+            return
         if not self.can_dismiss:
             return
         if self.age % 1.0 > 0.65:
@@ -282,25 +369,76 @@ class DocumentPopup:
             return (left + fx * inner_w, bottom + fy * inner_h,
                     fw * inner_w, fh * inner_h, bottom + label_y * inner_h)
 
-        home = place("home")
-        for fx, fy in MAP_ROUTE:
-            px, py = left + fx * inner_w, bottom + fy * inner_h
-            arcade.draw_circle_filled(px, py, 6, (250, 236, 200, alpha))
-            arcade.draw_circle_filled(px, py, 4, (170, 50, 46, alpha))
+        here = place(self.here if self.here in MAP_ISLANDS else "home")
 
         glow = 0.5 + 0.5 * math.sin(self.age * 4.0)
+        if self.travel and self.hovered:
+            x, y, w, h, _ = place(self.hovered)
+            grow = 10 + 8 * glow
+            for extra, width_px in ((grow + 8, 10), (grow, 5)):
+                arcade.draw_ellipse_outline(x, y, w + extra * 2, h + extra * 2,
+                                            (255, 214, 120, int(alpha * (0.35 if width_px > 6 else 0.95))),
+                                            width_px, num_segments=96)
         for name, (label, note, highlight) in self.MAP_LABELS.items():
             x, y, w, h, label_y = place(name)
+            if self.travel:
+                note, highlight = self._travel_note(name), name == self.hovered
+            else:                        # the simple map: names and the pin only
+                note, highlight = None, False
             self._draw_plaque(x, label_y, label, note, alpha,
                               glow=glow if highlight else None)
 
-        # "You are here" pin over the restaurant.
-        px, py = home[0] + 10, home[1] + home[3] * 0.18
-        arcade.draw_triangle_filled(px - 12, py + 26, px + 12, py + 26, px, py,
-                                    (190, 50, 46, alpha))
-        arcade.draw_circle_filled(px, py + 34, 12, (190, 50, 46, alpha))
-        arcade.draw_circle_filled(px, py + 34, 5, (250, 236, 200, alpha))
+        # "You are here" pin over the island the player is on.
+        px, py = here[0] + 10, here[1] + here[3] * 0.18
+        self._draw_pin(px, py, alpha)
         self._draw_plaque(px, py + 70, "You are here", None, alpha, small=True)
+
+    @staticmethod
+    def _pin_polygon(px, py, r=13.0, h=32.0, num_arc_pts=24):
+        """A mathematically tangent teardrop pin: sharp tip at (px, py),
+        straight sides tangent to a circular head of radius r at (px, py + h)."""
+        cy = py + h
+        phi = math.acos(min(max(r / h, 0.0), 1.0))
+        start_angle = -math.pi / 2 + phi
+        end_angle = 3 * math.pi / 2 - phi
+        pts = [(px, py)]
+        for i in range(num_arc_pts + 1):
+            ang = start_angle + (end_angle - start_angle) * (i / num_arc_pts)
+            pts.append((px + r * math.cos(ang), cy + r * math.sin(ang)))
+        return pts
+
+    def _draw_pin(self, px, py, alpha):
+        """A polished map pin with crisp black outline, drop shadow, and 3D shine."""
+        cy = py + 32.0
+        # 1. Soft contact drop shadow anchored under the pin's tip on the map
+        arcade.draw_ellipse_filled(px + 1, py - 2, 16, 6,
+                                   (15, 20, 28, int(alpha * 0.45)))
+        arcade.draw_ellipse_filled(px, py - 1, 10, 4,
+                                   (10, 15, 20, int(alpha * 0.35)))
+
+        # 2. Teardrop red body
+        pts = self._pin_polygon(px, py, r=13.0, h=32.0)
+        arcade.draw_polygon_filled(pts, (220, 48, 44, alpha))
+
+        # 3. Soft specular glint on the upper-left of the red head
+        arcade.draw_circle_filled(px - 4, cy + 4, 3.0,
+                                  (255, 255, 255, int(alpha * 0.75)))
+        arcade.draw_circle_filled(px - 6, cy + 2, 1.8,
+                                  (255, 255, 255, int(alpha * 0.50)))
+
+        # 4. Crisp black outline around the teardrop silhouette
+        arcade.draw_polygon_outline(pts, (18, 18, 20, alpha), line_width=2.5)
+
+        # 5. Central eyelet hole with black ring
+        arcade.draw_circle_filled(px, cy, 5.0, (255, 252, 245, alpha))
+        arcade.draw_circle_outline(px, cy, 5.0, (18, 18, 20, alpha), border_width=1.8)
+        arcade.draw_circle_filled(px, cy, 1.5, (30, 24, 20, int(alpha * 0.55)))
+
+    def _travel_note(self, key):
+        from game.app.travel import is_open
+        if key == self.here:
+            return None
+        return "Click to sail" if is_open(key) else "Coming soon"
 
     def _draw_plaque(self, x, y, label, note, alpha, small=False, glow=None):
         """A parchment label, readable over painted art. `glow` (0..1) adds a

@@ -39,6 +39,10 @@ class GameState:
     has_map: bool = False           # Received archipelago map
     has_menu: bool = False          # Received recipe checklist
 
+    # Which island the player is on: a key of game.app.travel.ISLANDS
+    # ("home", "fishing", "farming"). Set by travel_to() on arrival.
+    island: str = "home"
+
     # Scene 2 & 3 Island Progression
     captain_unlocked: bool = False  # Traded ticket with Captain Hook
     cattle_cared: bool = False      # Fed and brushed cattle for Barn Keeper

@@ -58,6 +58,7 @@ Shotei-Sushiya/
 │   │   ├── window.py               # GameWindow, fullscreen, mouse conversion
 │   │   ├── render.py               # Virtual canvas camera helpers
 │   │   ├── navigation.py           # Settings/guide/title navigation
+│   │   ├── travel.py               # Islands, their scenes and arrival spots; travel_to()
 │   │   ├── session.py              # GameState and Inventory
 │   │   └── constants.py            # Project paths, display, palette, assets
 │   ├── shared/
@@ -71,6 +72,7 @@ Shotei-Sushiya/
 │   │   ├── pause/menu.py           # PauseOverlay with navigation callbacks
 │   │   ├── journal/documents.py    # Letter, map, ingredient checklist
 │   │   ├── journal/letter_art.py   # Pixel-art letter paper built with Pillow
+│   │   ├── journal/hotkeys.py      # M map / Tab-I checklist for any location (Journal)
 │   │   ├── world/
 │   │   │   ├── backdrop.py         # Generic map masks and animated surf
 │   │   │   ├── collision.py        # Collider types and JSON obstacle layers
@@ -97,6 +99,7 @@ Shotei-Sushiya/
 │   │   ├── settings_art.py         # Runtime settings-sprite preparation
 │   │   ├── guide.py
 │   │   ├── about.py
+│   │   ├── sailing.py           # Sailing cutscene between islands
 │   │   ├── card_art.py          # Pre-painted About and character-select cards (Pillow)
 │   │   ├── showcase.py          # Wood-and-brass frame art, used by the kitchen panels
 │   └── locations/
@@ -145,6 +148,7 @@ Shotei-Sushiya/
 ├── dev/
 │   ├── collider_editor.py          # F4 editor used by restaurant and farm
 │   ├── run_farm.py                 # Direct farm launcher
+│   ├── run_travel.py               # Sailing cutscene test (default Scene 1 -> farm)
 │   └── run_kitchen.py              # Direct kitchen launcher (seeded pantry, --male)
 ├── tools/
 │   ├── slice_settings_sheet.py     # CLI wrapper around settings_art
@@ -205,7 +209,7 @@ The base deliberately does not take over each scene's update loop. Locations sti
 
 Input is offered to the active document/dialogue or local mode first, then the editor/pause overlay, then normal gameplay. Escape closes the active modal before it opens pause. Preserve each location's current precedence when adding features. The scene gates simulation while paused; music/UI can continue according to existing behavior. Key releases always reach shared controls, including while a modal is open.
 
-Current controls: WASD walks, Space hops, and holding E drives interaction prompts. Q toggles the rod in views that enable it. M and Tab/I open the restaurant map/checklist after receipt. Other scenes can reuse these documents but do not yet wire those shortcuts. F4 edits colliders; F1 shows the terrain mask in restaurant/farm/kitchen; F11 or Alt+Enter toggles fullscreen globally.
+Current controls: WASD walks, Space hops, and holding E drives interaction prompts. Q toggles the rod in views that enable it. M and Tab/I open the map/checklist after receipt, in Scene 1, the farm and the barn (the map's pin shows the island the player is on); once the player can travel (in Scene 1, after the delivery story), the map opens in travel mode: click an island to sail there. F4 edits colliders; F1 shows the terrain mask in restaurant/farm/kitchen; F11 or Alt+Enter toggles fullscreen globally.
 
 ### State ownership
 
@@ -234,6 +238,7 @@ python -m dev.run_farm
 # Existing shortcut still works:
 python run_farm.py
 python -m dev.run_kitchen          # add --male for Iketei
+python -m dev.run_travel           # sail to the farm (or: home, --from)
 
 python -m unittest discover -s tests -v
 python tools/check_gameplay.py

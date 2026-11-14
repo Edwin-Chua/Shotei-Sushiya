@@ -95,12 +95,12 @@ class BarnInteriorScene(GameplayScene):
     FOOT_AHEAD = 9
     FOOT_BEHIND = 4
 
-    # How far in the barn's own camera zooms, relative to the shared canvas
-    # camera every other scene uses at 1.0. The room reads as a lot of bare
-    # wall at zoom 1, so this pulls the view in closer around the player - a
-    # starting value to tune further once it is seen in motion, not a
-    # measurement of anything in the room itself.
-    CAMERA_ZOOM = 1.35
+    # Matches the shared canvas camera's own zoom (1.0). The barn's own camera
+    # still exists as a separate instance (see the class docstring) so it can
+    # pan if a future background needs it to, but zooming in was tried and did
+    # not suit the room's artwork, so this sits at parity with every other
+    # scene's camera for now.
+    CAMERA_ZOOM = 1.0
 
     def __init__(self, state: GameState = None, return_to=None):
         """`return_to` is the position (Arcade x, y) FarmIslandScene should

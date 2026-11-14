@@ -1,43 +1,52 @@
-"""The cutting counter: the fish caught earlier, cut into sashimi.
+"""The cutting counter: the fish caught earlier, made into nigiri.
 
-One step for now:
+Two steps:
     SliceStep   each fish arrives whole: cut off its head and tail and slice
                 along its back, and it becomes a block; then swipe along the
                 dashed lines across the block to cut it into slices. A
                 salmon, a red tuna and a white tuna, in turn.
-
-The moulding step joins this station next; until then a visit ends after
-the slicing and the station is not finished, so it can be played again.
+    MouldStep   for each fish, press a ball of sushi rice twice as an
+                approach ring closes on it, then lay its slices on top: the
+                nigiri goes onto the geta board.
 
 The rules and their scoring live in counter_rules.py. This file draws the
-fish and the knife, turns strokes into those rules, and adds the effects.
+fish, the knife and the rice, turns input into those rules, and adds the
+effects.
 """
 
 import math
 import random
+import time
 from dataclasses import dataclass
 
 import arcade
 from PIL import Image, ImageChops, ImageDraw
 
-from game.locations.kitchen import art, progress, sounds
+from game.locations.kitchen import art, progress, scoring, sounds
 from game.locations.kitchen import events as ev
 from game.locations.kitchen.fx import presets
 from game.locations.kitchen.fx.trail import SlashTrail
-from game.locations.kitchen.panel import CREAM, GOLD, INK
+from game.locations.kitchen.panel import CREAM, GOLD, INK, ease_out_back
 from game.locations.kitchen.stations import counter_rules as rules
 from game.locations.kitchen.stations.base import StationPanel, Step
+from game.locations.kitchen.stations.hangiri import rice_ready_icon
 
-# Where things are in the panel, as fractions of its area. The fish lies in
-# the middle of the cutting board painted into the backdrop; the finished
-# slices line up on the clear worktop to its right.
+# Where things are in the panel, as fractions of its area. The fish (and
+# later the rice) lies in the middle of the cutting board painted into the
+# backdrop; the finished slices line up on the clear worktop to its right,
+# with the geta board behind them and the tub of sushi rice at the back left.
 BOARD = (0.336, 0.363)
-SLOTS = ((0.66, 0.36), (0.78, 0.36), (0.90, 0.36))
+SLOTS = ((0.66, 0.27), (0.78, 0.27), (0.90, 0.27))
+GETA = (0.78, 0.47)
+RICE_SOURCE = (0.075, 0.70)
 
 # The two stages of each fish, and how wide each is drawn (px).
 WHOLE, BLOCK = "whole", "block"
 WIDTHS = {WHOLE: 520, BLOCK: 360}
 SLICES_HEIGHT = 90      # a finished plate of slices in its slot
+GETA_WIDTH = 300
+SUSHI_HEIGHT = 70       # a finished nigiri
+RICE_SOURCE_HEIGHT = 100
 TURN_HEIGHT = 120       # the slices where the block was, as it turns into them
 KNIFE_HEIGHT = 150
 
@@ -52,8 +61,7 @@ class Fish:
     whole: str      # picture of the whole fish, head to the left
     block: str      # picture of the block cut from it
     slices: str     # picture of its slices
-    skin: tuple     # colours of the stand-ins drawn until the pictures exist
-    flesh: tuple    # (the flesh is also the colour of the juice)
+    flesh: tuple    # the colour of the juice when it is cut
     lines: int      # lines across the block
     twist: str      # "all" show at once, "one by one", or "timed" one by one
 
@@ -61,11 +69,11 @@ class Fish:
 # In the order they are cut, each one harder to slice than the last.
 FISH = {
     "salmon": Fish("salmon_whole", "salmon_block", "salmon_slices",
-                   (196, 200, 210), (246, 128, 84), 3, "all"),
+                   (246, 128, 84), 3, "all"),
     "red_tuna": Fish("red_tuna_whole", "red_tuna_block", "red_tuna_slices",
-                     (52, 70, 110), (190, 36, 48), 3, "one by one"),
+                     (190, 36, 48), 3, "one by one"),
     "white_tuna": Fish("white_tuna_whole", "white_tuna_block", "white_tuna_slices",
-                       (96, 118, 150), (240, 212, 198), 4, "timed"),
+                       (240, 212, 198), 4, "timed"),
 }
 FILLET_CUTS = 3         # head, tail and along the back
 LINE_SECONDS = 2.5      # the white tuna block's timer for each line
@@ -81,7 +89,8 @@ LEAVE_SECONDS = 0.5     # the slices moving to their slot
 END_SECONDS = 0.4       # after the last slices land, before the stars
 
 WARNING = (255, 140, 110)
-STEEL = (196, 204, 214)
+# The size of the black box shown while a picture is still missing.
+STAND_IN_SIZES = {WHOLE: (520, 176), BLOCK: (360, 150), "knife": (150, 150), "geta": (300, 70)}
 
 _pictures = {}
 _textures = {}
@@ -100,50 +109,6 @@ def _smooth(t):
 # ==========================================================================
 # Pictures
 # ==========================================================================
-def _stand_in_fish(skin):
-    """A whole fish until its picture exists: a plain fish shape in chunky
-    pixels, head to the left."""
-    width, height = 130, 44
-    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    back = tuple(max(0, c - 60) for c in skin)
-    belly = tuple(min(255, c + 45) for c in skin)
-    draw.polygon([(100, 22), (127, 3), (121, 22), (127, 41)], fill=back, outline=INK)
-    draw.ellipse((2, 5, 112, 39), fill=skin, outline=INK)
-    draw.chord((6, 18, 108, 37), 0, 180, fill=belly)
-    draw.line([(28, 9), (25, 35)], fill=back, width=2)
-    draw.ellipse((11, 14, 18, 21), fill=(250, 250, 250), outline=INK)
-    return image.resize((width * 4, height * 4), Image.NEAREST)
-
-
-def _stand_in_block(flesh):
-    """A fish block until its picture exists: a rounded slab with fat
-    stripes, in chunky pixels."""
-    width, height = 90, 38
-    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    dark = tuple(max(0, c - 80) for c in flesh)
-    light = tuple(min(255, c + 45) for c in flesh)
-    draw.rounded_rectangle((1, 1, width - 2, height - 2), radius=6, fill=flesh)
-    for x in range(6, width - 8, 12):
-        draw.line([(x, 4), (x + 9, height - 5)], fill=light, width=3)
-    draw.rounded_rectangle((1, 1, width - 2, height - 2), radius=6, outline=dark, width=2)
-    return image.resize((width * 4, height * 4), Image.NEAREST)
-
-
-def _stand_in_knife():
-    """A yanagiba until the knife picture exists: the blade's tip at the
-    lower left, the handle to the upper right."""
-    size = 26
-    image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    draw.polygon([(1, 25), (16, 9), (18, 11), (4, 25)], fill=STEEL, outline=INK)
-    draw.line([(3, 24), (16, 11)], fill=(240, 246, 250))
-    draw.line([(17, 9), (19, 7)], fill=(60, 50, 44), width=3)
-    draw.line([(19, 7), (25, 1)], fill=(206, 164, 112), width=3)
-    return image.resize((size * 6, size * 6), Image.NEAREST)
-
-
 def piece_image(fish, stage):
     """The whole fish or its block as a Pillow picture, as wide as its stage
     is drawn."""
@@ -154,7 +119,7 @@ def piece_image(fish, stage):
         if art.exists(name):
             image = art.trimmed_image(name)
         else:
-            image = _stand_in_fish(kind.skin) if stage == WHOLE else _stand_in_block(kind.flesh)
+            image = art.stand_in_image(name, STAND_IN_SIZES[stage])
         width = WIDTHS[stage]
         height = max(1, round(image.height * width / image.width))
         _pictures[key] = image.resize((width, height), Image.NEAREST)
@@ -186,15 +151,79 @@ def strip_textures(fish, stage, cuts):
 
 
 def knife_texture():
-    if art.exists("knife"):
-        return art.prop_texture("knife", KNIFE_HEIGHT)
-    if "knife" not in _textures:
-        _textures["knife"] = arcade.Texture(_stand_in_knife(), hash="kitchen-knife-stand-in")
-    return _textures["knife"]
+    return art.prop_texture("knife", KNIFE_HEIGHT)
 
 
 def slices_texture(fish, height):
     return art.prop_texture(FISH[fish].slices, height)
+
+
+def sushi_texture(fish, height=SUSHI_HEIGHT):
+    return art.prop_texture(f"{fish}_sushi", height)
+
+
+def rice_ball_texture():
+    """A hand-pressed ball of sushi rice in chunky pixels: a white oval with
+    a cream edge, a highlight and a few grains."""
+    if "rice_ball" not in _textures:
+        width, height = 26, 16
+        image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(image)
+        draw.ellipse((0, 1, width - 1, height - 1), fill=(250, 249, 244), outline=(204, 196, 178))
+        draw.ellipse((5, 3, 12, 7), fill=(255, 255, 255))
+        grains = random.Random(9)
+        for _ in range(16):
+            x, y = grains.randint(3, width - 4), grains.randint(4, height - 4)
+            if ((x - width / 2) / (width / 2 - 2)) ** 2 + ((y - height / 2) / (height / 2 - 2)) ** 2 < 1:
+                image.putpixel((x, y), (214, 208, 192, 255))
+        image = image.resize((width * 4, height * 4), Image.NEAREST)
+        _textures["rice_ball"] = arcade.Texture(image, hash="kitchen-rice-ball")
+    return _textures["rice_ball"]
+
+
+def geta_image():
+    """The geta board as a Pillow picture GETA_WIDTH px wide."""
+    if "geta" not in _pictures:
+        image = (art.trimmed_image("sushi_geta") if art.exists("sushi_geta")
+                 else art.stand_in_image("sushi_geta", STAND_IN_SIZES["geta"]))
+        height = max(1, round(image.height * GETA_WIDTH / image.width))
+        _pictures["geta"] = image.resize((GETA_WIDTH, height), Image.NEAREST)
+    return _pictures["geta"]
+
+
+def geta_texture():
+    if "geta" not in _textures:
+        _textures["geta"] = arcade.Texture(geta_image(), hash="kitchen-geta")
+    return _textures["geta"]
+
+
+def geta_spot(index, geta_x, geta_y, geta_height):
+    """Where the bottom middle of the nigiri number `index` (0-2) sits on a
+    geta drawn with its middle at (geta_x, geta_y)."""
+    return geta_x + (index - 1) * GETA_WIDTH * 0.3, geta_y + geta_height * 0.18
+
+
+def nigiri_platter():
+    """The finished dish: the geta with the three nigiri on it, put together
+    with Pillow, for the dish banner and the pass on the map."""
+    if "platter" not in _textures:
+        geta = geta_image()
+        sushi = [art.trimmed_image(f"{fish}_sushi") if art.exists(f"{fish}_sushi")
+                 else art.stand_in_image(fish, (90, 70)) for fish in FISH]
+        sushi = [image.resize((max(1, round(image.width * SUSHI_HEIGHT / image.height)), SUSHI_HEIGHT),
+                              Image.NEAREST) for image in sushi]
+        rise = SUSHI_HEIGHT
+        platter = Image.new("RGBA", (geta.width, geta.height + rise), (0, 0, 0, 0))
+        platter.alpha_composite(geta, dest=(0, rise))
+        for index, piece in enumerate(sushi):
+            x, y = geta_spot(index, geta.width / 2, 0, geta.height)
+            # Pillow counts y downwards from the platter's top: the geta's
+            # middle is at rise + height / 2.
+            bottom = rise + geta.height / 2 - y
+            platter.alpha_composite(piece, dest=(max(0, round(x - piece.width / 2)),
+                                                 max(0, round(bottom - piece.height))))
+        _textures["platter"] = arcade.Texture(platter, hash="kitchen-nigiri-platter")
+    return _textures["platter"]
 
 
 def draw_dashed(start, end, alpha, dash=12, gap=8):
@@ -583,15 +612,266 @@ class SliceStep(Step):
                                  angle=angle, pixelated=True)
 
 
+class MouldStep(Step):
+    id = "counter_mould"
+    title = "Mould the nigiri"
+    NAMES = {"salmon": "salmon", "red_tuna": "red tuna", "white_tuna": "white tuna"}
+    BALL_RADIUS = 56        # px: the ring touches the rice ball here
+    RING_REACH = 120        # px bigger than the ball when a ring starts
+    SNAP = 40               # px: slices let go this near the ball land on it
+    GRAB = 70               # px from a plate of slices to pick it up
+
+    POP, RING, PAUSE, TOP, TOPPED, SLIDE, DONE = (
+        "pop", "ring", "pause", "top", "topped", "slide", "done")
+    POP_SECONDS = 0.3       # a rice ball popping onto the board
+    PAUSE_SECONDS = 0.35    # after a press, before the next ring or the topping
+    SQUASH_SECONDS = 0.15   # the ball springing back after a press
+    TOPPED_SECONDS = 0.25   # the topped piece squashing and stretching into nigiri
+    SLIDE_SECONDS = 0.35    # the nigiri sliding onto the geta
+    DONE_SECONDS = 0.5      # the full geta on show, before the stars
+
+    @property
+    def fx(self):
+        fx = self.context.fx if self.context is not None else None
+        return fx if fx is not None and fx.enabled else None
+
+    def on_start(self):
+        self.order = list(FISH)
+        self.piece = 0
+        self.clock = 0.0            # the step's own clock: rings are timed on it
+        self.ticked = time.perf_counter()
+        self.score = rules.MouldScore()
+        self.slices_left = list(self.order)
+        self.on_geta = []
+        self.dragging = None        # where the slices being dragged are
+        self.squash = 0.0
+        self.shown_drag_demo = False
+        self._new_ball()
+
+    @property
+    def fish(self):
+        return self.order[self.piece]
+
+    def _set_stage(self, stage):
+        self.stage, self.stage_time = stage, self.clock
+
+    def _new_ball(self):
+        self.rings_done = 0
+        self.ring = None
+        self._set_stage(self.POP)
+        if self.fx is not None:
+            x, y = self.context.at(*BOARD)
+            self.fx.screen.burst(presets.GRAINS, x, y, count=8, floor=y - 30)
+
+    # -- what the panel shows ------------------------------------------------
+    @property
+    def instruction(self):
+        if self.stage == self.TOP:
+            return f"Drag the {self.NAMES[self.fish]} slices onto the rice"
+        if self.stage in (self.POP, self.RING, self.PAUSE):
+            return "Press SPACE (or click) as the ring meets the rice"
+        return ""
+
+    @property
+    def demo(self):
+        if self.stage == self.TOP:
+            left, bottom, right, top = self.context.area
+            x, y = self.context.at(*SLOTS[self.piece])
+            return ("drag", [((x - left) / (right - left), (y - bottom) / (top - bottom)), BOARD])
+        if self.stage in (self.POP, self.RING, self.PAUSE):
+            return ("key", "SPACE")
+        return None
+
+    # -- input ---------------------------------------------------------------
+    def _now(self):
+        """The time of an input on the step's clock: the clock is only moved
+        on in each frame's update, so the time since that frame is added."""
+        return self.clock + min(time.perf_counter() - self.ticked, 1 / 30)
+
+    def on_key_press(self, key, modifiers):
+        if key == arcade.key.SPACE and self.stage == self.RING:
+            self._press(self._now())
+
+    def on_mouse_press(self, x, y, button, modifiers):
+        if self.stage == self.RING:
+            self._press(self._now())
+        elif self.stage == self.TOP:
+            slot_x, slot_y = self.context.at(*SLOTS[self.piece])
+            if math.hypot(x - slot_x, y - slot_y) <= self.GRAB:
+                self.dragging = (x, y)
+
+    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        if self.dragging is not None:
+            self.dragging = (x, y)
+
+    def on_mouse_release(self, x, y, button, modifiers):
+        if self.dragging is None:
+            return
+        self.dragging = None
+        ball_x, ball_y = self.context.at(*BOARD)
+        if math.hypot(x - ball_x, y - ball_y) <= self.SNAP:
+            self._top()
+        # Let go anywhere else and the slices go back to their plate.
+
+    def _press(self, at):
+        self._pressed(self.ring.judge(at))
+
+    def _pressed(self, stars):
+        """A press of the rice, or a ring left to run out (Good)."""
+        self.score.press(stars)
+        self.rings_done += 1
+        self.squash = self.SQUASH_SECONDS
+        sounds.play("rice_press")
+        x, y = self.context.at(*BOARD)
+        fx = self.fx
+        if fx is not None:
+            fx.screen.burst(presets.GRAINS, x, y, count=6, floor=y - 30)
+            perfect = stars == 3
+            fx.pop(f"{scoring.GRADES[stars]}!", x, y + 80, GOLD if perfect else CREAM)
+            if perfect:
+                fx.screen.burst(presets.GLINTS, x, y + 20, count=8)
+        if stars == 3:
+            self.context.events.emit(ev.PERFECT, station=self.context.station_id,
+                                     step=self.id, kind="press")
+        self._set_stage(self.PAUSE)
+
+    def _top(self):
+        """The slices land on the rice and it becomes a nigiri."""
+        self.slices_left.remove(self.fish)
+        self._set_stage(self.TOPPED)
+        sounds.play("rice_press")
+        if self.fx is not None:
+            self.fx.screen.burst(presets.GLINTS, *self.context.at(*BOARD), count=12)
+
+    def force_perfect(self):
+        self.score.presses = [3] * (2 * len(FISH))
+        self.finish(3, perfect=True, presses=list(self.score.presses), presenter=True)
+
+    # -- the frame ---------------------------------------------------------------
+    def on_update(self, dt):
+        self.ticked = time.perf_counter()
+        self.clock += dt
+        self.squash = max(0.0, self.squash - dt)
+        waited = self.clock - self.stage_time
+        if self.stage == self.POP and waited >= self.POP_SECONDS:
+            self._start_ring()
+        elif self.stage == self.RING and self.ring.expired(self.clock):
+            self._pressed(1)        # too late: the ring scores Good on its own
+        elif self.stage == self.PAUSE and waited >= self.PAUSE_SECONDS:
+            if self.rings_done < 2:
+                self._start_ring()
+            else:
+                self._set_stage(self.TOP)
+                if not self.shown_drag_demo:
+                    # Show the ghost again, this time dragging the slices.
+                    self.shown_drag_demo = True
+                    self.touched, self.elapsed = False, 0.0
+        elif self.stage == self.TOPPED and waited >= self.TOPPED_SECONDS:
+            self._set_stage(self.SLIDE)
+        elif self.stage == self.SLIDE and waited >= self.SLIDE_SECONDS:
+            self.on_geta.append(self.fish)
+            sounds.play("plate_place")
+            if self.fx is not None:
+                self.fx.screen.burst(presets.GLINTS, *self._geta_spot(len(self.on_geta) - 1),
+                                     count=6)
+            if len(self.on_geta) < len(self.order):
+                self.piece += 1
+                self._new_ball()
+            else:
+                self._set_stage(self.DONE)
+        elif self.stage == self.DONE and waited >= self.DONE_SECONDS:
+            self.finish(self.score.stars(), presses=list(self.score.presses))
+
+    def _start_ring(self):
+        self.ring = rules.ApproachRing(rules.RING_SECONDS[self.piece], start=self.clock)
+        self._set_stage(self.RING)
+
+    def _geta_spot(self, index):
+        geta = geta_texture()
+        x, y = self.context.at(*GETA)
+        return geta_spot(index, x, y, geta.height)
+
+    # -- drawing -------------------------------------------------------------------
+    def draw(self):
+        source = rice_ready_icon()
+        x, y = self.context.at(*RICE_SOURCE)
+        scale = RICE_SOURCE_HEIGHT / source.height
+        arcade.draw_texture_rect(source, arcade.XYWH(x, y, source.width * scale,
+                                                     source.height * scale), pixelated=True)
+        self._draw_geta()
+        self._draw_slices()
+        self._draw_work()
+        if self.dragging is not None:
+            texture = slices_texture(self.fish, SLICES_HEIGHT)
+            arcade.draw_texture_rect(texture, arcade.XYWH(*self.dragging, texture.width,
+                                                          texture.height), pixelated=True)
+
+    def _draw_geta(self):
+        geta = geta_texture()
+        x, y = self.context.at(*GETA)
+        arcade.draw_texture_rect(geta, arcade.XYWH(x, y, geta.width, geta.height), pixelated=True)
+        for index, fish in enumerate(self.on_geta):
+            self._draw_sushi(fish, *self._geta_spot(index))
+
+    def _draw_sushi(self, fish, x, bottom, scale_x=1.0, scale_y=1.0):
+        texture = sushi_texture(fish)
+        width, height = texture.width * scale_x, texture.height * scale_y
+        arcade.draw_texture_rect(texture, arcade.LBWH(x - width / 2, bottom, width, height),
+                                 pixelated=True)
+
+    def _draw_slices(self):
+        for index, fish in enumerate(self.order):
+            if fish not in self.slices_left or (self.dragging is not None and fish == self.fish):
+                continue
+            texture = slices_texture(fish, SLICES_HEIGHT)
+            x, y = self.context.at(*SLOTS[index])
+            if self.stage == self.TOP and fish == self.fish:
+                # The slices to use next glow, so it is clear which to drag.
+                pulse = int(120 + 100 * math.sin(self.clock * 6))
+                arcade.draw_circle_outline(x, y, 62, (*GOLD, pulse), 4)
+            arcade.draw_texture_rect(texture, arcade.XYWH(x, y, texture.width, texture.height),
+                                     pixelated=True)
+
+    def _draw_work(self):
+        """The rice ball on the board, its rings, and the nigiri it becomes."""
+        x, y = self.context.at(*BOARD)
+        waited = self.clock - self.stage_time
+        if self.stage in (self.POP, self.RING, self.PAUSE, self.TOP):
+            ball = rice_ball_texture()
+            grow = ease_out_back(waited / self.POP_SECONDS) if self.stage == self.POP else 1.0
+            squash = self.squash / self.SQUASH_SECONDS
+            width = ball.width * grow * (1 + 0.2 * squash)
+            height = ball.height * grow * (1 - 0.2 * squash)
+            bottom = y - ball.height / 2
+            arcade.draw_texture_rect(ball, arcade.LBWH(x - width / 2, bottom, width, height),
+                                     pixelated=True)
+        if self.stage == self.RING:
+            self._draw_ring(x, y)
+        elif self.stage == self.TOPPED:
+            # Squash, then stretch back, as the slices press onto the rice.
+            bounce = math.sin(math.pi * min(1.0, waited / self.TOPPED_SECONDS))
+            self._draw_sushi(self.fish, x, y - rice_ball_texture().height / 2,
+                             1 + 0.25 * bounce, 1 - 0.2 * bounce)
+        elif self.stage == self.SLIDE:
+            t = _smooth(waited / self.SLIDE_SECONDS)
+            end_x, end_y = self._geta_spot(len(self.on_geta))
+            start_y = y - rice_ball_texture().height / 2
+            self._draw_sushi(self.fish, x + (end_x - x) * t, start_y + (end_y - start_y) * t)
+
+    def _draw_ring(self, x, y):
+        closed = self.ring.closed(self.clock)
+        radius = self.BALL_RADIUS + self.RING_REACH * max(0.0, 1.0 - closed)
+        fade_in = min(1.0, closed * 4)
+        arcade.draw_circle_outline(x, y, self.BALL_RADIUS, (255, 255, 255, 90), 3)
+        arcade.draw_circle_outline(x, y, radius, (*GOLD, int(255 * fade_in)), 6)
+
+
 # ==========================================================================
 # The station
 # ==========================================================================
 class CounterStation(StationPanel):
     title = "Cutting counter"
     backdrop = "closeup_counter"
-    # Slicing alone does not make the nigiri: until the moulding step is
-    # added, a visit can be played again and does not finish the station.
-    completes = False
 
     def make_steps(self):
-        return [SliceStep()]
+        return [SliceStep(), MouldStep()]

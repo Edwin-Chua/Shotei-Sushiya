@@ -873,6 +873,7 @@ class FarmIslandScene(GameplayScene):
             return
         current = getattr(self.state.inventory, crop.inventory_field)
         setattr(self.state.inventory, crop.inventory_field, current + 1)
+        self.state.inventory.add_crop(crop.key)    # by kind, for the checklist
         self.collection_popup.show(harvested_texture(crop.key), crop.label)
 
     def _toggle_mask(self):

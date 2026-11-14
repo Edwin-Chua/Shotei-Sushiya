@@ -26,6 +26,7 @@ import textwrap
 import arcade
 
 from game.app.constants import (
+    ASSETS_DIR,
     ARCHIPELAGO_MAP,
     SCREEN_WIDTH,
     SCREEN_HEIGHT,
@@ -35,6 +36,7 @@ from game.app.constants import (
     INK_WARM,
 )
 from game.shared.journal.letter_art import letter_paper
+from PIL import Image
 from game.shared.text import game_font
 from game.shared.widgets import panel
 
@@ -74,7 +76,7 @@ class DocumentPopup:
     SIZES = {               # (width, height) of the full sheet
         LETTER: (900, 640),
         MAP: (1240, 740),
-        MENU: (820, 800),
+        MENU: (1460, 820),
     }
     TITLES = {
         LETTER: "A Letter From Home",
@@ -206,7 +208,7 @@ class DocumentPopup:
 
         arcade.draw_lrbt_rectangle_filled(left + 10, right + 10, bottom - 12,
                                           top - 12, (10, 16, 24, 150))
-        if self.kind in (LETTER, MAP):
+        if self.kind in (LETTER, MAP, MENU):
             arcade.draw_texture_rect(letter_paper(width, height, self.kind == LETTER),
                                      arcade.LRBT(left, right, bottom, top),
                                      pixelated=True)
@@ -222,7 +224,7 @@ class DocumentPopup:
             for fraction in (0.33, 0.66):
                 y = bottom + (top - bottom) * fraction
                 arcade.draw_line(left, y, right, y, (150, 125, 90, crease), 2)
-        if self.kind not in (LETTER, MAP):
+        if self.kind not in (LETTER, MAP, MENU):
             arcade.draw_lrbt_rectangle_outline(left + 10, right - 10, bottom + 10,
                                                top - 10, (180, 150, 120, 150), 2)
 
@@ -237,7 +239,7 @@ class DocumentPopup:
             self._draw_map(cx, cy, width, height, alpha)
             self._draw_hint(cx, bottom, alpha)
             return
-        self._draw_title(cx, top, alpha)
+        self._draw_fancy_title(MENU, cx, top - 70, top - 108, alpha)
         self._draw_menu(cx, cy, width, height, alpha)
         self._draw_hint(cx, bottom, alpha)
 
@@ -466,51 +468,163 @@ class DocumentPopup:
                              font_size=13, anchor_x="center", anchor_y="center", bold=True)
 
     # -- the checklist --------------------------------------------------------
-    def _sections(self):
-        inv = self.state.inventory
-        return (
-            ("Fishing Island", (
-                ("Sushi fish", inv.sushi_fish),
-                ("Mythical Fish (Captain's trade)", inv.mythical_fish),
-            )),
-            ("Farming Island", (
-                ("Rice (processed)", inv.processed_rice),
-                ("Vegetables", inv.vegetables),
-                ("Eggs", inv.eggs),
-                ("Beef", inv.beef),
-            )),
-            ("Kitchen", (
-                ("Nigiri Sushi", inv.dish_nigiri_sushi),
-                ("Gyudon", inv.dish_gyudon),
-                ("Golden Fried Rice", inv.dish_fried_rice),
-            )),
-        )
+    # -- the ingredient checklist -------------------------------------------------
+    # (inventory field, name, where to get it, how many, icon). The amounts are
+    # what the kitchen's three dishes need (docs/kitchen/proposal.md, "Pantry
+    # minimums"). Dishes are not listed: they are cooked, not collected.
+    CHECKLIST = (
+        ("Momoshima Fishing Island", (
+            ("salmon", "Salmon", "Catch at the shore", 1, "fish/salmon.png"),
+            ("red_tuna", "Red Tuna", "Catch in deeper water", 1, "fish/red_tuna.png"),
+            ("white_tuna", "White Tuna", "Catch from the pier", 1, "fish/white_tuna.png"),
+        )),
+        ("Farming Island", (
+            ("processed_rice", "Rice", "Grind paddy at the rice mill", 1, "plant/rice.png"),
+            ("carrot", "Carrot", "Grow in the plot", 1, "plant/carrot.png"),
+            ("onion", "Onion", "Grow in the plot", 1, "plant/onion.png"),
+            ("corn", "Corn", "Grow in the plot", 1, "plant/corn.png"),
+            ("eggs", "Eggs", "Collect from the hens", 2, "animal/egg.png"),
+            ("beef", "Beef", "Reward from the Barn Keeper", 1, "kitchen/beef.png"),
+        )),
+    )
+    ROW_H = 76
+    ICON_H, ICON_W = 56, 84
+    SOFT_INK = (130, 98, 72)
+    GREEN = (74, 140, 72)
+    GREEN_FILL = (214, 240, 196)
+    _icons = {}
+
+    @classmethod
+    def _checklist_icon(cls, relative):
+        """An item picture trimmed and resized once to its drawn size, with a
+        sharp filter, so it is drawn 1:1 and never smoothed again."""
+        icon = cls._icons.get(relative)
+        if icon is None:
+            image = Image.open(ASSETS_DIR / "items" / relative).convert("RGBA")
+            bounds = image.getchannel("A").point(lambda a: 255 if a > 40 else 0).getbbox()
+            if bounds:
+                image = image.crop(bounds)
+            scale = min(cls.ICON_W / image.width, cls.ICON_H / image.height)
+            if scale >= 1:
+                factor = max(1, int(scale))
+                image = image.resize((image.width * factor, image.height * factor),
+                                     Image.Resampling.NEAREST)
+            else:
+                image = image.resize((max(1, round(image.width * scale)),
+                                      max(1, round(image.height * scale))),
+                                     Image.Resampling.LANCZOS)
+            icon = arcade.Texture(image, hash=f"checklist-{relative}")
+            cls._icons[relative] = icon
+        return icon
+
+    def _have(self, field):
+        return getattr(self.state.inventory, field, 0)
+
+    def _quest_done(self):
+        return self._have("mythical_fish") > 0 or getattr(self.state, "captain_unlocked", False)
+
+    def _count_pill(self, right, middle, have, need, alpha):
+        done = have >= need
+        width = 108
+        fill = self.GREEN_FILL if done else (243, 230, 204)
+        border = self.GREEN if done else panel.TIMBER_LIGHT
+        panel.draw_pill(right - width, middle - 20, right, middle + 20, (*fill, alpha),
+                        (*border, alpha), 3)
+        _draw_text(f"{min(have, need)} / {need}", right - width / 2 + (8 if done else 0),
+                   middle + 1, self._ink(alpha, self.GREEN if done else INK_WARM),
+                   font_size=20, anchor_x="center", anchor_y="center")
+        if done:
+            x0 = right - width + 16
+            arcade.draw_line(x0, middle, x0 + 6, middle - 7, (*self.GREEN, alpha), 4)
+            arcade.draw_line(x0 + 6, middle - 7, x0 + 18, middle + 8, (*self.GREEN, alpha), 4)
+
+    def _checklist_row(self, name, where, have, need, left, right, top, alpha,
+                       icon=None, quest=False):
+        bottom = top - self.ROW_H + 8
+        middle = (top + bottom) / 2
+        done = have >= need
+        panel.draw_rounded(left, bottom, right, top, 16,
+                           (*((232, 246, 222) if done else (252, 244, 228)), alpha))
+        slot = (left + 12, middle - self.ICON_H / 2 - 4,
+                left + 12 + self.ICON_W + 8, middle + self.ICON_H / 2 + 4)
+        panel.draw_rounded(*slot, 12, (*((255, 232, 170) if quest else (243, 230, 204)), alpha))
+        cx, cy = (slot[0] + slot[2]) / 2, (slot[1] + slot[3]) / 2
+        if icon is not None:
+            faded = not done and have == 0
+            arcade.draw_texture_rect(icon, arcade.XYWH(round(cx), round(cy), icon.width,
+                                                       icon.height),
+                                     alpha=int(alpha * (0.6 if faded else 1.0)),
+                                     pixelated=True)
+        else:                                  # the quest: a gold star
+            star = []
+            for i in range(10):
+                radius = 22 if i % 2 == 0 else 10
+                angle = math.pi / 2 + i * math.pi / 5
+                star.append((cx + math.cos(angle) * radius, cy + math.sin(angle) * radius))
+            arcade.draw_polygon_filled(star, (240, 180, 60, alpha))
+            arcade.draw_polygon_outline(star, (150, 96, 30, alpha), 2)
+        text_x = slot[2] + 18
+        _draw_text(name, text_x, middle + 12, self._ink(alpha), font_size=23,
+                   anchor_y="center")
+        _draw_text(where, text_x, middle - 16, self._ink(alpha, self.SOFT_INK), font_size=15,
+                   anchor_y="center", bold=False)
+        if quest:
+            width = arcade.Text(name, 0, 0, font_size=23, bold=True,
+                                font_name=game_font()).content_width
+            tx = text_x + width + 48
+            panel.draw_pill(tx - 34, middle + 1, tx + 34, middle + 23,
+                            (214, 140, 50, alpha), (150, 96, 30, alpha), 2)
+            _draw_text("QUEST", tx, middle + 12, self._ink(alpha, panel.PAPER), font_size=13,
+                       anchor_x="center", anchor_y="center")
+        self._count_pill(right - 14, middle, have, need, alpha)
+
+    def _checklist_section(self, heading, rows, left, right, top, alpha):
+        have = sum(min(self._have(f), n) for f, _, _, n, _ in rows)
+        need = sum(n for _, _, _, n, _ in rows)
+        _draw_text(heading, left + 4, top - 18, self._ink(alpha, self.LETTER_ACCENT),
+                   font_size=26, anchor_y="center")
+        _draw_text(f"{have} / {need}", right - 4, top - 18,
+                   self._ink(alpha, self.GREEN if have >= need else self.SOFT_INK),
+                   font_size=20, anchor_x="right", anchor_y="center")
+        bar_top = top - 46
+        panel.draw_rounded(left, bar_top - 10, right, bar_top, 5, (232, 214, 182, alpha))
+        if have:
+            colour = self.GREEN if have >= need else (230, 150, 70)
+            panel.draw_rounded(left, bar_top - 10, left + (right - left) * have / need, bar_top,
+                               5, (*colour, alpha))
+        y = bar_top - 22
+        for field, name, where, need_row, icon in rows:
+            self._checklist_row(name, where, self._have(field), need_row, left, right, y,
+                                alpha, self._checklist_icon(icon))
+            y -= self.ROW_H
+        return y, have, need
 
     def _draw_menu(self, cx, cy, width, height, alpha):
-        left = cx - width / 2 + 80
-        right = cx + width / 2 - 80
-        y = cy + height / 2 - 150
-        for heading, rows in self._sections():
-            _draw_text(heading, left, y, self._ink(alpha, (150, 60, 50)),
-                             font_size=22, bold=True)
-            y -= 14
-            arcade.draw_line(left, y, right, y, (190, 165, 135, alpha), 2)
-            y -= 40
-            for label, count in rows:
-                done = count > 0
-                panel.draw_rounded(left + 8, y - 4, left + 40, y + 28, 8,
-                                   (*panel.TIMBER, alpha))
-                panel.draw_rounded(left + 11, y - 1, left + 37, y + 25, 6,
-                                   (*((214, 240, 196) if done else panel.PAPER), alpha))
-                if done:
-                    arcade.draw_line(left + 15, y + 12, left + 22, y + 4,
-                                     (58, 140, 70, alpha), 5)
-                    arcade.draw_line(left + 22, y + 4, left + 35, y + 22,
-                                     (58, 140, 70, alpha), 5)
-                _draw_text(label, left + 60, y + 1, self._ink(alpha), font_size=22)
-                pill = (214, 240, 196) if done else (240, 228, 204)
-                panel.draw_rounded(right - 62, y - 6, right, y + 28, 17, (*pill, alpha))
-                _draw_text(f"\u00d7 {count}", right - 31, y + 11, self._ink(alpha),
-                           font_size=19, anchor_x="center", anchor_y="center")
-                y -= 46
-            y -= 22
+        """Every ingredient for the feast, with how many you have of how many
+        you need, island by island."""
+        top, bottom = cy + height / 2, cy - height / 2
+        left = cx - width / 2
+        _draw_text("Everything Mama and Papa's feast needs", cx, top - 138,
+                   self._ink(alpha, self.SOFT_INK), font_size=18, anchor_x="center",
+                   anchor_y="center", bold=False)
+        col_w = (width - 180) / 2
+        fish_left = left + 70
+        farm_left = fish_left + col_w + 40
+        col_top = top - 172
+        fish_heading, fish_rows = self.CHECKLIST[0]
+        y, have_fish, need_fish = self._checklist_section(fish_heading, fish_rows, fish_left,
+                                                          fish_left + col_w, col_top, alpha)
+        _draw_text("Also on Momoshima", fish_left + 4, y - 18, self._ink(alpha, self.SOFT_INK),
+                   font_size=20, anchor_y="center")
+        self._checklist_row("Mythical Fish", "Trade to Captain Hook for a boat ticket",
+                            1 if self._quest_done() else 0, 1, fish_left, fish_left + col_w,
+                            y - 40, alpha, quest=True)
+        farm_heading, farm_rows = self.CHECKLIST[1]
+        _, have_farm, need_farm = self._checklist_section(farm_heading, farm_rows, farm_left,
+                                                          farm_left + col_w, col_top, alpha)
+        have, need = have_fish + have_farm, need_fish + need_farm
+        message = ("Everything's ready - head home to cook!" if have >= need
+                   else f"Collected {have} of {need} ingredients")
+        _draw_text(message, cx, bottom + 82,
+                   self._ink(alpha, self.GREEN if have >= need else INK_WARM),
+                   font_size=22, anchor_x="center", anchor_y="center")

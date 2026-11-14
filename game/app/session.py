@@ -44,6 +44,7 @@ class GameState:
     island: str = "home"
 
     # Scene 2 & 3 Island Progression
+    captain_met: bool = False       # Heard Captain Hook ask for a Mythical Fish
     captain_unlocked: bool = False  # Traded ticket with Captain Hook
     cattle_cared: bool = False      # Fed and brushed cattle for Barn Keeper
 

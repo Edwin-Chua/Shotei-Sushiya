@@ -93,6 +93,7 @@ from core.audio import (
     get_farm_music,
     get_water_sound,
     get_rice_mill_sound,
+    get_barn_door_sound,
 )
 from core.colliders import ColliderLayer
 from core.overlays import OverlayLibrary
@@ -1050,7 +1051,7 @@ class FarmIslandScene(arcade.View):
     def _enter_barn(self):
         """Hand off to the barn's interior, remembering where to put the
         player back when he leaves."""
-        get_click_sound().play()
+        get_barn_door_sound().play()
         from scenes.barn_interior import BarnInteriorScene
         self.window.show_view(
             BarnInteriorScene(self.state, return_to=self.character.feet))
@@ -1084,7 +1085,7 @@ class FarmIslandScene(arcade.View):
             # line rather than a real chicken's reaction, the same
             # "Rooster"/"Hen" nameplate convention _try_flavor_line uses.
             self._say("Rice Mill", "barn_keeper",
-                     "Nothing to grind yet! Bring some paddy first.")
+                     "Nothing to grind yet! Bring some paddy here.")
             return
         self.state.inventory.paddy_rice -= 1
         self.state.inventory.processed_rice += 1

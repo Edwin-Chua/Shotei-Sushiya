@@ -35,6 +35,8 @@ from core.constants import (
     WATER_SFX_VOLUME,
     RICE_MILL_SFX,
     RICE_MILL_SFX_VOLUME,
+    BARN_DOOR_SFX,
+    BARN_DOOR_SFX_VOLUME,
 )
 
 
@@ -298,6 +300,7 @@ _CLICK = None
 _COLLECTED = None
 _WATER = None
 _RICE_MILL = None
+_BARN_DOOR = None
 
 
 def get_click_sound():
@@ -336,3 +339,11 @@ def get_rice_mill_sound():
         _RICE_MILL = SoundEffect(RICE_MILL_SFX, RICE_MILL_SFX_VOLUME,
                                  speed=1.5)
     return _RICE_MILL
+
+
+def get_barn_door_sound():
+    """The creak under Hold E at the barn doors, loaded once."""
+    global _BARN_DOOR
+    if _BARN_DOOR is None:
+        _BARN_DOOR = SoundEffect(BARN_DOOR_SFX, BARN_DOOR_SFX_VOLUME)
+    return _BARN_DOOR

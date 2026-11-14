@@ -221,6 +221,14 @@ WATER_SFX_VOLUME = 45
 RICE_MILL_SFX = os.path.join(str(SOUND_EFFECT_DIR), "grain_sieve_machine_sound.mp3")
 RICE_MILL_SFX_VOLUME = 70
 
+# The creak under Hold E at the barn doors (scenes/farm_island.py's
+# _enter_barn), played instead of the usual click the instant the player
+# steps through to BarnInteriorScene. On the same scale as the click it
+# replaces here rather than the louder station sounds - a door is a small,
+# everyday action, not a reward or a machine starting up.
+BARN_DOOR_SFX = os.path.join(str(SOUND_EFFECT_DIR), "wooden_door.mp3")
+BARN_DOOR_SFX_VOLUME = 45
+
 # The animalese voice library: one recording of every letter A-Z, each a
 # flat 0.15 seconds long, in one file. core/voice.py cuts letters out of it
 # and resamples them to give each character their own pitch. Lives in

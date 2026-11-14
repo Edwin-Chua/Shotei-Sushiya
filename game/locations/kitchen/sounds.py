@@ -18,6 +18,16 @@ from game.shared.audio import (LoopingSoundEffect, SoundEffect, get_catching_mus
 KITCHEN_SFX_DIR = os.path.join(str(SOUND_EFFECT_DIR), "kitchen")
 KITCHEN_BGM = os.path.join(str(AUDIO_DIR), "kitchen_afternoon.mp3")
 
+# Tune these by ear. The kitchen track plays at this fraction of the Music
+# setting, and dips to PANEL_DUCK of that while a station panel is open, so
+# the quiet effects there are not buried. The dip eases in over DUCK_SECONDS.
+MUSIC_TRIM = 0.6
+PANEL_DUCK = 0.5
+DUCK_SECONDS = 0.3
+# Every kitchen effect, loop and star ding is this many times louder than the
+# Sound setting alone would make it. Volumes stop at 100.
+SFX_GAIN = 1.6
+
 # name: (loudness against the click, stand-in file, stand-in speed, cut after s)
 ONE_SHOTS = {
     "rice_pour": (1.4, RICE_MILL_SFX, 1.5, 0.7),
@@ -67,7 +77,7 @@ def play(name):
     effect, stop_after = _one_shots[name]
     if effect is None:
         return
-    effect.volume = round(get_click_sound().volume * loudness)
+    effect.volume = round(get_click_sound().volume * loudness * SFX_GAIN)
     effect.play(stop_after=stop_after)
 
 
@@ -83,7 +93,8 @@ class Loop:
         """Play at `amount` (0-1) of full volume; 0 stops it."""
         if self.effect is None:
             return
-        self.effect.volume = round(get_click_sound().volume * self.loudness * amount)
+        self.effect.volume = round(get_click_sound().volume * self.loudness
+                                   * SFX_GAIN * amount)
         self.effect.set_active(amount > 0.02)
 
     def stop(self):
@@ -91,11 +102,16 @@ class Loop:
             self.effect.stop()
 
 
+def set_music_level(track, duck=1.0):
+    """Put the kitchen track at the Music setting, trimmed, times `duck`
+    (1 = not ducked)."""
+    track.volume = round(get_island_music().volume * MUSIC_TRIM * duck)
+
+
 def music():
     """The kitchen's own track, at the level the Music setting is at."""
-    level = get_island_music().volume
-    track = get_music(KITCHEN_BGM, level)
-    track.volume = level
+    track = get_music(KITCHEN_BGM, 0)
+    set_music_level(track)
     return track
 
 

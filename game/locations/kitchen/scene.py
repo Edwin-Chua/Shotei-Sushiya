@@ -141,6 +141,7 @@ class KitchenScene(GameplayScene):
         self._mote_timer = 0.0
         self._kama_steam = 0.0
         self.music = None
+        self._duck = 1.0     # music level now, 1 = full, eased down in panels
         self.events.subscribe(ev.STEP_FINISHED, self._on_step_finished)
         self.events.subscribe(ev.DISH_COMPLETED, self._on_dish_completed)
         self.events.subscribe(ev.RICE_READY, self._on_rice_ready)
@@ -422,9 +423,18 @@ class KitchenScene(GameplayScene):
     # ======================================================================
     # The frame
     # ======================================================================
+    def _duck_music(self, dt):
+        """Ease the music down while a station panel is open, and back up
+        when it closes."""
+        target = sounds.PANEL_DUCK if self.panel is not None else 1.0
+        step = dt / sounds.DUCK_SECONDS * (1.0 - sounds.PANEL_DUCK)
+        self._duck += max(-step, min(step, target - self._duck))
+        sounds.set_music_level(self.music, self._duck)
+
     def on_update(self, dt):
         if self.music is not None:
             self.music.keep_going(dt)
+            self._duck_music(dt)
         # Frozen while paused, and while the editor is up: a box being dragged
         # should not also be walked away from.
         if self.pause.active or self.editor.active:

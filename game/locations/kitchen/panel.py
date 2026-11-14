@@ -319,7 +319,8 @@ class PanelView:
             self._dings = [SoundEffect(own or CLICK_SFX, CLICK_SFX_VOLUME, speed=speed)
                            for speed in DING_SPEEDS]
         ding = self._dings[min(index, len(self._dings) - 1)]
-        ding.volume = round(get_click_sound().volume * self._ding_loudness)
+        ding.volume = round(get_click_sound().volume * self._ding_loudness
+                            * sounds.SFX_GAIN)
         ding.play()
 
 

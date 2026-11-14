@@ -1,0 +1,509 @@
+{
+  "note": "Static obstacles for the farming island. Canvas pixels (1920x1080), y measured DOWNWARDS. Each object has a stable id; overlay art is attached to that id. Edited in game with F4 - see game/shared/world/collision.py.",
+  "colliders": [
+    {
+      "id": "fence-01",
+      "kind": "fence",
+      "label": "fence 2",
+      "left": 759,
+      "top": 574,
+      "right": 833,
+      "bottom": 603
+    },
+    {
+      "id": "fence-02",
+      "kind": "fence",
+      "label": "fence 2",
+      "left": 825,
+      "top": 619,
+      "right": 892,
+      "bottom": 638
+    },
+    {
+      "id": "fence-04",
+      "kind": "fence",
+      "label": "fence 4",
+      "left": 826,
+      "top": 490,
+      "right": 911,
+      "bottom": 532
+    },
+    {
+      "id": "fence-03",
+      "kind": "fence",
+      "label": "fence 3",
+      "left": 838,
+      "top": 590,
+      "right": 861,
+      "bottom": 606
+    },
+    {
+      "id": "fence-06",
+      "kind": "fence",
+      "label": "fence 7",
+      "left": 861,
+      "top": 534,
+      "right": 978,
+      "bottom": 548
+    },
+    {
+      "id": "fence-07",
+      "kind": "fence",
+      "label": "fence 6",
+      "left": 895,
+      "top": 555,
+      "right": 966,
+      "bottom": 565
+    },
+    {
+      "id": "fence-05",
+      "kind": "fence",
+      "label": "fence 5",
+      "left": 932,
+      "top": 558,
+      "right": 983,
+      "bottom": 594
+    },
+    {
+      "id": "fence-08",
+      "kind": "fence",
+      "label": "fence 8",
+      "left": 1012,
+      "top": 609,
+      "right": 1083,
+      "bottom": 642
+    },
+    {
+      "id": "prop-20",
+      "kind": "prop",
+      "label": "prop 21",
+      "left": 117,
+      "top": 352,
+      "right": 170,
+      "bottom": 452
+    },
+    {
+      "id": "prop-21",
+      "kind": "prop",
+      "label": "prop 22",
+      "left": 161,
+      "top": 254,
+      "right": 248,
+      "bottom": 322
+    },
+    {
+      "id": "prop-22",
+      "kind": "prop",
+      "label": "prop 22",
+      "left": 256,
+      "top": 129,
+      "right": 338,
+      "bottom": 341
+    },
+    {
+      "id": "prop-23",
+      "kind": "prop",
+      "label": "prop 24",
+      "left": 340,
+      "top": 120,
+      "right": 448,
+      "bottom": 318
+    },
+    {
+      "id": "prop-01",
+      "kind": "prop",
+      "label": "prop 1",
+      "left": 451,
+      "top": 150,
+      "right": 556,
+      "bottom": 382
+    },
+    {
+      "id": "prop-02",
+      "kind": "prop",
+      "label": "prop 2",
+      "left": 559,
+      "top": 211,
+      "right": 797,
+      "bottom": 292
+    },
+    {
+      "id": "prop-29",
+      "kind": "prop",
+      "label": "prop 29",
+      "left": 600,
+      "top": 669,
+      "right": 647,
+      "bottom": 692
+    },
+    {
+      "id": "prop-30",
+      "kind": "prop",
+      "label": "prop 30",
+      "left": 619,
+      "top": 657,
+      "right": 677,
+      "bottom": 669
+    },
+    {
+      "id": "prop-03",
+      "kind": "prop",
+      "label": "prop 4",
+      "left": 626,
+      "top": 868,
+      "right": 697,
+      "bottom": 952
+    },
+    {
+      "id": "prop-31",
+      "kind": "prop",
+      "label": "prop 31",
+      "left": 655,
+      "top": 638,
+      "right": 678,
+      "bottom": 653
+    },
+    {
+      "id": "prop-08",
+      "kind": "prop",
+      "label": "prop 9",
+      "left": 664,
+      "top": 686,
+      "right": 728,
+      "bottom": 733
+    },
+    {
+      "id": "prop-33",
+      "kind": "prop",
+      "label": "prop 33",
+      "left": 681,
+      "top": 406,
+      "right": 754,
+      "bottom": 435
+    },
+    {
+      "id": "prop-34",
+      "kind": "prop",
+      "label": "prop 35",
+      "left": 712,
+      "top": 378,
+      "right": 754,
+      "bottom": 458
+    },
+    {
+      "id": "prop-18",
+      "kind": "prop",
+      "label": "prop 18",
+      "left": 725,
+      "top": 175,
+      "right": 940,
+      "bottom": 246
+    },
+    {
+      "id": "prop-19",
+      "kind": "prop",
+      "label": "prop 18",
+      "left": 725,
+      "top": 175,
+      "right": 953,
+      "bottom": 289
+    },
+    {
+      "id": "prop-35",
+      "kind": "prop",
+      "label": "prop 35",
+      "left": 754,
+      "top": 324,
+      "right": 780,
+      "bottom": 421
+    },
+    {
+      "id": "prop-04",
+      "kind": "prop",
+      "label": "prop 6",
+      "left": 794,
+      "top": 588,
+      "right": 851,
+      "bottom": 684
+    },
+    {
+      "id": "prop-09",
+      "kind": "prop",
+      "label": "prop 10",
+      "left": 850,
+      "top": 405,
+      "right": 972,
+      "bottom": 481
+    },
+    {
+      "id": "prop-28",
+      "kind": "prop",
+      "label": "prop 29",
+      "left": 850,
+      "top": 686,
+      "right": 886,
+      "bottom": 729
+    },
+    {
+      "id": "prop-16",
+      "kind": "prop",
+      "label": "prop 16",
+      "left": 858,
+      "top": 248,
+      "right": 903,
+      "bottom": 337
+    },
+    {
+      "id": "prop-17",
+      "kind": "prop",
+      "label": "prop 16",
+      "left": 858,
+      "top": 248,
+      "right": 906,
+      "bottom": 364
+    },
+    {
+      "id": "prop-10",
+      "kind": "prop",
+      "label": "prop 10",
+      "left": 864,
+      "top": 83,
+      "right": 1424,
+      "bottom": 290
+    },
+    {
+      "id": "prop-12",
+      "kind": "prop",
+      "label": "prop 12",
+      "left": 906,
+      "top": 268,
+      "right": 1025,
+      "bottom": 370
+    },
+    {
+      "id": "prop-06",
+      "kind": "prop",
+      "label": "prop 7",
+      "left": 979,
+      "top": 406,
+      "right": 1088,
+      "bottom": 598
+    },
+    {
+      "id": "prop-13",
+      "kind": "prop",
+      "label": "prop 13",
+      "left": 1020,
+      "top": 279,
+      "right": 1140,
+      "bottom": 412
+    },
+    {
+      "id": "prop-15",
+      "kind": "prop",
+      "label": "prop 15",
+      "left": 1092,
+      "top": 409,
+      "right": 1120,
+      "bottom": 467
+    },
+    {
+      "id": "prop-05",
+      "kind": "prop",
+      "label": "prop 5",
+      "left": 1093,
+      "top": 835,
+      "right": 1134,
+      "bottom": 956
+    },
+    {
+      "id": "prop-32",
+      "kind": "prop",
+      "label": "prop 33",
+      "left": 1143,
+      "top": 292,
+      "right": 1252,
+      "bottom": 406
+    },
+    {
+      "id": "prop-14",
+      "kind": "prop",
+      "label": "prop 14",
+      "left": 1253,
+      "top": 248,
+      "right": 1390,
+      "bottom": 420
+    },
+    {
+      "id": "prop-36",
+      "kind": "prop",
+      "label": "prop 36",
+      "left": 1297,
+      "top": 533,
+      "right": 1364,
+      "bottom": 571
+    },
+    {
+      "id": "prop-07",
+      "kind": "prop",
+      "label": "prop 8",
+      "left": 1364,
+      "top": 483,
+      "right": 1468,
+      "bottom": 613
+    },
+    {
+      "id": "prop-24",
+      "kind": "prop",
+      "label": "prop 37",
+      "left": 1388,
+      "top": 186,
+      "right": 1434,
+      "bottom": 419
+    },
+    {
+      "id": "prop-11",
+      "kind": "prop",
+      "label": "prop 12",
+      "left": 1421,
+      "top": 128,
+      "right": 1629,
+      "bottom": 227
+    },
+    {
+      "id": "prop-38",
+      "kind": "prop",
+      "label": "prop 38",
+      "left": 1436,
+      "top": 109,
+      "right": 1489,
+      "bottom": 288
+    },
+    {
+      "id": "prop-25",
+      "kind": "prop",
+      "label": "prop 25",
+      "left": 1588,
+      "top": 115,
+      "right": 1666,
+      "bottom": 261
+    },
+    {
+      "id": "prop-27",
+      "kind": "prop",
+      "label": "prop 27",
+      "left": 1591,
+      "top": 254,
+      "right": 1651,
+      "bottom": 323
+    },
+    {
+      "id": "prop-26",
+      "kind": "prop",
+      "label": "prop 26",
+      "left": 1627,
+      "top": 205,
+      "right": 1742,
+      "bottom": 325
+    },
+    {
+      "id": "walkable-03",
+      "kind": "walkable",
+      "label": "walkable 4",
+      "left": 673,
+      "top": 738,
+      "right": 783,
+      "bottom": 801
+    },
+    {
+      "id": "walkable-04",
+      "kind": "walkable",
+      "label": "walkable 4",
+      "left": 748,
+      "top": 745,
+      "right": 823,
+      "bottom": 828
+    },
+    {
+      "id": "walkable-01",
+      "kind": "walkable",
+      "label": "walkable 11",
+      "left": 806,
+      "top": 655,
+      "right": 861,
+      "bottom": 689
+    },
+    {
+      "id": "walkable-02",
+      "kind": "walkable",
+      "label": "walkable 2",
+      "left": 854,
+      "top": 735,
+      "right": 1176,
+      "bottom": 765
+    },
+    {
+      "id": "walkable-05",
+      "kind": "walkable",
+      "label": "walkable 2",
+      "left": 856,
+      "top": 762,
+      "right": 926,
+      "bottom": 819
+    },
+    {
+      "id": "walkable-06",
+      "kind": "walkable",
+      "label": "walkable 6",
+      "left": 862,
+      "top": 922,
+      "right": 936,
+      "bottom": 959
+    },
+    {
+      "id": "walkable-07",
+      "kind": "walkable",
+      "label": "walkable 7",
+      "left": 871,
+      "top": 997,
+      "right": 934,
+      "bottom": 1015
+    },
+    {
+      "id": "walkable-08",
+      "kind": "walkable",
+      "label": "walkable 8",
+      "left": 928,
+      "top": 926,
+      "right": 1078,
+      "bottom": 999
+    },
+    {
+      "id": "walkable-09",
+      "kind": "walkable",
+      "label": "walkable 9",
+      "left": 960,
+      "top": 873,
+      "right": 1022,
+      "bottom": 918
+    },
+    {
+      "id": "walkable-10",
+      "kind": "walkable",
+      "label": "walkable 10",
+      "left": 1153,
+      "top": 719,
+      "right": 1201,
+      "bottom": 778
+    },
+    {
+      "id": "walkable-11",
+      "kind": "walkable",
+      "label": "walkable 5",
+      "left": 1445,
+      "top": 453,
+      "right": 1493,
+      "bottom": 515
+    }
+  ]
+}

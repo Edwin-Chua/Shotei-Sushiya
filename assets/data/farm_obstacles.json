@@ -1,5 +1,5 @@
 {
-  "note": "Static obstacles for the farming island. Canvas pixels (1920x1080), y measured DOWNWARDS. Each object has a stable id; overlay art is attached to that id. Edited in game with F4 - see core/colliders.py.",
+  "note": "Static obstacles for the farming island. Canvas pixels (1920x1080), y measured DOWNWARDS. Each object has a stable id; overlay art is attached to that id. Edited in game with F4 - see game/shared/world/collision.py.",
   "colliders": [
     {
       "id": "fence-02",

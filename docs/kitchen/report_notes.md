@@ -1,0 +1,230 @@
+# Scene 4 — Report notes
+
+Raw material for the individual CLO2 report (3–4 pages). Each phase adds one section using the template below. In Phase 20, the "Top techniques" summary at the top is filled in so the strongest material is easy to find.
+
+Screenshots referenced here live in `generated_assets/kitchen-preview/`. That folder is ignored by git, so copy the ones you use in the report somewhere safe.
+
+## Top techniques (filled in Phase 20)
+
+1. …
+
+---
+
+## Template
+
+```markdown
+## Phase NN — <title> (<date>)
+
+- **What was built:** one or two sentences a reader can picture.
+- **Techniques:** name each technique precisely (e.g. "render-to-texture at 1/3 resolution with nearest-neighbour upscaling").
+- **Arcade / Python features used:** e.g. `arcade.Camera2D` zoom, `SpriteList` batching, `ctx.framebuffer`, GLSL fragment shader.
+- **Effect → brief category:** e.g. "steam blown by fan strokes → steam or smoke; triggered by user input".
+- **Requirement IDs:** S4-…
+- **Files:** main files created or changed.
+- **Screenshots:** `generated_assets/kitchen-preview/NN_….png`
+- **Problems and fixes:** what went wrong and how it was solved (good report material).
+- **Numbers:** measured frame time, particle counts, tuning values worth quoting.
+```
+
+---
+
+<!-- Phases append below this line. -->
+
+## Phase 01 — Walkable kitchen (2026-11-13)
+
+- **What was built:** The painted kitchen fills the 1920×1080 canvas. The player walks only on the wooden floor and the entrance landing, drawn half as large again as on the islands. He disappears correctly behind the counter, the table, the folding screen, the posts and the jars, and never while standing in front of them. F1 shows the walkable mask and every layout point; F4 edits the small props.
+- **Techniques:**
+  - **Cover-crop.** The 2752×1536 painting is scaled to cover the virtual canvas and cropped (zoom 0.703125, 7 px trimmed from the left), the same transform every location uses.
+  - **Polygon walkable mask.** The floor perimeter and the furniture footprints are polygons in picture coordinates, rasterised once into a boolean mask (Pillow `ImageDraw.polygon` → numpy). Each step tests a five-point foot box against it, so the boots, not the hat, decide where the player fits.
+  - **Tracing tool chain.** No image library was available in the build shell, so the painting was decoded with a small pure-Python baseline-JPEG decoder (Huffman tables, DC prediction, a separable 8×8 inverse DCT, 4:2:0 chroma). It was re-rendered in canvas coordinates under a labelled grid, and the outlines were traced against it. Each outline was then drawn back over the art to verify the fit before any game code ran.
+  - **Line-sorted depth.** Furniture the player can walk behind is cut from the painting at load time (polygon alpha mask) and drawn over him when his feet are above the piece's front line at his own x. A single horizontal ground line, as the farm uses, gets diagonal furniture wrong. With it, the player standing at the cutting board counts as "behind" the counter.
+  - **Scaled character without touching shared code.** The shared player is wrapped so every measurement taken off a pose (boot offset, ground drop, shadow width) is multiplied by the same 1.5 as the sprite. Collision, the shadow and depth stay consistent, and the art is drawn with nearest-neighbour sampling (`pixelated=True`).
+- **Arcade / Python features used:** `arcade.Camera2D` canvas camera, `SpriteList.draw(pixelated=True)`, `arcade.Texture` from Pillow images, a `Backdrop` subclass with `LAND_OUTLINE` and `blocked_regions`, `ColliderLayer` / `ColliderEditor`, a `GameplayScene` subclass with the shared pause overlay.
+- **Effect → brief category:** groundwork for effects. Correct depth sorting is what makes later steam and lighting read as part of the room.
+- **Requirement IDs:** S4-F01 (launcher), S4-F02, S4-F03, S4-F04, S4-F24, S4-F25, S4-T01–T03, S4-T06, S4-D01.
+- **Files:**
+  - `game/locations/kitchen/{scene,layout,geometry,backdrop,depth,character,art}.py`
+  - `assets/data/kitchen_outline.json`, `assets/data/kitchen_obstacles.json`
+  - `dev/run_kitchen.py`, `tools/check_kitchen.py`, `tests/test_kitchen_layout.py`
+- **Screenshots:** `generated_assets/kitchen-preview/01_walkable.png`, `01_mask.png`, `01_front_female.png`, `01_behind_female.png`, and the `_male` versions.
+- **Problems and fixes:**
+  - The phase plan expected PNG overlays sorted by the shared ground-line test. That puts the player behind the diagonal counter at the cutting board, so it was replaced by front-line sorting.
+  - The first traced serve spot stood on the table top, and the first entrance spawn put the foot box over the landing's edge. Both were found by drawing the spots over the art and testing the foot box, then moved.
+- **Numbers:**
+  - The player is about 130 px tall (86 px × 1.5); the foot box is 44 × 19 px.
+  - The reachability search covers about 7,400 grid points (8 px apart) of floor from the door.
+  - There are 12 depth pieces, 3 furniture footprints and 9 props.
+
+## Phase 02 — Station framework (2026-11-13)
+
+- **What was built:** Stations glow with a pulsing golden ring and sparkles. Holding E at one zooms the camera in on it while the room darkens, then a wooden close-up panel pops up. The panel plays its steps one by one: a ghost hand shows what to do, each step ends with 1–3 stars landing with rising dings, and a summary closes it. A practice station (press Space, click a target) stands in at the kama.
+- **Techniques:**
+  - **State machine.** A visit runs entering → running → result → summary → exiting → closed, all timed from frame dt, so pausing freezes it.
+  - **Camera zoom.** A second `Camera2D` eases from 1.0× to 1.8× onto the station, kept inside the painting so no black edge shows. The window's own camera stays untouched, so mouse clicks keep their canvas coordinates.
+  - **Observer pattern.** Stations announce events (step finished, station closed) on a small event bus, so later reactions (parents, sound, lighting) need no changes to station code.
+  - **Easing.** Smoothstep for the camera, ease-out-back for the star pop.
+  - **Procedural pixel art.** The ghost hand and the stand-in backdrop are drawn pixel by pixel in code and scaled with nearest-neighbour.
+- **Effect → brief category:** animated transitions (zoom and dim into a station); glowing (station rings); sound (rising star dings).
+- **Files:**
+  - `game/locations/kitchen/{events,scoring,camera,panel,presenter}.py`
+  - `game/locations/kitchen/stations/{base,demo}.py`
+  - `scene.py` and `art.py` (updated)
+  - `tests/test_kitchen_stations.py`, `tools/check_kitchen.py` (phase 02 check)
+- **Screenshots:** `generated_assets/kitchen-preview/02_glow.png`, `02_zoom.png`, `02_panel_space.png`, `02_result.png`, `02_panel_target.png`, `02_summary.png`
+
+## Phase 03 — Progress, HUD and scoring (2026-11-13)
+
+- **What was built:**
+  - **Cooking order.** Stations open in order: rice at the kama, then the hangiri, then the three dishes in any order, then dusk. Only the station that is next glows.
+  - **Ingredients.** Each finished station uses its ingredients from the shared inventory and adds its dish, with a "Gyudon complete!" banner showing the dish's stars.
+  - **HUD.** The HUD shows the objective, the three dishes with stars, the rice left and the pantry counts. Tab opens the family checklist.
+- **Gamification model:**
+  - Step stars feed a rice-quality score.
+  - Each dish's stars are its own steps averaged together with the rice (halves round up, in the player's favour).
+  - The three dishes add up to a Happiness score of 3–9, which picks the Feast Rank.
+  - Four hidden badges are earned by perfect steps.
+- **Techniques:** pure-logic modules (scoring, progress) tested without a window; a stage machine; a HUD that slides the objective in and flicks a count when it changes.
+- **Files:**
+  - `game/locations/kitchen/{scoring,progress,hud,banner}.py`
+  - `scene.py` (updated)
+  - `tests/test_kitchen_progress.py`, `tools/check_kitchen.py` (phase 03 check)
+- **Screenshots:** `03_hud_start.png`, `03_banner.png`, `03_hud_mid.png`, `03_hud_dusk.png`, `03_checklist.png`
+
+## Phase 04 — Pixel effects layer (2026-11-13)
+
+- **What was built:** A particle toolkit for every later effect: steam, steam jets, smoke, black smoke, oil splatter, juice, rice grains, dice cubes, sparks, flame, petals, hearts, glints, dust motes and foam. It also adds screen shake, a 50 ms hit freeze, pop-up text ("Perfect!") and F5 to switch every effect off and on for a before/after demo.
+- **What it does now:** dust drifts round the stations still to do. Practice steps throw sparks and glints and pop their grade. A Perfect freezes for a moment and shakes. A finished dish bursts petals and hearts, and "Rice ready!" puffs steam.
+- **Techniques:**
+  - **Procedural particle art.** 24 pixel-art particles are drawn in code and saved as a sheet: the clouds are unions of discs with a rim only on the outer edge.
+  - **Pixel-consistent rendering.** Textures are scaled 3× with nearest-neighbour and positions snap to the 3-px grid, so effects match the painted pixel art.
+  - **Particle physics.** Explicit Euler steps with gravity, drag, a decaying wind gust field and floor bounce with restitution.
+  - **Batching and blending.** All particles of a layer draw in one SpriteList call; sparks, flames and glints use additive blending so they glow.
+  - **Juice.** Decaying shake applied as a camera offset; hit-stop by giving the game a zero time-step for a few frames.
+- **Effect → brief category:** particle effects, steam/smoke, glowing (additive sparks and glints).
+- **Files:**
+  - `game/locations/kitchen/particle_art.py`
+  - `game/locations/kitchen/fx/{__init__,particles,presets,textures,juice}.py`
+  - `tools/make_kitchen_fx_textures.py`
+  - `assets/effects/kitchen/particles.png` and `.json`
+  - `scene.py`, `presenter.py`, `stations/demo.py` (updated)
+- **Screenshots:** `04_particles.png` (every preset), `04_fx_off.png`.
+- **Numbers:** the cap is 600 particles per layer. `check_kitchen.py` prints the measured ms per frame; copy it here.
+
+## Phase 05 — Shader layer (2026-11-13)
+
+- **What was built:**
+  - The room shimmers with heat above the stove row and over hot panels.
+  - Bright spots glow (bloom), stronger for a moment after a Perfect.
+  - The whole room gets a warm afternoon colour grade and darkened edges (vignette).
+  - The room blurs behind an open station panel.
+  - F6 switches the shaders alone; there is a fallback for computers without shader support.
+- **Techniques:**
+  - **Render-to-texture pipeline:** the room → `world_fbo`; a 1/8-size soft copy → `small_fbo`; the WORLD shader → `frame_fbo`; panels on top; the FINAL shader → screen.
+  - **Bloom:** a bright-pass, `max(colour - threshold, 0)`, taken from the small copy with a 3×3 weighted blur and added back.
+  - **Panel blur:** a mix towards the soft small copy, ramped with the camera zoom.
+  - **Colour grade and vignette:** multiply tint × brightness; smoothstep darkening by distance from the centre, corrected for aspect ratio.
+  - **Point lights (plumbing only):** up to 16 pools with quadratic falloff, added in the WORLD shader. Nothing uses them until Phase 14.
+  - **Heat haze:** UV displacement by travelling sine waves, masked per region with smoothstep edges, so the air ripples upwards.
+  - **Graceful fallback:** setup in try/except. Without shaders, lanterns are additive radial-gradient sprites and evening is a translucent wash.
+- **Effect → brief category:** lighting (grade, vignette), glowing (bloom), steam/heat (haze), animated transitions (blur with the zoom).
+- **Problems and fixes:** a flickering light pool round every lantern was tried and dropped. The pools are added over the finished room, player included, and the brightest sat by the entrance where the player starts, so in daylight they just washed the player out. Lantern light waits for the night scene (Phase 14), when the room around it is dark.
+- **Files:**
+  - `game/locations/kitchen/post.py`
+  - `camera.py`, `scene.py`, `presenter.py`, `stations/base.py`, `dev/run_kitchen.py` (updated)
+- **Screenshots:** `05_shaders_on.png`, `05_shaders_off.png`, `05_panel_blur.png`, `05_fallback.png`
+- **Numbers:** `check_kitchen.py` prints the frame time with and without shaders; copy it here.
+
+## Phase 06 — Kama visit: "Choro-choro, pappa" (2026-11-13)
+
+- **What was built:** the first real station. Drag two scoops of rice into the kama, then pour water up to one knuckle above the rice. Next comes twenty seconds on the gas knob following the traditional rhyme: gentle flame, then let it roar, then off. Last, the hard part: leave the lid on for eight seconds while Mum and Dad tempt you to peek. Waiting is rewarded with a steam reveal of glossy cooked rice.
+- **The rhyme as a mechanic:** *Hajime choro-choro, naka pappa, akago naitemo futa toruna* ("start gently, then let it roar, and even if the baby cries, never lift the lid") is how Japanese grandmothers teach kama rice. Each line becomes a band on a timeline, and the score is the share of time the flame stays in its band.
+- **Techniques:**
+  - **First-order lag boil model:** `boil += (flame − boil) × 0.6 × dt`. The pot takes time to come up to the boil and to calm down, like a heavy iron pot. Everything reads from that one number:
+    - steam rate
+    - lid-rattle jitter (above 0.75)
+    - heat-haze shader strength
+    - the boil sound's volume
+  - **Boil-over:** too much flame for 2 s spills foam particles over the rim and caps the step at 2★.
+  - **"Anti-input" temptation:** the last step is won by doing nothing. Timed baits (a hard lid rattle, a 2 px shake, a speech bubble, a flashing "[E] Lift lid?") pull the player towards the wrong input.
+  - **Food transformation:** the lid tweens up and aside while a steam burst, a bloom flash and glints play. The rice colour lerps from raw to glossy cooked white.
+  - **Procedural gas fire ("Doom fire" cellular automaton):**
+    - an 80×22 grid of heat values
+    - the bottom row is fuel along a row of burner jets
+    - each tick (30 a second), every cell takes the heat of the cell below it, randomly cooled by 0–3 and nudged one cell sideways, so heat rises, fades and splits into flickering tongues
+    - heat is mapped through a six-colour palette with blue for the bottom two rows (a gas flame), and the top rows fade out
+    - the grid is written into a texture in the atlas every tick and drawn at 4 px per cell with nearest-neighbour, so it matches the pixel art
+    - the fuel follows the knob, so the flames visibly grow when the player turns up the gas and die away when it goes off
+  - **Fitting the generated art (2026-11-14):** the pot, lid, jug, scoop, finger and backdrop are generated images, lined up by measuring them rather than by eye:
+    - the open pot and its lid were generated in the same frame, so the lid sits on the rim when both are drawn at the same spot; the pot is placed so its lowest pixel rests on the burner painted into the backdrop
+    - the rice and water are still drawn in code inside the painted opening, so the raw-to-cooked change stays an effect
+    - the finger is scaled so its knuckle line lands exactly on the gauge's target mark
+    - the jug's spout tip and the scoop's bowl are stored as fractions of each picture, so the water stream and the rice heap follow the jug as it tilts and the scoop as it is dragged
+  - **Sound that follows the simulation:** the boil loop's volume follows the boil, and a second loop, the lid rattle, fades in from three-quarters boil, so the pot sounds as hard-pressed as it looks. Each star's ding is played a little higher than the last.
+  - **Music:** the kitchen's own track starts when the scene opens, at the Music setting's level, and stops the other scenes' tracks.
+- **Effect → brief category:** steam/smoke (boil steam, reveal, early-lift jet), particles (grains bouncing on the rim, water drops, foam spill, flame), lighting/glow (bloom flash, additive flame), heat haze (shader), sound (pour, ignite, rattle loop, hiss, thunk, pitched star dings, music); triggered by user input and by the boil model.
+- **Files:**
+  - `game/locations/kitchen/stations/kama.py`, `stations/kama_rules.py`, `sounds.py`, `fire.py`, `fx/fire.py`
+  - `scene.py`, `panel.py`, `stations/base.py`, `events.py`, `art.py` (updated)
+  - `tests/test_kitchen_steps.py`, `tests/test_kitchen_fire.py`, `tools/check_kitchen.py` (phase 06 check)
+- **Screenshots:** `06_kama_pour.png`, `06_kama_heat.png`, `06_kama_reveal.png`
+- **Problems and fixes:**
+  - **Check steering:** the check tool's steering first parked the flame at 0.053, just outside the 0.00–0.05 "off" band, because its ±0.03 dead band was wider than the band itself. A tighter ±0.02 fixed it. It also showed that the off band is narrow, though easy for a player, who just holds A down to zero.
+  - **Fire clipping:** in an 18-row grid, full flame reached the top row and would have looked cut off flat. Measuring the flame "body" (rows with 4+ burning cells) gave typical heights of 5 rows (gentle), 14 (roar) and 16 (full). The grid became 22 rows, and the top 4 rows fade out, so the rare wisp that reaches the top dissolves instead of ending in a hard edge.
+  - **A painted knob that turns:** the backdrop's gas knob is a shaded brass cylinder, so spinning a cut-out of it would have spun its highlights too. Instead its painted pointer is covered with the face colour and a pointer is drawn turning on top. At "off" it looks exactly as painted.
+  - **Sound files longer than their moment:** the lid-rattle file is 3 s long and was played every 0.3 s while the pot boiled hard, which would have stacked about ten copies. It became a loop whose volume follows the boil. The gas-ignite file runs 16 s, so only its first 2.5 s are played.
+  - **Fitting the pot on the burner:** with the pot on the painted burner there was no room above it for the rhyme banner and timeline, so both moved to the clear wall and worktop on the right, and the water gauge moved to the left.
+  - **Fake transparency:** the jug first arrived as a JPG with a checkerboard painted where the transparency should be. It was re-exported as a PNG with real transparency.
+- **Code effects vs generated art:** objects, backgrounds and icons come from generated images; every effect (fire, steam, splashes, glow, shimmer, transitions) is made in code, because the effects themselves are what is being assessed.
+- **Numbers:** water target 62 % (±3 for 3★, ±8 for 2★); pour rate 25 %/s; a key-steered run keeps the flame in band about 92 % of the time; a run that roars at full flame for 2.2 s keeps 89 % in band but boils over, so 3★ becomes 2★.
+
+## Phase 07 — Hangiri visit and Rice Ready (2026-11-14)
+
+- **What was built:** the second rice station. Carry the cooked rice out of the kama on a wooden paddle: three scoops of sushi rice into the hangiri, two of plain rice into the ohitsu. Hurry and the rice falls off. Then season the sushi rice with vinegar and fan it down to skin-warm while the steam blows sideways. "Rice ready!" then opens the three dishes.
+- **The split as a resource mechanic:** as in a real kitchen, the rice is split two ways. Sushi rice is seasoned and fanned in the wooden hangiri; plain rice is kept warm in the lidded ohitsu. The HUD then shows one portion of sushi rice (for the nigiri) and two of plain rice (for the gyudon and the fried rice).
+- **Techniques:**
+  - **Wind-impulse particle field:** each fan stroke adds ±220 px/s of wind to the panel's particle layer, which dies away over about a second. Every steam particle is pushed by it, so the steam visibly blows the way the fan swings: the player's rhythm moves the effect.
+  - **Temperature model and rhythm scoring:**
+    - the rice starts at 70 °C; a stroke cools it by 1.6 °C, a frantic one (under 0.18 s after the last) by 3.2 °C
+    - every gap between strokes is sorted into frantic, normal or steady (0.25–0.5 s)
+    - the share of steady gaps is the rice's gloss
+    - three stars need the skin-warm band (hitohada, 30–38 °C) and at least 70 % steady strokes
+  - **Steam that follows the temperature:** the steam rate is (T − 30) / 40 of its maximum, so the rice visibly stops steaming as it cools.
+  - **Gloss glint:** steady fanning (gloss 0.8 or more) sends a bright band sweeping across the rice, kept inside the mound's oval. It is a reward effect.
+  - **Speed spill:** the paddle's speed is measured every frame and smoothed over 0.05 s. Above 1600 px/s the clump falls off as bouncing grain particles.
+  - **Sound that follows input:** the fan's whoosh plays faster and higher for quicker strokes.
+  - **Procedural pixel rice:** the rice in each tub is generated pixel by pixel. Its surface is the tub's opening sunk below the rim, so the far wall shows above it, and it is clipped to the opening, so the near rim hides its front edge. A darker line where it meets the wall, a shade by the near wall, a highlight and scattered grains make it read as rice. Each scoop raises it towards the rim, and the same generator draws it on the map (in 3 px pixels, like the painting) and in the banner icon.
+  - **Fitting the art:** the openings and depths of the hangiri and the ohitsu were measured on their pictures. The ohitsu lid is scaled to the rim's measured width and lands on it with an ease-out-back bounce.
+- **Effect → brief category:** steam (carry trail, landing puffs, the rice cooling, the wisp under the lid, the rice on the map), particles (spilt grains, vinegar droplets), light (glints on the vinegar stream, the gloss sheen), physics (the wind field), sound (scoop, thunk, hiss, pour, pitched fan whoosh).
+- **Files:**
+  - `game/locations/kitchen/stations/hangiri.py`, `stations/hangiri_rules.py`
+  - `scene.py`, `layout.py`, `sounds.py`, `art.py`, `stations/kama.py` (updated)
+  - `tests/test_kitchen_steps.py`, `tools/check_kitchen.py` (phase 07 check)
+- **Screenshots:** `07_split.png`, `07_fan.png`, `07_rice_ready.png`
+- **Problems and fixes:**
+  - **Overlapping drop areas:** the ohitsu stands just behind the hangiri, so a scoop let go between them matched both. The nearer opening now wins.
+  - **No shamoji image:** the delivered rice scoop already looks like a paddle, so it doubles as the shamoji instead of asking for another image.
+  - **Map rice that looked like a lid:** the first version was a smooth white oval, and it was centred on the tub's back wall rather than its opening, so it covered the rim and read as a white lid. A zoomed crop of the painting showed where the inner rim really is; the rice was then redrawn as pixel art lying below the rim, inside the opening.
+- **Numbers:** a gentle carry (about 720 px/s) never spills; a flick (about 3000 px/s) always does. 22 steady strokes take the rice from 70 °C to 34.8 °C in about 7.4 s. Frantic fanning (0.1 s apart) reaches room temperature in about 3 s.
+
+## Phase 08 — Cutting counter: Slice (2026-11-14)
+
+- **What was built:** cutting the fish caught in the fishing scene into sashimi. Each fish arrives whole: cut off its head and tail and slice along its back, and it becomes a block. The knife is the pointer; swipe it along each dashed line in one stroke. The salmon block shows all three lines, the red tuna block shows its three lines one at a time, and the white tuna block puts a 2.5 s timer on each of its four lines. Every cut splits the piece, and each finished block turns into its plate of slices.
+- **Techniques:**
+  - **Swipe recognition:** a stroke is resampled every 4 px along its length, then projected onto the nearest visible line. Coverage is how much of the line the projection spans (at least 80 %, in either direction); the mean perpendicular distance then sets the grade: 8 px or less is Perfect, 18 Great, 30 Good, anything else a miss.
+  - **Slash trail:** the last 0.35 s of the stroke is drawn as a line that thins and fades with age, white over an aqua edge. It is drawn with Pillow into a quarter-size picture and shown four times bigger with crisp pixels and additive light, so the streak is chunky pixels like the art, and the gaps between the points of a fast swipe are bridged.
+  - **Game feel:** every cut has juice droplets in the fish's colour, the knife sound pitched a few percent up or down, and a 3 px shake for 0.12 s. A Perfect adds a 50 ms freeze-frame (hit-stop), a glint and a "Perfect!" pop.
+  - **The block is really cut:** the block picture is split along the cut lines with polygon masks (Pillow), and the strips slide 8 px apart with an ease-out, so the cut you made is the cut you see.
+  - **Food transformation, twice:** after the head, tail and back cuts, the head and tail slide away while the body crossfades into a clean block (whole fish to saku); a fully cut block then crossfades into its plate of slices, which slides into its place in a row.
+  - **Difficulty ramp:** relaxed (every line shown), then sequential (one line at a time), then timed (a ring per line; a line left to run out is cut for you and only scores Good).
+  - **Scoring:** the line grades averaged, one star off for three or more misses; Knife Master needs every line Perfect and no miss.
+- **Effect → brief category:** particles (juice droplets, glints), motion (slash trail, strips sliding, block arriving, slices moving), game feel (shake, hit-stop, pop text), transformation (block to slices), sound (pitched knife slice).
+- **Files:**
+  - `game/locations/kitchen/stations/counter.py`, `stations/counter_rules.py`, `fx/trail.py`
+  - `scene.py`, `progress.py`, `stations/base.py`, `sounds.py`, `art.py` (updated)
+  - `tests/test_kitchen_steps.py`, `tests/test_kitchen_progress.py`, `tools/check_kitchen.py` (phase 08 check)
+- **Screenshots:** `08_slice_trail.png`, `08_slices_done.png`
+- **Problems and fixes:**
+  - **Strokes are not evenly sampled:** mouse events come faster on slow parts of a stroke, so averaging raw points let a stroke that crawled along the line hide a part that strayed. Resampling the stroke every 4 px fixed it.
+  - **Lines moving with the strips:** after a cut the strips slide apart, so the uncut lines are drawn, and judged, where their strip has moved to.
+  - **The last cut not opening up:** the strips stopped sliding the moment the block began turning into slices; they now keep sliding while they fade.
+- **Numbers:** clean strokes along every line score 19 Perfects: 9 fillet cuts and 10 slices (Knife Master). Strokes swinging 22 px either side of the line grade Great, 40 px Good. Three short swipes cost a star.

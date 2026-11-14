@@ -8,7 +8,7 @@ collision rectangles can be read off the art instead of estimated.
 
 Arguments are left top right bottom [step] [zoom], in canvas pixels
 (1920x1080) with y measured DOWNWARDS - the convention every collision source
-in this project uses (core/colliders.py, FarmBackdrop.OBSTACLES, and the
+in this project uses (game/shared/world/collision.py, FarmBackdrop.OBSTACLES, and the
 scenes' Footprints). Step and zoom default to something sensible for the size
 of region asked for.
 
@@ -26,8 +26,8 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core.art import FarmBackdrop
-from core.constants import GENERATED_DIR, SCREEN_HEIGHT, SCREEN_WIDTH
+from game.locations.farm.backdrop import FarmBackdrop
+from game.app.constants import GENERATED_DIR, SCREEN_HEIGHT, SCREEN_WIDTH
 
 
 def parse_args(argv):

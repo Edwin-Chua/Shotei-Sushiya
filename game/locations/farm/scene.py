@@ -121,10 +121,11 @@ from game.shared.dialogue.voice import get_voice
 from game.shared.widgets.collection import CollectionPopup
 from dev.collider_editor import ColliderEditor
 from game.shared.dialogue.box import DialogueBox
+from game.shared.text import draw_location_title
+from game.shared.widgets.hints import draw_key_hints
 from game.shared.interaction import HoldPrompt
 from game.shared.widgets.menu import (
     draw_dithered_ground,
-    draw_footer,
     draw_gradient_sky,
     draw_readable_text,
 )
@@ -1687,9 +1688,7 @@ class FarmIslandScene(GameplayScene):
                 # are left off rather than fighting it for the same strip.
                 self.editor.draw()
             else:
-                draw_readable_text("Farming Island", SCREEN_WIDTH / 2,
-                                   SCREEN_HEIGHT - 70, (255, 250, 230),
-                                   font_size=26, anchor_x="center")
-                draw_footer(self.FOOTER)
+                draw_location_title("Farming Island")
+                draw_key_hints(self.FOOTER)
             # Last, so the overlay sits over everything rather than under it.
             self.pause.draw()

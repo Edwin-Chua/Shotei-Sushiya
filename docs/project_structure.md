@@ -70,15 +70,19 @@ Shotei-Sushiya/
 │   │   │   └── voice.py            # Character voices and WAV cache
 │   │   ├── pause/menu.py           # PauseOverlay with navigation callbacks
 │   │   ├── journal/documents.py    # Letter, map, ingredient checklist
+│   │   ├── journal/letter_art.py   # Pixel-art letter paper built with Pillow
 │   │   ├── world/
 │   │   │   ├── backdrop.py         # Generic map masks and animated surf
 │   │   │   ├── collision.py        # Collider types and JSON obstacle layers
 │   │   │   ├── overlays.py         # Foreground artwork and depth ordering
 │   │   │   └── npc.py              # Generic NPC entity
 │   │   ├── widgets/
-│   │   │   ├── menu.py             # Buttons, labels, panels, fallback scenery
+│   │   │   ├── menu.py             # Menu buttons, labels, plain footer, farm sky/ground
 │   │   │   ├── collection.py       # Item collection banner
+│   │   │   ├── panel.py            # Rounded panels, pills and keycaps (UI style)
+│   │   │   ├── hints.py            # In-game control hints drawn as keycaps
 │   │   │   └── sparkle.py
+│   │   ├── text.py                 # Game font (Fredoka), outlined text, location titles
 │   │   ├── interaction.py          # HoldPrompt, shared by NPCs/doors/stations
 │   │   ├── art.py                  # Generic textures and image-mask helpers
 │   │   ├── audio.py                # Music, one-shot and looping effects
@@ -93,7 +97,8 @@ Shotei-Sushiya/
 │   │   ├── settings_art.py         # Runtime settings-sprite preparation
 │   │   ├── guide.py
 │   │   ├── about.py
-│   │   └── showcase.py             # About-screen artwork helpers
+│   │   ├── card_art.py          # Pre-painted About and character-select cards (Pillow)
+│   │   ├── showcase.py          # Wood-and-brass frame art, used by the kitchen panels
 │   └── locations/
 │       ├── restaurant/
 │       │   ├── scene.py            # Restaurant lifecycle, story orchestration,
@@ -265,7 +270,7 @@ Generated previews are in `generated_assets/about-preview/` and `generated_asset
 | `ui/menu.py` | `game/shared/widgets/menu.py`, `game/shared/pause/menu.py`, `game/screens/background.py` |
 | `ui/document_popup.py` | `game/shared/journal/documents.py` |
 | `ui/collection_popup.py`, `ui/sparkle.py` | `game/shared/widgets/` |
-| `ui/showcase.py` | `game/screens/showcase.py` |
+| `ui/showcase.py` | `game/screens/showcase.py` (now used only by the kitchen panels; About uses `game/shared/widgets/panel.py` and `game/screens/card_art.py`) |
 | `ui/collider_editor.py` | `dev/collider_editor.py` |
 | `scenes/main_menu.py` | `game/screens/base.py`, `title.py`, `settings.py`, `guide.py` |
 | `scenes/character_select.py`, `scenes/about.py` | `game/screens/` |

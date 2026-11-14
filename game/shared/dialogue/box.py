@@ -4,11 +4,15 @@ Text wraps once and is revealed at fixed positions using elapsed time. Voice
 blips play on alternate revealed letters. Scenes own conversation progression
 and rewards. Hold-to-interact prompts live in game.shared.interaction."""
 
+import math
 import re
+
 import arcade
 
-from game.app.constants import SCREEN_WIDTH, WOOD, WOOD_DARK_PROTOTYPE as WOOD_DARK
+from game.app.constants import SCREEN_WIDTH
 from game.shared.audio import get_click_sound
+from game.shared.text import label
+from game.shared.widgets import panel
 
 
 class DialogueBox:
@@ -32,22 +36,27 @@ class DialogueBox:
     question."""
 
     LEFT, RIGHT = 240, SCREEN_WIDTH - 240
-    BOTTOM, TOP = 115, 305
-    FONT_SIZE = 24
+    BOTTOM, TOP = 110, 255      # grows with longer text
+    FONT_SIZE = 25
     LINE_HEIGHT = 44
-    TEXT_PAD = 38
+    TEXT_PAD = 48
     OPTION_WIDTH = 300
-    OPTION_HEIGHT = 48
-    PAPER = (250, 246, 232)
-    SHADE = (214, 202, 176)      # the paper's own shadow, under the top edge
-    INK = (52, 40, 32)
-    PICKED = (247, 214, 138)
-
-    # The nameplate over the left end of the panel, and the letters on it -
-    # pale, because it is wood rather than paper.
-    PLATE_HEIGHT = 44
-    PLATE_PAD = 22               # slack either side of the name
-    PLATE_INK = (255, 248, 228)
+    OPTION_HEIGHT = 52
+    # The box's own look: rounded timber-and-paper panel, warm brown ink,
+    # and a coloured name tab per speaker.
+    TEXT_INK = (74, 50, 36)
+    PLATE_HEIGHT = 46
+    PLATE_PAD = 26               # slack either side of the name
+    PLATE_INK = (255, 250, 238)
+    SPEAKER_COLOURS = {
+        "postman": (78, 128, 186),
+        "shotei": (226, 106, 86), "sh\u014dtei": (226, 106, 86),
+        "iketei": (226, 106, 86),
+        "mama": (198, 96, 150), "papa": (92, 140, 96),
+        "rooster": (214, 120, 48), "hen": (214, 150, 60),
+    }
+    SPEAKER_FALLBACK = ((86, 150, 170), (150, 110, 186), (120, 160, 80),
+                        (214, 150, 60), (198, 96, 120))
 
     # Characters a second. Read aloud, ordinary prose runs at roughly this
     # pace; much faster and the reveal is a flicker rather than a delivery,
@@ -81,21 +90,18 @@ class DialogueBox:
         self._visible_count = -1
         self._line_ranges = self._wrap_lines()
         self.TOP = max(self.TOP, self.BOTTOM + 90 + len(self._line_ranges) * self.LINE_HEIGHT)
-        self._body_lines = [arcade.Text("", self.LEFT + self.TEXT_PAD,
-                                      self.TOP - 32 - i * self.LINE_HEIGHT,
-                                      self.INK, self.FONT_SIZE, anchor_y="top")
+        top_gap = 48 if self.speaker else 40
+        self._body_lines = [label("", self.LEFT + self.TEXT_PAD,
+                                  self.TOP - top_gap - i * self.LINE_HEIGHT,
+                                  self.TEXT_INK, self.FONT_SIZE, anchor_y="top")
                             for i in range(len(self._line_ranges))]
-        self._speaker_text = arcade.Text(self.speaker or "", 0, 0,
-                                         self.PLATE_INK, 21, bold=True,
-                                         anchor_x="center", anchor_y="center")
-        self._more_text = arcade.Text("ENTER  /  Continue", self.RIGHT - 62,
-                                      self.BOTTOM + 24, self.INK, 17,
-                                      anchor_x="right", anchor_y="center")
-        self._option_texts = [arcade.Text(label, 0, 0, self.INK, 21,
-                                         anchor_y="center") for label in self.options]
+        self._speaker_text = label(self.speaker or "", 0, 0, self.PLATE_INK, 23,
+                                   anchor_x="center", anchor_y="center")
+        self._option_texts = [label(text, 0, 0, self.TEXT_INK, 23, anchor_y="center")
+                              for text in self.options]
         if self._option_texts:
             self.OPTION_WIDTH = max(self.OPTION_WIDTH,
-                                    max(t.content_width for t in self._option_texts) + 72)
+                                    max(t.content_width for t in self._option_texts) + 84)
 
     def _wrap_lines(self):
         """Wrap the COMPLETE sentence once using font metrics.
@@ -104,7 +110,7 @@ class DialogueBox:
         cache and keeping word positions fixed during typewriter reveal.
         Ranges retain original character offsets for speech/reveal timing.
         """
-        probe = arcade.Text("", 0, 0, self.INK, self.FONT_SIZE)
+        probe = label("", 0, 0, self.TEXT_INK, self.FONT_SIZE)
         width = self.RIGHT - self.LEFT - self.TEXT_PAD * 2
         lines = []
         offset = 0
@@ -135,7 +141,7 @@ class DialogueBox:
         """left, bottom, right, top of one answer. Counted down from the top
         of the menu, so the first answer is the top one - reading order."""
         right = self.RIGHT
-        top = self.TOP + 12 + self.OPTION_HEIGHT * (len(self.options) - index)
+        top = self.TOP + 26 + self.OPTION_HEIGHT * (len(self.options) - index)
         return (right - self.OPTION_WIDTH, top - self.OPTION_HEIGHT, right, top)
 
     def _row_at(self, x, y):
@@ -150,11 +156,6 @@ class DialogueBox:
     def finished(self):
         """Whether the whole line is on screen."""
         return self.revealed >= len(self.text)
-
-    @property
-    def shown(self):
-        """The part of the line that has arrived so far."""
-        return self.text[:int(self.revealed)]
 
     def skip(self):
         """Put the rest of the line up at once, for the player who has read
@@ -186,56 +187,39 @@ class DialogueBox:
         self._spoken_to = reached
 
     # -- drawing --------------------------------------------------------------
-    @staticmethod
-    def _panel(left, bottom, right, top):
-        """Layered timber, brass accents, and softly shaded parchment."""
-        arcade.draw_lrbt_rectangle_filled(left - 8, right + 14, bottom - 18, top + 2,
-                                          (12, 18, 20, 115))
-        arcade.draw_lrbt_rectangle_filled(left - 12, right + 12, bottom - 12, top + 12,
-                                          (69, 43, 29))
-        arcade.draw_lrbt_rectangle_outline(left - 8, right + 8, bottom - 8, top + 8,
-                                           (175, 127, 73), 2)
-        arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, DialogueBox.PAPER)
-        for index in range(6):
-            arcade.draw_lrbt_rectangle_filled(left, right, top - 3 * (index + 1),
-                                              top - 3 * index, (160, 129, 85, 24 - index * 4))
-        arcade.draw_lrbt_rectangle_outline(left + 7, right - 7, bottom + 7, top - 7,
-                                           (210, 191, 154), 1)
-        for x in (left - 5, right + 5):
-            for y in (bottom - 5, top + 5):
-                arcade.draw_circle_filled(x, y, 3, (229, 184, 109))
+    def _speaker_colour(self):
+        name = (self.speaker or "").strip().lower()
+        if name in self.SPEAKER_COLOURS:
+            return self.SPEAKER_COLOURS[name]
+        return self.SPEAKER_FALLBACK[sum(map(ord, name)) % len(self.SPEAKER_FALLBACK)]
 
     def _draw_nameplate(self):
-        """Who is talking, on a small board over the left end of the panel.
-
-        Wood rather than paper, and over the corner rather than inside the
-        text area: a name set in the same ink on the same paper as the words
-        reads as the first line of them."""
+        """Who is talking, on a coloured tab across the panel's top edge."""
         width = max(150, self._speaker_text.content_width + self.PLATE_PAD * 2)
-        left = self.LEFT + 24
-        bottom = self.TOP + 8
+        left = self.LEFT + 34
+        bottom = self.TOP - self.PLATE_HEIGHT / 2 + 4
         right, top = left + width, bottom + self.PLATE_HEIGHT
-        arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, WOOD)
-        arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, WOOD_DARK, 3)
-        arcade.draw_lrbt_rectangle_outline(left + 4, right - 4, bottom + 4, top - 4,
-                                           (200, 156, 91), 1)
-        self._speaker_text.x, self._speaker_text.y = (left + right) / 2, (bottom + top) / 2
+        colour = self._speaker_colour()
+        dark = tuple(int(c * 0.62) for c in colour)
+        panel.draw_rounded(left - 1, bottom - 6, right + 1, top - 2,
+                           self.PLATE_HEIGHT / 2, (20, 14, 10, 80))
+        panel.draw_pill(left, bottom, right, top, colour, dark, 3)
+        panel.draw_rounded(left + 12, top - 13, right - 12, top - 8, 2,
+                           (255, 255, 255, 60))
+        self._speaker_text.position = ((left + right) / 2, (bottom + top) / 2 + 1)
         self._speaker_text.draw()
 
     def _draw_more(self):
-        """The nudge that says the line is done and the player is holding
-        things up. Blinked rather than steady, because a mark that never
-        changes is read as part of the frame."""
-        if self.elapsed % 1.0 > 0.6:
-            return
-        middle = self.BOTTOM + 22
-        arcade.draw_triangle_filled(self.RIGHT - 44, middle + 6,
-                                    self.RIGHT - 28, middle + 6,
-                                    self.RIGHT - 36, middle - 5, self.INK)
-        self._more_text.draw()
+        """A bobbing arrow: the line is done."""
+        bob = abs(math.sin(self.elapsed * 4.0)) * 6
+        x, y = self.RIGHT - 56, self.BOTTOM + 36
+        arcade.draw_triangle_filled(x - 13, y + 9 - bob, x + 13, y + 9 - bob,
+                                    x, y - 9 - bob, panel.TIMBER)
+        arcade.draw_triangle_filled(x - 8, y + 6 - bob, x + 8, y + 6 - bob,
+                                    x, y - 4 - bob, panel.CORAL)
 
     def draw(self):
-        self._panel(self.LEFT, self.BOTTOM, self.RIGHT, self.TOP)
+        panel.draw_panel(self.LEFT, self.BOTTOM, self.RIGHT, self.TOP, radius=26)
         if self.speaker:
             self._draw_nameplate()
         count = int(self.revealed)
@@ -250,20 +234,20 @@ class DialogueBox:
             if self.finished:
                 self._draw_more()
             return
-        menu = (self._row(len(self.options) - 1)[1], self._row(0)[3])
-        self._panel(self.RIGHT - self.OPTION_WIDTH, menu[0], self.RIGHT, menu[1])
-        for index, label in enumerate(self.options):
+        menu_bottom = self._row(len(self.options) - 1)[1] - 12
+        menu_top = self._row(0)[3] + 12
+        panel.draw_panel(self.RIGHT - self.OPTION_WIDTH - 12, menu_bottom,
+                         self.RIGHT, menu_top, radius=20)
+        for index in range(len(self.options)):
             left, bottom, right, top = self._row(index)
             middle = (bottom + top) / 2
             if index == self.picked:
-                arcade.draw_lrbt_rectangle_filled(left + 3, right - 3,
-                                                  bottom + 2, top - 2, self.PICKED)
-                # A pointer as well as the highlight: on a warm palette the
-                # highlight alone is easy to lose against the paper.
-                arcade.draw_triangle_filled(left + 14, middle + 7, left + 14, middle - 7,
-                                            left + 25, middle, self.INK)
+                panel.draw_pill(left + 2, bottom + 4, right - 14, top - 4,
+                                panel.HONEY, panel.TIMBER_LIGHT, 2)
+                arcade.draw_triangle_filled(left + 18, middle + 9, left + 18, middle - 9,
+                                            left + 31, middle, panel.CORAL)
             text = self._option_texts[index]
-            text.x, text.y = left + 40, middle
+            text.position = (left + 44, middle + 1)
             text.draw()
 
     # -- answering it ---------------------------------------------------------

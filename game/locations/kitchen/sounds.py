@@ -1,0 +1,104 @@
+"""Kitchen sound effects and music, by name.
+
+Each sound looks for its own file in assets/sound_effect/kitchen/ (.wav or
+.mp3). Until that file exists, a stand-in made from a sound the game already
+has plays instead - a click pitched down for a wooden thunk, the rice mill
+for pouring rice - or nothing at all. Volumes follow the game's Sound
+setting, the same way the click does; the kitchen's music follows the Music
+setting.
+"""
+
+import os
+
+from game.app.constants import AUDIO_DIR, CLICK_SFX, RICE_MILL_SFX, SOUND_EFFECT_DIR, WATER_SFX
+from game.shared.audio import (LoopingSoundEffect, SoundEffect, get_catching_music,
+                               get_click_sound, get_farm_music, get_island_music,
+                               get_music, get_mythical_music)
+
+KITCHEN_SFX_DIR = os.path.join(str(SOUND_EFFECT_DIR), "kitchen")
+KITCHEN_BGM = os.path.join(str(AUDIO_DIR), "kitchen_afternoon.mp3")
+
+# name: (loudness against the click, stand-in file, stand-in speed, cut after s)
+ONE_SHOTS = {
+    "rice_pour": (1.4, RICE_MILL_SFX, 1.5, 0.7),
+    "gas_ignite": (1.2, CLICK_SFX, 0.7, None),
+    "lid_rattle": (1.2, CLICK_SFX, 1.6, None),
+    "steam_hiss": (1.2, WATER_SFX, 1.8, 0.6),
+    "wood_thunk": (1.4, CLICK_SFX, 0.5, None),
+}
+# The kitchen's own files that run longer than their moment, cut after s.
+OWN_CUTS = {
+    "gas_ignite": 2.5,      # the file goes on burning for 16 s
+    "lid_rattle": 0.9,      # three seconds of rattling; one hard rattle is wanted
+}
+# name: (loudness against the click, stand-in file)
+LOOPS = {
+    "water_pour": (1.3, WATER_SFX),
+    "boil_loop": (1.0, None),       # silent until boil_loop.wav exists
+    "lid_rattle": (1.2, CLICK_SFX),
+}
+# The other scenes' tracks. Nothing stops them when a scene changes, so the
+# kitchen stops them itself on the way in.
+OTHER_MUSIC = (get_island_music, get_catching_music, get_mythical_music, get_farm_music)
+
+_one_shots = {}
+
+
+def find(name):
+    """The kitchen's own file for this sound, or None."""
+    for extension in (".wav", ".mp3"):
+        path = os.path.join(KITCHEN_SFX_DIR, name + extension)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def play(name):
+    """Play a one-shot sound once."""
+    loudness, stand_in, speed, cut = ONE_SHOTS[name]
+    if name not in _one_shots:
+        own = find(name)
+        if own is not None:
+            _one_shots[name] = (SoundEffect(own, 0), OWN_CUTS.get(name))
+        elif stand_in is not None:
+            _one_shots[name] = (SoundEffect(stand_in, 0, speed=speed), cut)
+        else:
+            _one_shots[name] = (None, None)
+    effect, stop_after = _one_shots[name]
+    if effect is None:
+        return
+    effect.volume = round(get_click_sound().volume * loudness)
+    effect.play(stop_after=stop_after)
+
+
+class Loop:
+    """A looping sound whose volume can follow something, like the boil."""
+
+    def __init__(self, name):
+        self.loudness, stand_in = LOOPS[name]
+        path = find(name) or stand_in
+        self.effect = LoopingSoundEffect(path, 0) if path else None
+
+    def set(self, amount):
+        """Play at `amount` (0-1) of full volume; 0 stops it."""
+        if self.effect is None:
+            return
+        self.effect.volume = round(get_click_sound().volume * self.loudness * amount)
+        self.effect.set_active(amount > 0.02)
+
+    def stop(self):
+        if self.effect is not None:
+            self.effect.stop()
+
+
+def music():
+    """The kitchen's own track, at the level the Music setting is at."""
+    level = get_island_music().volume
+    track = get_music(KITCHEN_BGM, level)
+    track.volume = level
+    return track
+
+
+def quiet_other_music():
+    for track in OTHER_MUSIC:
+        track().stop()

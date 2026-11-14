@@ -28,7 +28,10 @@ from game.locations.kitchen import geometry, layout
 from game.locations.kitchen.fx import presets
 from game.locations.kitchen.scene import KitchenScene
 from game.locations.kitchen.stations import base as station_base
-from game.locations.kitchen.stations.demo import ClickTargetStep
+from game.locations.kitchen.stations import kama_rules
+from game.locations.kitchen.stations.demo import ClickTargetStep, PracticeStation
+from game.locations.kitchen.stations.kama import SCOOP_REST, HeatStep, RestStep
+from game.locations.kitchen import scoring
 from tools.check_gameplay import check_pause
 
 OUT = Path(GENERATED_DIR) / "kitchen-preview"
@@ -186,8 +189,15 @@ def hold(scene, key, seconds):
     scene.on_key_release(key, 0)
 
 
+def practice_kama(scene):
+    """Put the two-step practice station back at the kama, so the station
+    framework can still be checked on its own."""
+    scene.STATIONS = {**scene.STATIONS, "kama": PracticeStation}
+    return scene
+
+
 def check_phase_02(window):
-    scene = KitchenScene(seeded_state("female"))
+    scene = practice_kama(KitchenScene(seeded_state("female")))
     window.show_view(scene)
     finished, closed = [], []
     scene.events.subscribe(kitchen_events.STEP_FINISHED,
@@ -244,7 +254,7 @@ def check_phase_02(window):
     assert scene.available_stations() == ["hangiri"]
 
     # Presenter keys, and pause in the middle of a panel.
-    scene = KitchenScene(seeded_state("male"))
+    scene = practice_kama(KitchenScene(seeded_state("male")))
     window.show_view(scene)
     place(scene, layout.ENTRANCE_INSIDE)
     tap(scene, arcade.key.F7)
@@ -369,7 +379,7 @@ def check_phase_04(window):
     print(f"  {len(fx.world)} particles: {per_frame:.1f} ms per frame (update + draw)")
 
     # A finished practice step answers with effects.
-    scene = KitchenScene(seeded_state("female"))
+    scene = practice_kama(KitchenScene(seeded_state("female")))
     window.show_view(scene)
     tap(scene, arcade.key.F7)
     run_until(scene, lambda: scene.panel.accepts_input, 2.0, "the first step")
@@ -404,13 +414,19 @@ def check_phase_05(window):
     tap(scene, arcade.key.F6)
     assert scene.post.enabled
 
-    # Behind an open panel the room blurs; the practice kama gets heat shimmer.
+    # Behind an open panel the room blurs; a boiling kama gets heat shimmer.
     tap(scene, arcade.key.F7)
-    run(scene, 0.9)
+    run_until(scene, lambda: scene.panel.accepts_input, 2.0, "the first step")
     scene.on_draw()
     assert scene.post.blur > 0.5, "the room is not blurred behind the panel"
-    assert scene.post.heat, "no heat shimmer over the kama panel"
     save(scene, "05_panel_blur.png")
+    tap(scene, arcade.key.F8)
+    run_until(scene, lambda: isinstance(scene.panel.current, HeatStep)
+              and scene.panel.accepts_input, 3.0, "the heat step")
+    hold(scene, arcade.key.D, 1.0)
+    run(scene, 1.0)
+    scene.on_draw()
+    assert scene.post.heat, "no heat shimmer over the boiling kama"
 
     # The fallback must never crash.
     scene.post.available = False
@@ -427,8 +443,173 @@ def check_phase_05(window):
           "panel blur and heat shimmer are set, fallback draws without errors")
 
 
+def drag(scene, start, end, steps=8):
+    """Press at start, drag to end a frame at a time, release."""
+    x, y = start
+    scene.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    for index in range(1, steps + 1):
+        nx = start[0] + (end[0] - start[0]) * index / steps
+        ny = start[1] + (end[1] - start[1]) * index / steps
+        scene.on_mouse_drag(nx, ny, nx - x, ny - y, arcade.MOUSE_BUTTON_LEFT, 0)
+        x, y = nx, ny
+        scene.on_update(STEP)
+    scene.on_mouse_release(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+
+
+def kama_pour(scene, panel, level, save_as=None, pause_at=None):
+    """Two scoops of rice by mouse, then water up to `level` with SPACE."""
+    step = panel.current
+    for _ in range(2):
+        drag(scene, panel.context.at(*SCOOP_REST), (step.pot.x, step.pot.y + 60))
+        run(scene, 0.1)
+    assert step.scoops == 2 and step.pot.rice == 1.0, "the scoops did not land in the kama"
+    scene.on_key_press(arcade.key.SPACE, 0)
+    if pause_at is not None:
+        run_until(scene, lambda: step.gauge.level >= pause_at, 6.0, "some water")
+        tap(scene, arcade.key.ESCAPE)
+        run(scene, 0.2)
+        effect = step.water_sound.effect
+        assert effect is None or effect.player is None, "water kept pouring while paused"
+        tap(scene, arcade.key.ESCAPE)
+    if save_as:
+        run_until(scene, lambda: step.gauge.level >= level * 0.7, 6.0, "the water")
+        save(scene, save_as)
+    run_until(scene, lambda: step.gauge.level >= level, 6.0, "the water")
+    scene.on_key_release(arcade.key.SPACE, 0)
+    run_until(scene, lambda: step.finished, 1.0, "the pour to be judged")
+    return step.result
+
+
+def wait_for_step(scene, panel, kind):
+    run_until(scene, lambda: isinstance(panel.current, kind) and panel.accepts_input,
+              3.0, f"the {kind.__name__}")
+    return panel.current
+
+
+def band_middle(time):
+    for _start, end, low, high, *_line in kama_rules.RHYME:
+        if time < end:
+            return (low + high) / 2
+    return 0.0
+
+
+def kama_heat_by_keys(scene, panel, save_at=None, save_as=None):
+    """Steer the flame into the middle of each band with D and A."""
+    step = wait_for_step(scene, panel, HeatStep)
+    held = None
+    for _ in range(round(30 / STEP)):
+        if step.finished:
+            break
+        target = band_middle(step.rhyme.time)
+        want = (arcade.key.D if step.flame < target - 0.02 else
+                arcade.key.A if step.flame > target + 0.02 else None)
+        if want != held:
+            if held is not None:
+                scene.on_key_release(held, 0)
+            if want is not None:
+                scene.on_key_press(want, 0)
+            held = want
+        scene.on_update(STEP)
+        if save_as and save_at is not None and step.rhyme.time >= save_at:
+            save(scene, save_as)
+            save_at = None
+    if held is not None:
+        scene.on_key_release(held, 0)
+    return step
+
+
+def kama_heat_by_wheel(scene, panel, check_effects_off=False):
+    """Gentle, then far too much flame at the start of the roar (it boils
+    over), then back in the band, then off - all with the mouse wheel."""
+    step = wait_for_step(scene, panel, HeatStep)
+
+    def wheel(notches):
+        scene.on_mouse_scroll(960, 540, 0, notches)
+
+    wheel(3)
+    run_until(scene, lambda: step.rhyme.time >= 6.0, 8.0, "the roar")
+    wheel(10)
+    run_until(scene, lambda: step.rhyme.time >= 8.2, 4.0, "the boil-over")
+    wheel(-2)
+    if check_effects_off:
+        tap(scene, arcade.key.F5)
+        run(scene, 0.5)
+        scene.on_draw()
+        assert len(scene.fx.screen) == 0, "effects were made with F5 off"
+        assert step.rhyme.time > 8.6, "the heat step stopped with effects off"
+        tap(scene, arcade.key.F5)
+    run_until(scene, lambda: step.rhyme.time >= 15.0, 8.0, "the rest of the rhyme")
+    wheel(-10)
+    run_until(scene, lambda: step.finished, 6.0, "the heat step to end")
+    return step
+
+
+def check_phase_06(window):
+    scene = KitchenScene(seeded_state("female"))
+    window.show_view(scene)
+    rice_before = scene.state.inventory.processed_rice
+    seen = []
+    for name in (kitchen_events.LID_BAIT, kitchen_events.LID_LIFTED_EARLY,
+                 kitchen_events.RICE_COOKED, kitchen_events.BOILED_OVER):
+        scene.events.subscribe(name, lambda name=name, **data: seen.append(name))
+
+    # A perfect visit: water on the knuckle, the rhyme followed, the lid left on.
+    tap(scene, arcade.key.F7)
+    panel = scene.panel
+    assert panel is not None and panel.title == "Kama rice", "F7 did not open the kama"
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the pour step")
+    pour = kama_pour(scene, panel, kama_rules.WATER_TARGET, save_as="06_kama_pour.png")
+    assert pour.stars == 3, f"pouring to the mark gave {pour.stars} stars"
+    heat = kama_heat_by_keys(scene, panel, save_at=11.0, save_as="06_kama_heat.png")
+    assert not heat.rhyme.boiled_over and heat.result.stars == 3, \
+        f"following the rhyme gave {heat.result.stars} stars ({heat.rhyme.fraction:.2f} in band)"
+    rest = wait_for_step(scene, panel, RestStep)
+    run_until(scene, lambda: rest.ending == "reveal", 10.0, "the reveal")
+    run(scene, 0.5)
+    save(scene, "06_kama_reveal.png")
+    run_until(scene, lambda: scene.panel is None, 6.0, "the kama to close")
+    assert [r.stars for r in panel.results] == [3, 3, 3]
+    assert seen.count(kitchen_events.LID_BAIT) == 2 and kitchen_events.RICE_COOKED in seen
+    assert "choro_choro_pappa" in scoring.badges(scene.progress.results)
+    assert scene.progress.stage == "rice_hangiri"
+    assert scene.state.inventory.processed_rice == rice_before - 1
+    print(f"  perfect visit: water {pour.details['level']}%, "
+          f"{heat.rhyme.fraction:.0%} of the rhyme in band")
+
+    # A sloppy visit: too much water, a boil-over, and a peek under the lid.
+    scene = KitchenScene(seeded_state("male"))
+    window.show_view(scene)
+    seen.clear()
+    for name in (kitchen_events.LID_BAIT, kitchen_events.LID_LIFTED_EARLY,
+                 kitchen_events.RICE_COOKED, kitchen_events.BOILED_OVER):
+        scene.events.subscribe(name, lambda name=name, **data: seen.append(name))
+    tap(scene, arcade.key.F7)
+    panel = scene.panel
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the pour step")
+    pour = kama_pour(scene, panel, 76, pause_at=30)
+    assert pour.stars == 1, f"pouring to 76% gave {pour.stars} stars"
+    heat = kama_heat_by_wheel(scene, panel, check_effects_off=True)
+    assert heat.rhyme.boiled_over and kitchen_events.BOILED_OVER in seen, "it never boiled over"
+    assert kama_rules.heat_stars(heat.rhyme.fraction) == 3 and heat.result.stars == 2, \
+        "a boil-over did not cost the third star"
+    rest = wait_for_step(scene, panel, RestStep)
+    run(scene, 3.0)
+    tap(scene, arcade.key.E)
+    run_until(scene, lambda: rest.finished, 2.0, "the lid to come off")
+    assert rest.result.stars == 1
+    assert kitchen_events.LID_LIFTED_EARLY in seen and kitchen_events.RICE_COOKED not in seen
+    assert seen.count(kitchen_events.LID_BAIT) == 1
+    run_until(scene, lambda: scene.panel is None, 6.0, "the kama to close")
+    assert "choro_choro_pappa" not in scoring.badges(scene.progress.results)
+    print(f"  sloppy visit: {[r.stars for r in panel.results]} "
+          f"({heat.rhyme.fraction:.0%} in band, boiled over)")
+    print("PASS phase 06: the kama scores a perfect and a sloppy visit, the boil-over caps "
+          "the heat, both temptations fire, lifting early gives one star, F5 off keeps the "
+          "step running, pause stops the water sound")
+
+
 CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,
-          "04": check_phase_04, "05": check_phase_05}
+          "04": check_phase_04, "05": check_phase_05, "06": check_phase_06}
 
 
 def main(argv=None):

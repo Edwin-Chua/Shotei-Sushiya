@@ -238,7 +238,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 **Assets:**
 - Existing: `kama.png`, `plant/rice.png`.
 - New: `kama_open`, `kama_lid`, the `closeup_rice` backdrop.
-- Nice to have: `rice_scoop`, `water_jug`, `flame_strip`.
+- Nice to have: `rice_scoop`, `water_jug`. The gas flames are simulated in code (a pixel fire), so no flame art is needed.
 
 **Inventory:** `processed_rice −1` when the visit ends.
 
@@ -461,7 +461,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 **Assets:**
 - Existing: `pan.png`, `fried_rice.png`, `egg.png`, and the `carrot`, `onion` and `corn` icons.
 - New, already listed for other stations: `vinegar_bottle`, `bowl_rice`.
-- Nice to have: `wok`, `flame_strip`.
+- Nice to have: `wok`. The burner flames use the same code-simulated pixel fire as the kama.
 
 **Inventory:** `eggs −1`, `vegetables −3`, one plain-rice portion, `dish_fried_rice += 1`.
 

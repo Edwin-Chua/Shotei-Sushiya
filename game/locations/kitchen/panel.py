@@ -13,7 +13,7 @@ import arcade
 from PIL import Image
 
 from game.app.constants import CLICK_SFX, CLICK_SFX_VOLUME, PIXEL_FONT, PIXEL_FONT_NAME
-from game.locations.kitchen import art
+from game.locations.kitchen import art, sounds
 from game.locations.kitchen.stations.base import RESULT, RUNNING, SUMMARY
 from game.shared.audio import SoundEffect, get_click_sound
 
@@ -34,6 +34,7 @@ GRADE_COLOURS = {3: GOLD, 2: AQUA, 1: CREAM}
 
 STAR_INTERVAL = 0.15              # between stars landing in a result beat
 DING_SPEEDS = (1.0, 1.12, 1.26)   # each star a little higher than the last
+DING_LOUDNESS = 1.5               # star_ding.wav against the click; it is a quiet file
 
 # The ghost hand, pointing up. # outline, w fill. Its fingertip is the top
 # of column 5.5.
@@ -121,6 +122,7 @@ class PanelView:
         self._frame_failed = False
         self._hand = None
         self._dings = None
+        self._ding_loudness = 1.0
         self._ding_result = None
         self._ding_count = 0
 
@@ -328,12 +330,15 @@ class PanelView:
 
     # -- sound ---------------------------------------------------------------------
     def _ding(self, index):
-        """A click pitched up for each star, following the Sound setting."""
+        """A ding pitched up for each star, following the Sound setting. The
+        click stands in until star_ding.wav exists."""
         if self._dings is None:
-            self._dings = [SoundEffect(CLICK_SFX, CLICK_SFX_VOLUME, speed=speed)
+            own = sounds.find("star_ding")
+            self._ding_loudness = DING_LOUDNESS if own else 1.0
+            self._dings = [SoundEffect(own or CLICK_SFX, CLICK_SFX_VOLUME, speed=speed)
                            for speed in DING_SPEEDS]
         ding = self._dings[min(index, len(self._dings) - 1)]
-        ding.volume = get_click_sound().volume
+        ding.volume = round(get_click_sound().volume * self._ding_loudness)
         ding.play()
 
 

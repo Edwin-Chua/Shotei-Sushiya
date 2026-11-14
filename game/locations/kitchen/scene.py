@@ -10,7 +10,7 @@ from dev.collider_editor import ColliderEditor
 from game.app.constants import SCREEN_HEIGHT, SCREEN_WIDTH
 from game.app.session import GameState
 from game.gameplay import GameplayScene
-from game.locations.kitchen import art, layout
+from game.locations.kitchen import art, layout, sounds
 from game.locations.kitchen import events as ev
 from game.locations.kitchen import progress as pr
 from game.locations.kitchen.backdrop import get_kitchen_backdrop
@@ -27,6 +27,7 @@ from game.locations.kitchen.post import PostProcessor
 from game.locations.kitchen.presenter import Presenter
 from game.locations.kitchen.scoring import StepResult
 from game.locations.kitchen.stations.demo import PracticeStation
+from game.locations.kitchen.stations.kama import KamaStation
 from game.shared.interaction import HoldPrompt
 from game.shared.journal.documents import MENU, DocumentPopup
 from game.shared.player.art import get_character_art
@@ -61,14 +62,15 @@ class KitchenScene(GameplayScene):
     PANEL_BLUR = 0.85
 
     # Heat shimmer (left, bottom, width, height, strength): over the stove
-    # row on the map, and over the middle of a practice panel at a stove or
-    # the kama.
+    # row on the map, and over the middle of a practice panel at a stove.
     STOVE_HEAT = (1225, 790, 320, 150, 0.35)
     PRACTICE_HEAT = (700, 260, 520, 380, 1.0)
-    HOT_SPOTS = ("kama", "stove_gyudon", "stove_fried")
+    HOT_SPOTS = ("stove_gyudon", "stove_fried")
 
-    # Which station opens at each spot. Spots without one stay quiet.
-    STATIONS = {name: PracticeStation for name in layout.STATION_ANCHORS}
+    # Which station opens at each spot. The practice station stands in
+    # until a spot's real station is built.
+    STATIONS = {**{name: PracticeStation for name in layout.STATION_ANCHORS},
+                "kama": KamaStation}
 
     # For starting part-way through: the stations finished (with three stars)
     # before each stage.
@@ -137,9 +139,13 @@ class KitchenScene(GameplayScene):
         self.post = PostProcessor(self.window)
         self.screen_camera = WorldCamera(self.window)
         self._mote_timer = 0.0
+        self._kama_steam = 0.0
+        self.music = None
         self.events.subscribe(ev.STEP_FINISHED, self._on_step_finished)
         self.events.subscribe(ev.DISH_COMPLETED, self._on_dish_completed)
         self.events.subscribe(ev.RICE_READY, self._on_rice_ready)
+        self.events.subscribe(ev.RICE_COOKED, self._on_rice_cooked)
+        self.events.subscribe(ev.LID_LIFTED_EARLY, self._on_lid_lifted_early)
 
     # ======================================================================
     # Lifecycle
@@ -148,10 +154,18 @@ class KitchenScene(GameplayScene):
         # Also runs on every return from the pause overlay's Settings and
         # Guide screens, so it only sets things that are safe to repeat.
         arcade.set_background_color(self.FLOOR)
+        # The kitchen's own track, picking up where it stopped.
+        sounds.quiet_other_music()
+        self.music = sounds.music()
+        self.music.start()
 
     def on_hide_view(self):
-        """The kitchen owns no sounds yet. Drop held keys so nothing is still
-        walking when the view comes back."""
+        """Stop the music, a station's looping sounds and drop held keys, so
+        nothing is still boiling or walking when the view comes back."""
+        if self.music is not None:
+            self.music.stop()
+        if self.panel is not None:
+            self.panel.silence()
         self.controls.clear()
 
     # ======================================================================
@@ -204,6 +218,7 @@ class KitchenScene(GameplayScene):
 
     def _close_panel(self):
         station, results = self.panel.station_id, self.panel.results
+        self.panel.silence()
         self.panel = None
         self.world_camera.amount = 0.0
         self.controls.clear()
@@ -279,6 +294,23 @@ class KitchenScene(GameplayScene):
         x, y = SCREEN_WIDTH / 2, self.banner.ICON_Y
         self.fx.screen.burst(presets.STEAM, x, y - 30, count=12)
         self.fx.screen.burst(presets.GLINTS, x, y, count=10)
+
+    def _on_rice_cooked(self, station):
+        self.post.flash(0.6, 0.4)
+
+    def _on_lid_lifted_early(self, station):
+        self.show_toast("A little hard in the middle...", 2.0)
+
+    def _emit_kama_steam(self, dt):
+        """The cooked rice keeps steaming in its pot until it goes into the
+        hangiri."""
+        if not self.progress.is_done("kama") or self.progress.is_done("hangiri"):
+            return
+        self._kama_steam += dt
+        if self._kama_steam >= 0.35:
+            self._kama_steam = 0.0
+            x, y = layout.STATION_ANCHORS["kama"]
+            self.fx.world.burst(presets.STEAM, x, y + 30, count=1)
 
     def _emit_station_motes(self, dt):
         """Dust drifting up round every station still to do."""
@@ -391,9 +423,13 @@ class KitchenScene(GameplayScene):
     # The frame
     # ======================================================================
     def on_update(self, dt):
+        if self.music is not None:
+            self.music.keep_going(dt)
         # Frozen while paused, and while the editor is up: a box being dragged
         # should not also be walked away from.
         if self.pause.active or self.editor.active:
+            if self.panel is not None:
+                self.panel.silence()
             return
         self.elapsed += dt
         self.controls.update(dt)
@@ -427,6 +463,7 @@ class KitchenScene(GameplayScene):
         self.character.update_animation(dt)
         self._update_station_prompts(dt)
         self._emit_station_motes(dt)
+        self._emit_kama_steam(dt)
 
     def pieces_hiding_player(self):
         """The furniture pieces the player is standing behind right now."""

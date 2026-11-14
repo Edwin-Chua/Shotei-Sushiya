@@ -73,8 +73,10 @@ class KitchenHud:
         left = 30 - (width + 40) * (1.0 - eased)
         top = SCREEN_HEIGHT - 28
         _plate(left, top - height, left + width, top)
-        arcade.draw_text("OBJECTIVE", left + 18, top - 30, LABEL, font_size=14, bold=True)
-        arcade.draw_text(self.objective, left + 18, top - 64, TEXT, font_size=22, bold=True)
+        draw_label("OBJECTIVE", left + 18, top - 30, LABEL, 14, anchor_x="left",
+                   anchor_y="baseline")
+        draw_label(self.objective, left + 18, top - 64, TEXT, 22, anchor_x="left",
+                   anchor_y="baseline")
 
     def _draw_dishes(self, progress):
         right, top = SCREEN_WIDTH - 30, SCREEN_HEIGHT - 28

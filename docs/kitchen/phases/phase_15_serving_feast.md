@@ -27,7 +27,7 @@
    1. **Arrive.** Lock input. Place the player at the serve spot facing the table. The camera eases to the table centre at zoom 1.4 over 0.8 s.
    2. **Dishes land.** The tray disappears. The dishes pop onto the three dish spots 0.3 s apart, each with a `steam` puff (none for the nigiri) and `plate_place`.
    3. **"Itadakimasu!"**
-      - big Pixelify text with the gloss "Let's eat!" underneath
+      - big game-font text with the gloss "Let's eat!" underneath
       - a `petals` burst and `taiko_don`
       - emit `feast_started` (Phase 17 crossfades the music)
    4. **Tasting** — for each dish in the order nigiri → gyudon → fried rice:
@@ -46,7 +46,7 @@
      - `rank_stamp.png`, or a drawn red double ring
      - drops in, scaling 2.0 → 1.0 over 0.35 s
      - a 6 px shake, `stamp_thump` and a dust (`smoke`) burst
-     - the rank name is written inside the stamp in Pixelify
+     - the rank name is written inside the stamp in the game font
      - the rank line from a parent follows as a bubble
    - **Badges:** four slots flip in one by one (`scale_x` 0 → 1, 0.25 s, staggered 0.2 s).
      - Earned: the colour icon (`badges.png` cell, or a procedural medal) with a shine sweep, and `badge_reveal` if present.

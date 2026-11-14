@@ -28,7 +28,11 @@
 1. **Manifest** — `game/locations/kitchen/sounds.py`
    - Every music track, ambience, jingle and SFX ID from `audio_needed.md`, mapped to a path stem.
    - The resolver tries `.wav`, then `.mp3` for that stem.
-   - The base volume and the loop flag for each sound.
+   - The base volume and the loop flag for each sound. Start from these targets on the 0-100 scale and adjust by ear:
+     - one-shot effects 60-70, and louder (75-80) for the quietest ones: `star_ding`, `rice_press`, `plate_place`, `egg_crack`, `knife_slice`
+     - station loops 45-55 at full intensity
+     - music 15-25, always below the effects
+     - ambience at about 35 % of the music level, as below
    - Replace every placeholder sound used in earlier phases (click-sound stand-ins, `COLLECTED_SFX` for J1, and so on) with manifest lookups. Keep the existing `water_pouring.mp3` for pouring and vinegar.
 2. **Mixer** — `game/locations/kitchen/mixer.py`: `KitchenMixer`, owned by the scene.
    - **Master levels:** read once per frame:
@@ -41,7 +45,7 @@
      - `feast` on `feast_started`
      - 2 s crossfades, built by ramping the `Music.volume` of two tracks
      - every track stops in `on_hide_view`; the credits use the title music
-   - **Ducking:** ×0.7 while a panel is open and ×0.3 between `rhythm_started` and `rhythm_finished`, smoothed over 0.3 s.
+   - **Ducking:** ×0.5 while a station panel is open and ×0.3 between `rhythm_started` and `rhythm_finished`, smoothed over 0.3 s. The panel effects (slice, press, pour, plate) are recorded close and quiet, so a gentler duck lets the music bury them.
    - **Ambience:**
      - AMB1 ↔ AMB2 crossfade, following `time_of_day_changed` (the keyframe `ambience` value from Phase 14)
      - kept quiet, at about 35 % of the music level
@@ -69,6 +73,7 @@
 ## Acceptance checks
 
 - [ ] With all files present, every event is audible and the mix is balanced: music under the SFX, ambience under the music.
+- [ ] With the music playing, the quietest station effects (knife slice, rice press, plate place, egg crack) can be heard clearly inside their panels. Play each one with the music at the default Settings level.
 - [ ] The crossfades are smooth: afternoon → evening at dusk → feast at "Itadakimasu!" → title music in the credits.
 - [ ] The Settings sliders (open pause → Settings) change the kitchen music and SFX levels.
 - [ ] The footsteps sound like wood in the kitchen and still like grass in the restaurant and farm.

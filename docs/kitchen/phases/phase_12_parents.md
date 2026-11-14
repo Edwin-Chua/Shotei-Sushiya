@@ -26,7 +26,7 @@
 2. **Speech bubbles and emotes** — `game/locations/kitchen/bubbles.py`
    - **`SpeechBubble(text, anchor, voice=None, seconds=2.5)`:**
      - a rounded white pixel bubble with a dark outline and a tail
-     - Pixelify Sans text, word-wrapped to about 280 px
+     - game-font (Fredoka) text, word-wrapped to about 280 px
      - pops in (scale 0 → 1.1 → 1 over 0.2 s)
      - Animalese blips as the text reveals, like `DialogueBox` does
    - **`Emote(kind, anchor)`:**

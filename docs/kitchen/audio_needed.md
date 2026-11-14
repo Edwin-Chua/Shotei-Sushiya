@@ -14,6 +14,7 @@ The music, ambience and sound effects the kitchen needs, where each file goes, a
 - **Loops** (sizzle, boil, flame): use **WAV**, because MP3 adds a tiny gap at the loop point. Music and ambience can be MP3, like the rest of the game.
 - **Trim the silence at the start** of every one-shot. Timing matters for knife, taiko and ding sounds.
 - 44.1 kHz. Mono is fine for sound effects. Keep peaks below −1 dBFS, and keep music roughly as loud as `assets/audio/farming_island.mp3`.
+- **Normalise every sound effect** so its peak sits near −1 dBFS. A file that is much quieter than the rest can only be fixed by turning it up in code, which makes the others clip. The close-recorded one-shots (knife, rice press, plate, egg, star ding) are the usual culprits. Check them with the music on.
 
 ## Wanted first — for what is already in the game
 

@@ -114,7 +114,7 @@ Use case: game UI icons. Asset: a pixel-art STAR ICON SHEET for the cosy Japanes
 | `assets/items/plant/{carrot,onion,corn}.png` | Fried-rice vegetables (they burst into dice) |
 | `assets/characters/team/*-poses.png` | Credits portraits |
 | `assets/items/settings_component.jpg` (via `game/screens/showcase.py`) | Wood-and-parchment frames for panels and the scorecard, if the slicing fits |
-| `assets/fonts/PixelifySans-Bold.ttf` | All in-game text |
+| `assets/fonts/Fredoka-Variable.ttf` (already in the game) | All in-game text, through `game_font()` |
 
 ---
 

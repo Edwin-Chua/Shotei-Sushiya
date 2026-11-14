@@ -7,15 +7,15 @@ plays a ding as each star lands.
 """
 
 import math
-import os
 
 import arcade
 from PIL import Image
 
-from game.app.constants import CLICK_SFX, CLICK_SFX_VOLUME, PIXEL_FONT, PIXEL_FONT_NAME
+from game.app.constants import CLICK_SFX, CLICK_SFX_VOLUME
 from game.locations.kitchen import art, sounds
 from game.locations.kitchen.stations.base import RESULT, RUNNING, SUMMARY
 from game.shared.audio import SoundEffect, get_click_sound
+from game.shared.text import game_font
 
 # The frame, and the area inside it the steps play in (left, bottom, right, top).
 PANEL_BOX = (180, 110, 1740, 990)
@@ -59,30 +59,11 @@ HAND_TIP = 5.5
 
 
 # -- small drawing helpers ------------------------------------------------------
-_font_loaded = None
-
-
-def pixel_font():
-    """The pixel typeface, loaded once. None means arcade's default font."""
-    global _font_loaded
-    if _font_loaded is None:
-        _font_loaded = False
-        if os.path.isfile(PIXEL_FONT):
-            try:
-                arcade.load_font(PIXEL_FONT)
-                _font_loaded = True
-            except Exception as unloadable:
-                print(f"cannot load {os.path.basename(PIXEL_FONT)} ({unloadable}) "
-                      "- using the default font.")
-    return PIXEL_FONT_NAME if _font_loaded else None
-
 
 def draw_label(label, x, y, colour, size, anchor_x="center", anchor_y="center", bold=True):
-    """Text in the pixel typeface when it is available."""
-    font = pixel_font()
-    extra = {"font_name": font} if font else {}
+    """Text in the game font, the same one every other screen uses."""
     arcade.draw_text(label, x, y, colour, size, anchor_x=anchor_x, anchor_y=anchor_y,
-                     bold=bold, **extra)
+                     bold=bold, font_name=game_font())
 
 
 def draw_star(x, y, radius, fill, alpha=255, outline=INK):

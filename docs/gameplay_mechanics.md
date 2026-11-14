@@ -147,7 +147,7 @@ The family letter is drawn on pixel-art paper from `game/shared/journal/letter_a
 
 ### Archipelago map artwork
 
-The map document (`game/shared/journal/documents.py`) draws `assets/backgrounds/archipelago_map.png` inside its parchment frame. The image (1120×550, drawn 1:1 on the canvas) combines the three island paintings (`scene1.png`, `island.jpeg`, `farm_island.png`) on one pixel-art sea. Label positions and the route come from `MAP_ISLANDS` and `MAP_ROUTE` in `documents.py`; if the image is replaced, adjust those to match where its islands sit. Labels, the "You are here" pin, the route and the pulsing next-destination frame are drawn by code over the image.
+The map document (`game/shared/journal/documents.py`) draws `assets/backgrounds/archipelago_map.png` inside its parchment frame. The image (1120×550, drawn 1:1 on the canvas) combines the three island paintings (`scene1.png`, `island.jpeg`, `farm_island.png`) on one pixel-art sea. Label positions come from `MAP_ISLANDS` in `documents.py`; if the image is replaced, adjust them to match where its islands sit. Pressed M, the map is simple: the island names and a "You are here" pin on `GameState.island`, so the pin moves with the player from island to island. Once the player can travel it opens in travel mode (below).
 
 ### Scene 1 delivery artwork
 
@@ -176,3 +176,22 @@ The Settings "Music" slider calls `set_music_volume(level)`. The slider reads in
 Every sound effect has its own base volume in `game/app/constants.py` (0-100): click `CLICK_SFX_VOLUME` 15, footsteps `FOOTSTEP_VOLUME` 40, Animalese speech `VOICE_VOLUME` 40, boat sailing `BOAT_SAIL_VOLUME` 12, "Collected!" chime 55, watering 45, rice mill 70. Change one number to rebalance one sound without affecting the others.
 
 The "Sound" slider calls `set_sound_volume(level)` in `game/shared/audio.py`. Like the Music slider, it reads in the click's own scale (default 15) and sets every effect to `base * level / 15` (capped at 100), so the balance between sounds is kept and 0 mutes them all. Effects are created through `_effect()`, which registers them so the slider reaches them, including sounds created later such as Scene 1's boat. Speech reads `voice_level()` fresh on every letter. The kitchen's own "ding" copies the click's volume, so it follows the slider too.
+
+### Travel between islands
+
+`game/app/travel.py` lists the islands (`ISLANDS`): each one's name, scene class, optional arrival spot, and a `warm` function that loads its slow parts (its backdrop masks). `travel_to(scene, "farming")` snapshots the current island and opens the sailing cutscene (`game/screens/sailing.py`):
+
+1. A circle closes onto the player on the island being left (0.5 s), then the archipelago map fades in (0.25 s) with a "Sailing to ..." ribbon.
+2. The empty boat from the postman's boat sheet sails a curved route from the origin dock to the destination dock, with the wake from `boat-water-sheet.png`, a dotted trail, drifting cloud shadows, seagulls and `boat_sail.mp3`. The music stops while sailing.
+3. A splash at the destination dock. If the island is still loading, the boat bobs there until it is ready; the destination scene is then built while the map is still showing.
+4. The map fades to black (0.25 s), the destination scene opens and `GameWindow.iris_open()` grows a circle from the player to the whole screen (0.5 s, `game/shared/iris.py`). The destination's own music starts as it opens.
+
+ENTER, SPACE, ESC or a click skips to the arrival. `GameState.island` records where the player is. An island whose scene is not built yet (Momoshima) reports itself closed through `is_open()`.
+
+Loading: the farm's backdrop takes about 9 s to build the first time in a run (cached afterwards). `warm_up(key)` runs it in a background thread, started when the travel map opens and again (shared, never twice) when the cutscene starts. The backdrop loaders hold a lock, so anything else that needs the same backdrop meanwhile waits for that build instead of starting a second one. On the very first trip of a run the boat may wait at the dock for 2-4 s; later trips do not wait. `Backdrop` sprite lists are created with `lazy=True` so they can be built off the main thread.
+
+Travel is from the map: press M anywhere on an island and the archipelago map opens in travel mode (`DocumentPopup(MAP, state, on_travel=...)`). Hovering an island draws a golden ring; the island you can sail to says "Click to sail"; one whose scene is not built says "Coming soon" (clicking it shows a notice on the map); the "You are here" pin follows `GameState.island`. Click an island, or use A/D (or the arrows) and Enter; the first open island starts highlighted. A "Sail to ...?" question (Set sail / Not yet) confirms, then the cutscene plays. Esc or a right-click closes the map. In Scene 1 travel unlocks once the postman's delivery story is finished; before that, M shows the same map just to look. There is no dock sign or "Hold E to set sail" prompt. Arrivals still land at each island's dock: the farm at (1330, 380), the top of its pier beside the lantern post (its pier is not walkable yet, and the spot is clear of the barn door's prompt), and Scene 1 at (1205, 192) (`ISLANDS[...].arrival`). Scene 1 built with `spawn_at` (arriving by boat) skips the opening story. Test a trip directly with `python -m dev.run_travel` (add `home` to sail back to Scene 1, or `--from`).
+
+### Map and checklist in every location
+
+`game/shared/journal/hotkeys.py` gives a location the journal shortcuts with one object: `Journal(scene)`. M opens the map and Tab/I the ingredient checklist (once `has_map` / `has_menu` are set), using the same popups as Scene 1. An open document is modal and freezes the scene; Esc closes it any time, and E, Enter or the same key close it after the minimum reading time. `Journal(scene, travel=True)` makes M open the travel map, and the journal asks "Sail to ...?" and starts the trip itself. The farm and barn use it; Scene 1 keeps its own document code because its story delivers the documents. The farm launcher (`python -m dev.run_farm`) starts as if the player had sailed there: on the farm, with the letter, map and checklist.

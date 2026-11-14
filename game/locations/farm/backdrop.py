@@ -1,6 +1,7 @@
 """Farm map configuration and cached backdrop."""
 
 import os
+import threading
 
 
 from game.app.constants import PROJECT_DIR, FARM_BACKGROUND
@@ -70,16 +71,21 @@ class FarmBackdrop(Backdrop):
 
 
 _FARM_BACKDROP = None
+# A travel cutscene may build this in the background (game.app.travel.warm_up);
+# the lock makes any other caller wait for that build instead of starting a
+# second one alongside it (both write the same cache images).
+_FARM_LOCK = threading.Lock()
 
 
 def get_farm_backdrop():
     """Read the farming island once per run. Returns None if the file is
     missing, which sends the caller back to the painted backdrop."""
     global _FARM_BACKDROP
-    if _FARM_BACKDROP is None:
-        if not os.path.isfile(FARM_BACKGROUND):
-            print(f"{os.path.relpath(FARM_BACKGROUND, PROJECT_DIR)} not found - "
-                  "using the painted backdrop.")
-            return None
-        _FARM_BACKDROP = FarmBackdrop()
+    with _FARM_LOCK:
+        if _FARM_BACKDROP is None:
+            if not os.path.isfile(FARM_BACKGROUND):
+                print(f"{os.path.relpath(FARM_BACKGROUND, PROJECT_DIR)} not found - "
+                      "using the painted backdrop.")
+                return None
+            _FARM_BACKDROP = FarmBackdrop()
     return _FARM_BACKDROP

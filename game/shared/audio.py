@@ -222,6 +222,12 @@ def get_music(path, volume):
     return _MUSIC[path]
 
 
+def stop_music():
+    """Silence every music track (for example during a travel cutscene)."""
+    for track in _MUSIC.values():
+        track.stop()
+
+
 def play_music(track):
     """Make `track` the music that is playing: stop every other track, then
     start this one (a no-op if it is already going)."""

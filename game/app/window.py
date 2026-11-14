@@ -1,8 +1,11 @@
 """Application window, fullscreen and canvas input coordinates."""
 
+import time
+
 import arcade
 
-from game.app.constants import WINDOW_WIDTH, WINDOW_HEIGHT, SCREEN_TITLE
+from game.app.constants import (SCREEN_HEIGHT, SCREEN_TITLE, SCREEN_WIDTH, WINDOW_HEIGHT,
+                                WINDOW_WIDTH)
 from game.app.render import make_canvas_camera, sync_canvas_camera, screen_to_canvas
 
 
@@ -20,6 +23,43 @@ class GameWindow(arcade.Window):
             center_window=True,
         )
         self.canvas_camera = make_canvas_camera(self)
+        self._fade = None          # (start time, seconds) of a fade-in from black
+        self._iris = None          # (start time, seconds, x, y) of an opening iris
+
+    def iris_open(self, x, y, seconds=0.5):
+        """Open the view from black in a growing circle centred on (x, y)
+        (canvas coordinates) - an entrance from the player."""
+        self._iris = (None, float(seconds), x, y)    # clock starts on the first frame
+
+    def fade_in(self, seconds=0.6):
+        """Fade whatever view is showing in from black. Drawn by the window
+        after the view, so no scene has to know about it."""
+        self._fade = (time.perf_counter(), float(seconds))
+
+    def on_draw(self):
+        result = super().on_draw()
+        if self._iris is not None:
+            from game.shared.iris import draw_iris, ease, full_radius
+            start, seconds, x, y = self._iris
+            if start is None:
+                start = time.perf_counter()
+                self._iris = (start, seconds, x, y)
+            t = (time.perf_counter() - start) / seconds
+            if t >= 1.0:
+                self._iris = None
+            else:
+                with self.canvas_camera.activate():
+                    draw_iris(x, y, ease(t) * full_radius(x, y))
+        if self._fade is not None:
+            start, seconds = self._fade
+            t = (time.perf_counter() - start) / seconds
+            if t >= 1.0:
+                self._fade = None
+            else:
+                with self.canvas_camera.activate():
+                    arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT,
+                                                      (0, 0, 0, int(255 * (1.0 - t))))
+        return result
 
     def toggle_fullscreen(self):
         """Switch between fixed 1280x720 window and fullscreen display."""

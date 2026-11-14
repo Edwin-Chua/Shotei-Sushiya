@@ -45,9 +45,9 @@ KITCHEN_IMAGES = {
     "uchiwa": os.path.join(KITCHEN_ITEMS_DIR, "uchiwa.png"),
     # Counter close-up: each fish whole, the block it is cut into, the knife,
     # and the slices each block turns into.
-    "salmon_whole": os.path.join(KITCHEN_ITEMS_DIR, "salmon_whole.png"),
-    "red_tuna_whole": os.path.join(KITCHEN_ITEMS_DIR, "red_tuna_whole.png"),
-    "white_tuna_whole": os.path.join(KITCHEN_ITEMS_DIR, "white_tuna_whole.png"),
+    "salmon_whole": os.path.join(str(ITEMS_DIR), "fish", "salmon.png"),
+    "red_tuna_whole": os.path.join(str(ITEMS_DIR), "fish", "red_tuna.png"),
+    "white_tuna_whole": os.path.join(str(ITEMS_DIR), "fish", "white_tuna.png"),
     "salmon_block": os.path.join(KITCHEN_ITEMS_DIR, "salmon_block.png"),
     "red_tuna_block": os.path.join(KITCHEN_ITEMS_DIR, "red_tuna_block.png"),
     "white_tuna_block": os.path.join(KITCHEN_ITEMS_DIR, "white_tuna_block.png"),

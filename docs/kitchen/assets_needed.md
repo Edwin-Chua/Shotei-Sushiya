@@ -4,14 +4,13 @@ Everything the kitchen scene shows, where each file goes, and how to make the on
 
 ## Still to make (2026-11-14)
 
-**Needed (18):**
+**Needed (11):**
 
 - Characters: `assets/characters/parents/mum_sheet.png`, `assets/characters/parents/dad_sheet.png`, `assets/effects/kitchen/emotes.png`
-- Fish and knife: `salmon_whole`, `red_tuna_whole`, `white_tuna_whole`, `salmon_block`, `red_tuna_block`, `white_tuna_block`, `knife`
 - Gyudon: `frying_pan_empty`, `beef_slice_raw`, `sauce_jug`, `eggshell_halves`, `bowl_empty`, `bowl_rice`
 - Serving: `sushi_geta`, `tray`
 
-The fish, gyudon and serving files all go in `assets/items/kitchen/`.
+The gyudon and serving files go in `assets/items/kitchen/`. The fish blocks, the knife and the three whole fish are all in (the whole fish are the fishing scene's pictures in `assets/items/fish/`).
 
 **Nice to have (4):** `wok`, `ui/badges`, `ui/rank_stamp`, `assets/backgrounds/feast_ending`. The game draws a stand-in without them.
 
@@ -53,13 +52,13 @@ These replace the objects the kama panel draws in code today, biggest improvemen
 | 8 | UI-KNOB | `assets/items/kitchen/ui/gas_knob.png` | The gas knob that turns with the flame | not needed |
 | 9 | UI-FINGER | `assets/items/kitchen/ui/finger_gauge.png` | The finger beside the water gauge | ✅ |
 | 10 | N-STARS | `assets/items/kitchen/ui/stars.png` | The stars after every step | not needed |
-| 11 | FI-SALMON | `assets/items/kitchen/salmon_block.png` | The salmon block on the cutting board (a black box now) | ☐ |
-| 12 | FI-RED | `assets/items/kitchen/red_tuna_block.png` | The red tuna block | ☐ |
-| 13 | FI-WHITE | `assets/items/kitchen/white_tuna_block.png` | The white tuna block | ☐ |
-| 14 | FI-KNIFE | `assets/items/kitchen/knife.png` | The knife that follows the mouse while slicing (a black box now) | ☐ |
-| 15 | FI-SALMON-WHOLE | `assets/items/kitchen/salmon_whole.png` | The whole salmon that arrives on the board (a black box now) | ☐ |
-| 16 | FI-RED-WHOLE | `assets/items/kitchen/red_tuna_whole.png` | The whole red (bluefin) tuna | ☐ |
-| 17 | FI-WHITE-WHOLE | `assets/items/kitchen/white_tuna_whole.png` | The whole white tuna (albacore) | ☐ |
+| 11 | FI-SALMON | `assets/items/kitchen/salmon_block.png` | The salmon block on the cutting board (a black box now) | ✅ |
+| 12 | FI-RED | `assets/items/kitchen/red_tuna_block.png` | The red tuna block | ✅ |
+| 13 | FI-WHITE | `assets/items/kitchen/white_tuna_block.png` | The white tuna block | ✅ |
+| 14 | FI-KNIFE | `assets/items/kitchen/knife.png` | The knife that follows the mouse while slicing (a black box now) | ✅ |
+| 15 | FI-SALMON-WHOLE | `assets/items/fish/salmon.png` | The whole salmon that arrives on the board (a black box now) | ✅ (the fishing scene's own fish picture, head to the left; no new file needed) |
+| 16 | FI-RED-WHOLE | `assets/items/fish/red_tuna.png` | The whole red (bluefin) tuna | ✅ (the fishing scene's own fish picture, head to the left; no new file needed) |
+| 17 | FI-WHITE-WHOLE | `assets/items/fish/white_tuna.png` | The whole white tuna (albacore) | ✅ (the fishing scene's own fish picture, head to the left; no new file needed) |
 | 18 | SV-GETA | `assets/items/kitchen/sushi_geta.png` | The wooden board the three nigiri are served on (a black box now) | ☐ |
 
 Everything delivered is wired in (2026-11-14). The pot stands on the burner painted in the backdrop, the lid sits on its rim, and a pointer that turns is drawn on the backdrop's painted brass knob, so UI-KNOB is not needed. The drawn stars are kept, so N-STARS is not needed either. The scoop arrived as an empty wooden scoop; the heap of rice in it is drawn in code. RT-RICE-RAW and RT-RICE-COOKED are optional: the rice inside the pot is drawn in code (raw grains under water, turning glossy white at the reveal), and those images would only replace that.
@@ -155,7 +154,7 @@ Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy
 
 **18. SV-GETA** — save as `assets/items/kitchen/sushi_geta.png` · attach `assets/items/kitchen/salmon_sushi.png` and `assets/items/kitchen/kama.png`
 ```text
-Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference images EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left, the same slightly elevated three-quarter view. Subject: an EMPTY wooden sushi serving board (a geta): a long, low, rectangular plank of pale hinoki wood with a fine straight grain, standing on two short wooden feet, its long side running left to right, about four times as long as it is deep, with a clear flat top wide enough for three nigiri side by side. Single object only, centred, filling about 85% of the canvas width, generous transparent margin. TRUE transparent alpha background. No sushi, no food, no leaves, no chopsticks, no background, no table, no cast shadow, no text, no letters, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering. A clean usable RGBA sprite, not a presentation mockup.
+Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference images EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left. Subject: an EMPTY wooden sushi serving board (a geta), seen from the FRONT and slightly from above, NOT isometric and NOT rotated: the long edges run perfectly horizontal, left to right. A long, low, rectangular plank of pale hinoki wood with a fine straight grain: the flat top surface is a wide strip taking the upper two-thirds of the picture, with the thick front edge of the plank below it and two short wooden feet underneath, near the left and right ends. About four times as wide as it is tall overall, with a clear flat top wide enough for three nigiri side by side. Single object only, centred, filling about 85% of the canvas width, generous transparent margin. TRUE transparent alpha background (a real transparent PNG, not a painted checkerboard or grey squares), no gradient, no glow, no light streaks. No sushi, no food, no leaves, no chopsticks, no table, no cast shadow, no text, no letters, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering.
 ```
 
 
@@ -275,13 +274,13 @@ Each has a full prompt under *Wanted first* (#11–17).
 
 | ID | Path | `{SUBJECT}` | Status |
 | --- | --- | --- | :-: |
-| FI-SALMON | `assets/items/kitchen/salmon_block.png` | full prompt under *Wanted first* (#11) | ☐ |
-| FI-RED | `assets/items/kitchen/red_tuna_block.png` | full prompt under *Wanted first* (#12) | ☐ |
-| FI-WHITE | `assets/items/kitchen/white_tuna_block.png` | full prompt under *Wanted first* (#13) | ☐ |
-| FI-KNIFE | `assets/items/kitchen/knife.png` | full prompt under *Wanted first* (#14) | ☐ |
-| FI-SALMON-WHOLE | `assets/items/kitchen/salmon_whole.png` | full prompt under *Wanted first* (#15) | ☐ |
-| FI-RED-WHOLE | `assets/items/kitchen/red_tuna_whole.png` | full prompt under *Wanted first* (#16) | ☐ |
-| FI-WHITE-WHOLE | `assets/items/kitchen/white_tuna_whole.png` | full prompt under *Wanted first* (#17) | ☐ |
+| FI-SALMON | `assets/items/kitchen/salmon_block.png` | full prompt under *Wanted first* (#11) | ✅ |
+| FI-RED | `assets/items/kitchen/red_tuna_block.png` | full prompt under *Wanted first* (#12) | ✅ |
+| FI-WHITE | `assets/items/kitchen/white_tuna_block.png` | full prompt under *Wanted first* (#13) | ✅ |
+| FI-KNIFE | `assets/items/kitchen/knife.png` | full prompt under *Wanted first* (#14) | ✅ |
+| FI-SALMON-WHOLE | `assets/items/fish/salmon.png` | full prompt under *Wanted first* (#15) | ✅ (uses the fishing scene's picture) |
+| FI-RED-WHOLE | `assets/items/fish/red_tuna.png` | full prompt under *Wanted first* (#16) | ✅ (uses the fishing scene's picture) |
+| FI-WHITE-WHOLE | `assets/items/fish/white_tuna.png` | full prompt under *Wanted first* (#17) | ✅ (uses the fishing scene's picture) |
 
 ### B5. Gyudon items (6)
 
@@ -368,7 +367,7 @@ The particle sheet is committed as a real asset. The depth pieces are re-cut fro
 | Characters | CH-MUM, CH-DAD, FX-EMOTES | 0 / 3 |
 | Rice tools | RT-KAMA-OPEN, RT-KAMA-LID, RT-RICE-RAW, RT-RICE-COOKED, RT-SHAMOJI, RT-UCHIWA, RT-VINEGAR, RT-OHITSU-OPEN, RT-OHITSU-LID | 6 / 6 (raw and cooked rice optional; RT-SHAMOJI not needed) |
 | Kama controls | UI-KNOB, UI-FINGER | 1 / 1 (UI-KNOB not needed) |
-| Fish | FI-SALMON, FI-RED, FI-WHITE, FI-KNIFE, FI-SALMON-WHOLE, FI-RED-WHOLE, FI-WHITE-WHOLE | 0 / 7 |
+| Fish | FI-SALMON, FI-RED, FI-WHITE, FI-KNIFE, FI-SALMON-WHOLE, FI-RED-WHOLE, FI-WHITE-WHOLE | 7 / 7 |
 | Gyudon | GY-PAN, GY-BEEF, GY-SAUCE, GY-SHELL, GY-BOWL, GY-BOWL-RICE | 0 / 6 |
 | Serving | SV-GETA, SV-TRAY | 0 / 2 |
 | Nice to have | N-SCOOP, N-JUG, N-WOK, N-STARS, N-BADGES, N-STAMP, N-ENDING | 2 / 6 (N-STARS not needed) |

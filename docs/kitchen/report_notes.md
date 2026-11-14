@@ -250,3 +250,29 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - **A press right on the edge:** 3.06 - 3.0 is 0.06000000000000005 in floating point, so a press exactly on the Perfect edge scored Great; the windows now allow a hair's breadth.
   - **The platter hidden behind the counter:** the counter is re-drawn over the player when he stands behind it, which would cover the platter too, so the platter is drawn again after it.
 - **Numbers:** six presses on the beat give 3 stars; two rings left to run out, two pressed 0.2 s off and two 0.1 s off give 1 star, and with 3-star rice and slicing the nigiri comes out at 2 stars.
+
+## Phase 10 — Stove: Gyudon (2026-11-14)
+
+- **What was built:** the gyudon stove, three steps around one frying pan. Drag three slices of beef from the plate into the pan; each browns at its own pace and is flipped with a click when its ring reaches the gold, or it chars and flips itself. The sauce jug then slides in, and pouring it gives the biggest burst of steam so far. Next an egg hovers over the pan: press Space as the needle crosses the middle and it drops in, its white setting from clear to opaque. Last, the empty bowl fills with rice; drag the pan over it, hold until the tilt reaches the gold and let go, and everything slides along an arc into the bowl, which pops into the gyudon. "Gyudon complete!" follows, and the bowl waits steaming at the pass.
+- **Techniques:**
+  - **Browning by colour multiply:** every slice is the same raw picture multiplied by a colour worked out from its doneness: white (raw) to (150, 95, 70) by 0.85, then on towards (60, 40, 35) when charred. The side facing up browns at half the rate; the flip squashes the slice flat (scale y 1 → 0 → 1 over 0.25 s) and the seared side appears at the middle of it. The sauce then multiplies everything by a darker glaze.
+  - **A doneness model per slice:** 0.22 a second. A flip in the gold zone (0.70–0.88) scores 3, at 0.55–0.70 or 0.88–0.95 it scores 2; at 1.0 the slice chars, flips itself, scores 1, puffs black smoke and fires `beef_charred`. The second side then cooks for 2 s. The step's stars are the three flips averaged.
+  - **Sound that follows the state:** the sizzle loop's volume is the share of slices still cooking; the sauce makes it surge and die back over 1.5 s.
+  - **An event spike:** the sauce hitting the pan bursts 60 steam-jet particles and 30 steam puffs, shakes the screen and fires `sauce_poured`, which the scene answers with a bloom flash.
+  - **The egg white setting:** the white is an uneven pixel blob drawn in code (a circle whose edge is wobbled by three sine waves of random phase), tinted from clear blue at alpha 120 to opaque white over 2 s while tiny bubbles rise on it. A Perfect crack keeps the yolk round; a poor one smears it.
+  - **Timing on a steady needle:** the needle crosses the bar at a constant speed, there and back in 1.1 s. Within 0.08 of the middle is Perfect, within 0.20 Great. The press is judged at the moment it happened, as with the mould's rings.
+  - **Tilt and a Bézier arc:** holding the pan over the bowl tips it from level to full over 1.6 s (0.55–0.75 scores 3; past 0.90 the sauce splashes). On release the slices and the egg fly as one group along a quadratic Bézier curve with ease-in, shrinking into the bowl, and the bowl pops into the gyudon (scale 0.6 → 1.12 → 1.0) with glints.
+  - **Pixel fire and heat haze:** the kama's cellular-automaton flame burns under the pan, and the shader's heat shimmer sits over the burner while it is lit.
+- **Effect → brief category:** transformation (beef browning and charring, the egg white setting, ingredients into the finished bowl), steam and smoke (sizzle smoke, black smoke, the sauce explosion, steam at the pass), particles (oil spits, sauce drops, shell bits, bubbles), glow (bloom flash), heat (flames, heat haze), motion (flip squash, flying shell halves, the Bézier slide, the pop), sound (a sizzle that follows the pan, the crack, oil pops).
+- **Files:**
+  - `game/locations/kitchen/stations/gyudon.py`, `stations/gyudon_rules.py` (new)
+  - `scene.py`, `layout.py`, `art.py`, `sounds.py`, `events.py` (updated)
+  - `tests/test_kitchen_steps.py`, `tools/check_kitchen.py` (phase 10 check)
+- **Screenshots:** `10_sear.png`, `10_egg.png`, `10_gyudon_done.png`, `10_map_pass.png`
+- **Problems and fixes:**
+  - **Rings that would overlap:** a ring drawn round each slice would run into its neighbours' rings, since the three slices lie close together, so each ring is a small gauge floating above its slice instead.
+  - **Bowls that would change size:** the empty bowl, the bowl of rice and the gyudon are different heights (rice and toppings stick up), so scaling them all to one height would shrink the bowl as it filled. All three are scaled to one width and stand on the same base line.
+  - **Pouring over the handle:** the pan's handle points right, so the bowl went to the left of the burner, where tipping the pan pours over its far lip.
+  - **A pendulum needle is unfair:** a swinging needle is fastest through the middle, which would leave under two frames for a Perfect, so the needle moves at a steady speed.
+  - **A late crack:** `egg_crack.wav` starts with almost half a second of silence, so the crack sounds late until the file is trimmed.
+- **Numbers:** three flips in the gold, a dead-centre crack and a 0.65 tilt give 3 stars each and a 3-star gyudon, with Sunny Side Up. One flip late (0.92), one early (0.40) and one left to char give the sear 1 star; a crack 0.5 off and a 0.95 tilt (which splashes) give 1 each; with 3-star rice the gyudon comes out at 2 stars.

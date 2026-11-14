@@ -49,10 +49,13 @@ STAND_SPOTS = {
 
 # -- serving -----------------------------------------------------------------
 PASS_ANCHOR = (1365, 455)         # the plates at the counter's right-hand end
-# Where each finished dish waits at the pass: on the clear stretch of counter
-# between the knife and the plates. The platter is drawn this wide.
-PASS_DISHES = {"nigiri": (1320, 516)}
+# Where each finished dish waits at the pass: the nigiri on the clear stretch
+# of counter between the knife and the plates, the gyudon on the clear end of
+# the counter left of the cutting board. The platter is drawn this wide, the
+# bowl this tall.
+PASS_DISHES = {"nigiri": (1320, 516), "gyudon": (1084, 650)}
 PASS_PLATTER_WIDTH = 78
+PASS_BOWL_HEIGHT = 46
 PASS_STAND = (1310, 300)
 TABLE_CENTRE = (913, 375)
 SERVE_STAND = (760, 518)          # north-west of the table, facing it

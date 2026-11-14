@@ -60,6 +60,16 @@ KITCHEN_IMAGES = {
     "red_tuna_sushi": os.path.join(KITCHEN_ITEMS_DIR, "red_tuna_sushi.png"),
     "white_tuna_sushi": os.path.join(KITCHEN_ITEMS_DIR, "white_tuna_sushi.png"),
     "sushi_geta": os.path.join(KITCHEN_ITEMS_DIR, "sushi_geta.png"),
+    # Stove close-up (gyudon): the pan, one raw slice of beef and the plate
+    # of them, the sauce jug, the cracked shell (a 2 x 1 sheet), and the bowl
+    # empty and with rice.
+    "frying_pan_empty": os.path.join(KITCHEN_ITEMS_DIR, "frying_pan_empty.png"),
+    "beef_slice_raw": os.path.join(KITCHEN_ITEMS_DIR, "beef_slice_raw.png"),
+    "beef_plate": os.path.join(KITCHEN_ITEMS_DIR, "beef_slice.png"),
+    "sauce_jug": os.path.join(KITCHEN_ITEMS_DIR, "sauce_jug.png"),
+    "eggshell_halves": os.path.join(KITCHEN_ITEMS_DIR, "eggshell_halves.png"),
+    "bowl_empty": os.path.join(KITCHEN_ITEMS_DIR, "bowl_empty.png"),
+    "bowl_rice": os.path.join(KITCHEN_ITEMS_DIR, "bowl_rice.png"),
     "icon_rice": os.path.join(str(ITEMS_DIR), "plant", "rice.png"),
     "icon_fish": os.path.join(KITCHEN_ITEMS_DIR, "salmon_slices.png"),
     "icon_beef": os.path.join(KITCHEN_ITEMS_DIR, "beef.png"),

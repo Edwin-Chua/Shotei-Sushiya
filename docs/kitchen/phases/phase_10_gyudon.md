@@ -5,6 +5,20 @@
 **Depends on:** Phases 01–09.
 **Requirement IDs:** S4-F14, S4-G01 (gyudon rows), S4-G06, S4-V03, S4-V04, S4-V06, S4-V08, S4-A04, S4-T05.
 
+> **As built (2026-11-14).**
+> - **Files.** The station is `stations/gyudon.py`; the pure models (`BeefSlice`, `Needle`, `Tilt`, `browning`, `sear_stars`) are in `stations/gyudon_rules.py`, tested in `tests/test_kitchen_steps.py`.
+> - **One pan for all three steps.** A `Pan` holds the flame, the slices, the egg and the sauce, so each step carries on from the last, as the kama's pot does.
+> - **Doneness rings.** Each slice's ring is a small gauge floating just above it rather than an ellipse round it: rings round slices lying this close together would overlap.
+> - **Browning.** Before the flip the side facing up browns at half the rate; at the middle of the flip the cooked side appears in its full `browning(doneness)` colour. The sauce then multiplies every slice by a darker glaze.
+> - **The flash.** Pouring the sauce emits a new `sauce_poured` event, and the scene answers with `post.flash(0.5, 0.3)`, the way it answers `rice_cooked`.
+> - **The needle** sweeps at a steady speed (there and back in 1.1 s) rather than swinging like a pendulum, which would rush through the middle in under two frames. A press is judged at the moment it happened, like the mould's rings. A click works as well as Space.
+> - **The bowl** sits on the worktop left of the burner, not bottom-right: the pan's handle points right, so the pan tips its food out over its left lip. The tilt only rises while the pan is held over the bowl and levels out again when it is moved off; letting go anywhere else puts the pan back on the burner. The two bowls and `gyudon.png` are drawn the same width, so the bowl stays the same size as it fills.
+> - **Charred beef.** Until Phase 12, a bubble from Dad ("*cough* ...smoky!") and `cough.wav` stand in for the parents' reaction to `beef_charred`.
+> - **Sounds.** `sizzle_burst`, `sizzle_loop`, `oil_pop`, `egg_crack` and `cough` are now in `sounds.py`. The jingle J1 waits for the audio pass (Phase 17), as it did for the nigiri.
+> - **Art.** The pan, the single raw slice, the sauce jug, the shell halves and both bowls show as black boxes until they are delivered (prompts #19–24 in `assets_needed.md`); the fried egg is drawn in code. When the pan and the jug arrive, `PAN_INSIDE`, `PAN_HANDLE`, `PAN_BOTTOM` and `JUG_SPOUT` at the top of `gyudon.py` may need measuring on them.
+> - **Inventory.** Nothing new was needed: the finished station's consume (`stove_gyudon`: beef -1, eggs -1, gyudon +1) was already in place.
+> - **The pass.** A small gyudon with a soft shadow waits on the clear end of the counter, left of the cutting board, with a thin wisp of steam.
+
 ## Read first
 
 - `docs/kitchen/README.md`

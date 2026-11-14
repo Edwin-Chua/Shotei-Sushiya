@@ -32,6 +32,7 @@ from game.locations.kitchen.stations import base as station_base
 from game.locations.kitchen.stations import kama_rules
 from game.locations.kitchen.stations.demo import ClickTargetStep, PracticeStation
 from game.locations.kitchen.stations.counter import BOARD, SLOTS, MouldStep, SliceStep
+from game.locations.kitchen.stations.gyudon import BEEF_PLATE, SPOTS, EggStep, SlideStep
 from game.locations.kitchen.stations.hangiri import SeasonStep
 from game.locations.kitchen.stations.kama import SCOOP_REST, HeatStep, RestStep
 from game.locations.kitchen import scoring
@@ -934,9 +935,150 @@ def check_phase_09(window):
           "the pass")
 
 
+def open_gyudon(window, character):
+    """A new kitchen at the dishes, with the gyudon stove open."""
+    scene = KitchenScene(seeded_state(character))
+    window.show_view(scene)
+    scene.skip_to_stage("dishes")
+    place(scene, layout.STAND_SPOTS["stove_gyudon"])
+    scene.open_station("stove_gyudon")
+    panel = scene.panel
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the sear step")
+    return scene, panel
+
+
+def click(scene, x, y):
+    scene.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    scene.on_mouse_release(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+
+
+def sear_beef(scene, step, flip_at, save_as=None):
+    """Drag the three slices into the pan and flip each one when its doneness
+    reaches its number in `flip_at` (None: leave it to char), then pour the
+    sauce. With `save_as`, a preview is kept while the slices are at
+    different stages."""
+    pan = step.pan
+    plate = step.context.at(*BEEF_PLATE)
+    for spot in SPOTS:
+        drag(scene, plate, (pan.home[0] + spot[0], pan.home[1] + spot[1]), steps=10)
+        run(scene, 0.4)
+    assert [piece.spot for piece in pan.slices] == list(SPOTS), "the slices missed their spots"
+    pending = [0, 1, 2]
+    for _ in range(round(8 / STEP)):
+        for index in list(pending):
+            piece = pan.slices[index]
+            if piece.beef.flipped:
+                pending.remove(index)       # charred: it flipped itself
+            elif flip_at[index] is not None and piece.beef.doneness >= flip_at[index]:
+                click(scene, pan.x + piece.spot[0], pan.y + piece.spot[1])
+                pending.remove(index)
+        if save_as and pan.slices[0].beef.flipped and not pan.slices[2].beef.flipped:
+            save(scene, save_as)
+            save_as = None
+        if not pending:
+            break
+        scene.on_update(STEP)
+    assert not pending, f"slices {pending} were never flipped"
+    run_until(scene, lambda: step.jug is not None and step.jug >= step.JUG_IN_SECONDS, 6.0,
+              "the sauce jug")
+    click(scene, *step.jug_place()[:2])
+    assert step.pouring is not None, "the jug did not take the click"
+    run_until(scene, lambda: step.finished, 4.0, "the sear to end")
+
+
+def crack_egg(scene, step, off, save_as=None):
+    """Press SPACE as the needle passes `off` from the middle on its way right."""
+    needle = step.needle
+    phase = (off + 1) / 4                       # on the way right, offset = 4 * phase - 1
+    turns = math.floor((step.clock - needle.start) / needle.period - phase) + 1
+    target = needle.start + (turns + phase) * needle.period
+    run_until(scene, lambda: step.clock >= target - STEP / 2, 3.0, "the needle")
+    tap(scene, arcade.key.SPACE)
+    if save_as:
+        run(scene, 0.9)                         # in the pan, the white half set
+        save(scene, save_as)
+    run_until(scene, lambda: step.finished, 5.0, "the egg to set")
+
+
+def tip_into_bowl(scene, step, tilt, save_as=None):
+    """Drag the pan by its handle over the bowl, hold until it is tipped to
+    `tilt`, and let go."""
+    run_until(scene, lambda: step.stage == step.READY, 3.0, "the bowl of rice")
+    pan = step.pan
+    start = pan.handle()
+    target_x, target_y = step.target
+    x, y = start
+    scene.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    for index in range(1, 13):
+        nx = start[0] + (target_x - pan.home[0]) * index / 12
+        ny = start[1] + (target_y - pan.home[1]) * index / 12
+        scene.on_mouse_drag(nx, ny, nx - x, ny - y, arcade.MOUSE_BUTTON_LEFT, 0)
+        x, y = nx, ny
+        scene.on_update(STEP)
+    run_until(scene, lambda: step.tilt.amount >= tilt, 3.0, "the pan to tip")
+    scene.on_mouse_release(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    if save_as:
+        run(scene, 0.95)                        # landed, and the gyudon popped in
+        save(scene, save_as)
+    run_until(scene, lambda: step.finished, 3.0, "the gyudon")
+
+
+def check_phase_10(window):
+    # A perfect visit: every flip in the gold, the egg dead centre, tipped just right.
+    scene, panel = open_gyudon(window, "female")
+    inventory = scene.state.inventory
+    beef, eggs = inventory.beef, inventory.eggs
+    charred = []
+    scene.events.subscribe(kitchen_events.BEEF_CHARRED, lambda **data: charred.append(data))
+    sear = panel.current
+    sear_beef(scene, sear, (0.79, 0.79, 0.79), save_as="10_sear.png")
+    assert sear.result.details["flips"] == [3, 3, 3] and sear.result.stars == 3, sear.result.details
+    egg = wait_for_step(scene, panel, EggStep)
+    crack_egg(scene, egg, 0.0, save_as="10_egg.png")
+    assert egg.result.stars == 3 and egg.result.details["sunny_side_up"], egg.result.details
+    assert not egg.pan.egg.broken
+    slide = wait_for_step(scene, panel, SlideStep)
+    tip_into_bowl(scene, slide, 0.65, save_as="10_gyudon_done.png")
+    assert slide.result.stars == 3 and not slide.result.details["splashed"], slide.result.details
+    assert not charred
+    run_until(scene, lambda: scene.panel is None, 6.0, "the stove to close")
+    assert scene.progress.dish_stars("gyudon") == 3
+    assert "sunny_side_up" in scoring.badges(scene.progress.results)
+    assert (inventory.beef, inventory.eggs, inventory.dish_gyudon) == (beef - 1, eggs - 1, 1)
+    run(scene, 3.0)
+    save(scene, "10_map_pass.png")
+    print("  perfect visit: sear, egg and slide 3 stars, Sunny Side Up, gyudon 3 stars")
+
+    # A sloppy visit: one flip late, one early and one left to char; the egg far
+    # off the middle; the pan tipped too far.
+    scene, panel = open_gyudon(window, "male")
+    charred = []
+    scene.events.subscribe(kitchen_events.BEEF_CHARRED, lambda **data: charred.append(data))
+    sear = panel.current
+    sear_beef(scene, sear, (0.92, 0.40, None))
+    details = sear.result.details
+    assert details["flips"] == [2, 1, 1] and details["charred"] == 1, details
+    assert sear.result.stars == 1 and len(charred) == 1
+    egg = wait_for_step(scene, panel, EggStep)
+    crack_egg(scene, egg, 0.5)
+    assert egg.result.stars == 1 and egg.pan.egg.broken, egg.result.details
+    slide = wait_for_step(scene, panel, SlideStep)
+    tip_into_bowl(scene, slide, 0.95)
+    assert slide.result.stars == 1 and slide.result.details["splashed"], slide.result.details
+    run_until(scene, lambda: scene.panel is None, 6.0, "the stove to close")
+    stars = scene.progress.dish_stars("gyudon")
+    assert stars == scoring.round_half_up((3 + 1 + 1 + 1) / 4) == 2, stars
+    print(f"  sloppy visit: flips {details['flips']} with one charred, a broken yolk, "
+          f"a splash -> gyudon {stars}")
+    print("PASS phase 10: slices brown at their own pace and char if left, the sauce bursts "
+          "into steam, the needle judges the crack, the tilt judges the slide, the gyudon "
+          "waits steaming at the pass")
+
+
 CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,
           "04": check_phase_04, "05": check_phase_05, "06": check_phase_06,
-          "07": check_phase_07, "08": check_phase_08, "09": check_phase_09}
+          "07": check_phase_07, "08": check_phase_08, "09": check_phase_09,
+          "10": check_phase_10}
 
 
 def main(argv=None):

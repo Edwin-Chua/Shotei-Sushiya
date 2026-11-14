@@ -43,6 +43,10 @@ ONE_SHOTS = {
     "knife_slice": (1.2, CLICK_SFX, 1.3, None),
     "rice_press": (1.4, CLICK_SFX, 0.8, None),
     "plate_place": (1.4, CLICK_SFX, 0.9, None),
+    "sizzle_burst": (1.4, WATER_SFX, 1.6, 0.6),     # a quiet file, so pushed up
+    "oil_pop": (1.0, CLICK_SFX, 1.5, None),
+    "egg_crack": (1.2, CLICK_SFX, 1.2, None),
+    "cough": (1.0, None, 1.0, None),
 }
 # The kitchen's own files that run longer than their moment, cut after s.
 OWN_CUTS = {
@@ -54,6 +58,7 @@ LOOPS = {
     "water_pour": (1.3, WATER_SFX),
     "boil_loop": (1.0, None),       # silent until boil_loop.wav exists
     "lid_rattle": (1.2, CLICK_SFX),
+    "sizzle_loop": (1.4, None),     # a quiet file, so pushed up
 }
 # The other scenes' tracks. Nothing stops them when a scene changes, so the
 # kitchen stops them itself on the way in.

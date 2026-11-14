@@ -47,7 +47,7 @@ EGG_BUBBLES = replace(presets.FOAM, speed=(2, 8), gravity=0, count=1, jitter=2)
 # painted into the backdrop; the beef waits on the worktop to its left (the
 # bowl takes its place later) and the sauce on the worktop to its right.
 BURNER = (0.510, 0.367)     # the middle of the painted grate
-BEEF_PLATE = (0.170, 0.370)
+BEEF_PLATE = (0.200, 0.370)
 BOWL = (0.205, 0.300)
 SAUCE_REST = (0.820, 0.400)
 PAN_LIFT = 24               # px the middle of the pan's inside sits above the grate's

@@ -12,7 +12,7 @@ import arcade
 
 # Across the top of the island and of a fish met face to face - short, so it
 # stays clear of the objective card in the island's top-left corner.
-ISLAND_TITLE = "Fishing Island"
+ISLAND_TITLE = "Momoshima Island"
 
 
 def draw_sun(x=820, y=520, radius=44):

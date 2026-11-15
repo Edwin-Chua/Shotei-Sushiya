@@ -123,10 +123,7 @@ class SettingsScene(FrontScene):
             apply(level)
 
     def toggle_display_mode(self):
-        if hasattr(self.window, "toggle_fullscreen"):
-            self.window.toggle_fullscreen()
-        else:
-            self.window.set_fullscreen(not self.window.fullscreen)
+        self.window.toggle_fullscreen()
         get_click_sound().play()
 
     def _text(self, key, text, size, color=panel.INK, **kwargs):
@@ -211,8 +208,7 @@ class SettingsScene(FrontScene):
             text.draw()
         self._draw_value(self.row_y[0], music_vol)
         self._draw_value(self.row_y[1], sound_vol)
-        self._draw_display_switch(self.row_y[2],
-                                  bool(getattr(self.window, "fullscreen", False)))
+        self._draw_display_switch(self.row_y[2], self.window.fullscreen)
         self._draw_back_button()
 
     def taken(self, chosen):
@@ -234,12 +230,12 @@ class SettingsScene(FrontScene):
         w2_left, w2_bottom, w2_right, w2_top = self.full_btn_rect
         if w1_left <= x <= w1_right and w1_bottom <= y <= w1_top:
             self.row = 2
-            if getattr(self.window, "fullscreen", False):
+            if self.window.fullscreen:
                 self.toggle_display_mode()
             return
         if w2_left <= x <= w2_right and w2_bottom <= y <= w2_top:
             self.row = 2
-            if not getattr(self.window, "fullscreen", False):
+            if not self.window.fullscreen:
                 self.toggle_display_mode()
             return
 

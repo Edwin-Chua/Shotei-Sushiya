@@ -1,20 +1,18 @@
 """The game's font and the text styles every player-facing label shares.
 
 `game_font()` loads Fredoka once (it needs a GL context, so never at import
-time) and falls back to Arcade's default face if the file is missing.
+time).
 `label()` builds an `arcade.Text` in that font; `draw_outlined()` draws text
 with a thick rounded outline for titles and banners that sit straight on
 the artwork. Developer overlays keep Arcade's default font on purpose.
 """
 
 import math
-import os
 
 import arcade
 
 from game.app.constants import GAME_FONT, GAME_FONT_NAME, SCREEN_HEIGHT, SCREEN_WIDTH
 
-FALLBACK = ("calibri", "arial")
 INK = (74, 50, 36)
 OUTLINE = (58, 36, 24)
 CREAM = (255, 248, 230)
@@ -27,16 +25,8 @@ def game_font():
     """The font name to hand Arcade, loading the file on first use."""
     global _font
     if _font is None:
-        _font = FALLBACK
-        if os.path.isfile(GAME_FONT):
-            try:
-                arcade.load_font(GAME_FONT)
-                _font = GAME_FONT_NAME
-            except Exception as error:
-                print(f"cannot load {os.path.basename(GAME_FONT)} ({error}); "
-                      "using the default font.")
-        else:
-            print(f"{GAME_FONT} not found; using the default font.")
+        arcade.load_font(GAME_FONT)
+        _font = GAME_FONT_NAME
     return _font
 
 

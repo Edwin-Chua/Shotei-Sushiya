@@ -12,7 +12,7 @@ import argparse
 import arcade
 
 from game.app.session import GameState
-from game.app.travel import ISLANDS, is_open
+from game.app.travel import ISLANDS
 from game.app.window import GameWindow
 from game.screens.sailing import SailingScene
 
@@ -24,8 +24,6 @@ def main():
                         help="island to sail from (default: home, or farming when sailing home)")
     args = parser.parse_args()
     origin = args.origin or ("farming" if args.destination == "home" else "home")
-    if not is_open(args.destination):
-        parser.error(f"{ISLANDS[args.destination].name} is not built in this checkout yet")
 
     window = GameWindow()
     state = GameState(island=origin, has_letter=True, has_map=True, has_menu=True)

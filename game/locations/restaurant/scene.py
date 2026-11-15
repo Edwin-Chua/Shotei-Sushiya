@@ -53,7 +53,7 @@ from game.app.session import GameState
 from game.shared.dialogue.voice import get_voice
 from dev.collider_editor import ColliderEditor
 from game.shared.dialogue.box import DialogueBox
-from game.app.travel import ISLANDS, enter_kitchen, is_open, travel_to, warm_kitchen, warm_up
+from game.app.travel import ISLANDS, enter_kitchen, travel_to, warm_kitchen, warm_up
 from game.shared.interaction import HoldPrompt
 from game.shared.journal.documents import (DocumentPopup, LETTER, MAP as MAP_DOC, MENU,
                                            ingredients_collected)
@@ -98,7 +98,6 @@ class Scene1RestaurantScene(GameplayScene):
               "TAB/I checklist - F1 mask - F4 edit mask - ESCAPE pause")
 
     SEA = (38, 122, 150)
-    FALLBACK_AREA = (700, 130, 1500, 740)
 
     # Where she starts: on the gravel in front of the restaurant steps
     # (Arcade coordinates, y up). Snapped onto the mask at load.
@@ -119,7 +118,6 @@ class Scene1RestaurantScene(GameplayScene):
     BOAT_SCALE = 0.75               # scale the original boat and sailor together
     DECK_OFFSET = (35 * BOAT_SCALE, 14 * BOAT_SCALE)
     DOCK_SPOT = (1245, 140)         # fully on the planks, clear of the dock edge
-    POSTMAN_HEIGHT = 100
 
     # The restaurant's front door: Hold E on the top step to go inside to the
     # kitchen (Scene 4), once the delivery is done.
@@ -166,9 +164,7 @@ class Scene1RestaurantScene(GameplayScene):
 
         # -- the player -------------------------------------------------------
         art = get_character_art(self.state.character)
-        start = spawn_at or self.START_AT
-        if self.island:
-            start = self.island.nearest_land(*start)
+        start = self.island.nearest_land(*(spawn_at or self.START_AT))
         self.character = DirectionalCharacter(art, *start)
         self.characters = arcade.SpriteList()
         self.characters.append(self.character)
@@ -184,7 +180,8 @@ class Scene1RestaurantScene(GameplayScene):
                            lines=(), texture=textures["postman"],
                            foot_width=34, foot_behind=8, foot_ahead=12,
                            interact_radius=170)
-        self.postman_mode = "away"       # away | aboard | disembark | dock | boarding
+        # away | aboard | rising | disembark | dock | boarding | sitting
+        self.postman_mode = "away"
         self.postman_timer = 0.0
         self.postman_solid = False
         self.boat_mode = "away"          # away | arriving | docked | departing
@@ -208,12 +205,10 @@ class Scene1RestaurantScene(GameplayScene):
         for sprite in (self.bow_effect, self.wake_effect, self.dock_effect):
             sprite.visible = False
             self.water_sprites.append(sprite)
-        self._next_wake = 0.0
         self._next_dock_ripple = 0.0
 
         # -- effects ----------------------------------------------------------
         self.ripples = RippleField(max_count=40)
-        self.splashes = ParticleField(max_count=120)
         self.mist = ParticleField(max_count=140)
         self.waterfall_sprites = arcade.SpriteList()
         self.waterfall_clips = []
@@ -437,10 +432,7 @@ class Scene1RestaurantScene(GameplayScene):
             return True
         if self.obstacles.blocks(x, y):
             return False
-        if self.island:
-            return self.island.is_land(x, y)
-        left, bottom, right, top = self.FALLBACK_AREA
-        return left <= x <= right and bottom <= y <= top
+        return self.island.is_land(x, y)
 
     def _can_stand(self, x, y):
         return all(self._standable(px, py) for px, py in self._foot_box(x, y))
@@ -585,12 +577,10 @@ class Scene1RestaurantScene(GameplayScene):
         """The red tint of the painted mask, built the first time it is
         wanted. It shows only the painted mask - the editor's own boxes are
         outlined on top of it."""
-        if self.island is not None and self.mask_overlay is None:
+        if self.mask_overlay is None:
             self.mask_overlay = self.island.blocked_overlay()
 
     def _toggle_mask(self):
-        if self.island is None:
-            return
         self._ensure_mask_overlay()
         self.show_mask = not self.show_mask
 
@@ -838,7 +828,6 @@ class Scene1RestaurantScene(GameplayScene):
             clip.advance(dt)
             sprite.texture = clip.texture
         self.ripples.update(dt)
-        self.splashes.update(dt)
         self.sparkles.update(dt)
         self.mist.update(dt)
         self.sunbeams.update(dt)
@@ -948,18 +937,13 @@ class Scene1RestaurantScene(GameplayScene):
     def on_draw(self):
         self.clear()
         with self.window.canvas_camera.activate():
-            if self.island:
-                self.island.draw(self.elapsed)
-            else:
-                arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT,
-                                                  self.SEA)
+            self.island.draw(self.elapsed)
             self._draw_lanterns()
             self.waterfall_sprites.draw()
             self.ripples.draw()
             self.water_sprites.draw()
             if self.boat_mode != "away":
                 self.boat_sprites.draw()
-            self.splashes.draw()
             if self.postman_mode == "aboard":
                 self._draw_player_only()
             else:

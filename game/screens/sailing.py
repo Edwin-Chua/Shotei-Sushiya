@@ -3,9 +3,11 @@
 Timeline (the dark moments add up to about 1.5 seconds):
   1. a circle closes onto the player on the island being left (0.5 s)
   2. the archipelago map fades in (0.25 s)
-  3. a little sailing boat follows a curved route from the origin island's
-     dock to the destination's, with a wake behind it, a dotted trail and
-     the boat-sailing sound; cloud shadows and seagulls drift over the sea
+  3. a little sailing boat follows a route through open water from beside
+     the origin island's dock to beside the destination's, with a wake
+     behind it, a dotted trail and the boat-sailing sound; cloud shadows and
+     seagulls drift over the sea. The route is found on the map picture
+     itself (see sea_route), so it never crosses an island
   4. the boat settles at the destination with a splash; if the island is
      still loading in the background, the boat waits there, bobbing
   5. the map fades to black (0.25 s), the destination scene opens, and a
@@ -16,24 +18,129 @@ the empty-boat row of the postman's boat sheet, and the wake and splash rows
 of the boat-water sheet. ENTER, SPACE, ESC or a click skips to the arrival.
 """
 
+import heapq
 import math
 
 import arcade
+import numpy as np
 from PIL import Image, ImageOps
 
 from game.app.constants import ARCHIPELAGO_MAP, ASSETS_DIR, CHARACTERS_DIR, SCREEN_HEIGHT, SCREEN_WIDTH
 from game.app.travel import ISLANDS, build_scene, focus, warm_up
 from game.shared.audio import create_boat_sail_sound, stop_music
 from game.shared.iris import draw_iris, ease, full_radius
-from game.shared.journal.documents import MAP_ISLANDS
 from game.shared.widgets import panel
 
-# Where each island's dock is on the map image, as fractions (y up), and a
-# bend point for each route so the boat sails around islands, not over them.
+# Where each island's dock is on the map image, as fractions (y up). The
+# boat starts and stops in the open water nearest to it.
 DOCKS = {"home": (0.555, 0.10), "farming": (0.875, 0.49), "fishing": (0.075, 0.69)}
-BENDS = {frozenset(("home", "farming")): (0.86, 0.20),
-         frozenset(("home", "fishing")): (0.30, 0.32),
-         frozenset(("fishing", "farming")): (0.50, 0.92)}
+
+# -- finding a route through the water ------------------------------------------
+SEA_CELL = 5            # map pixels per pathfinding cell (the map is 1120x550)
+SHORE_CLEARANCE = 7     # cells (35 map px) the route keeps from land where it can
+DOCK_CLEARANCE = 3      # cells off the shore where the boat starts and stops
+TRAIL_SPACING = 30      # canvas pixels between the dots of the trail
+_SEA = None
+_ROUTES = {}
+
+
+def _sea_cells():
+    """(is sea, cells to the nearest land) for the map, one entry per cell.
+    A cell counts as sea only if every pixel in it is sea blue; the pale
+    shallows round each island count as sea, the sand and art do not."""
+    global _SEA
+    if _SEA is None:
+        image = np.asarray(Image.open(ARCHIPELAGO_MAP).convert("RGB")).astype(np.int16)
+        red, green, blue = image[..., 0], image[..., 1], image[..., 2]
+        sea = (blue > red + 30) & (blue > 90) & (green > red)
+        rows, cols = sea.shape[0] // SEA_CELL, sea.shape[1] // SEA_CELL
+        sea = sea[:rows * SEA_CELL, :cols * SEA_CELL]
+        sea = sea.reshape(rows, SEA_CELL, cols, SEA_CELL).all(axis=(1, 3))
+        # Distance to land in cells, capped at SHORE_CLEARANCE, grown a ring
+        # at a time from the land.
+        distance = np.full(sea.shape, SHORE_CLEARANCE, dtype=np.int16)
+        reached = ~sea
+        for ring in range(SHORE_CLEARANCE):
+            distance[reached & (distance == SHORE_CLEARANCE)] = ring
+            grown = reached.copy()
+            grown[1:, :] |= reached[:-1, :]
+            grown[:-1, :] |= reached[1:, :]
+            grown[:, 1:] |= reached[:, :-1]
+            grown[:, :-1] |= reached[:, 1:]
+            reached = grown
+        _SEA = sea, distance
+    return _SEA
+
+
+def _nearest_open_water(cell, distance):
+    """The cell at least DOCK_CLEARANCE from land that is closest to `cell`."""
+    rows, cols = np.nonzero(distance >= DOCK_CLEARANCE)
+    index = np.argmin((rows - cell[0]) ** 2 + (cols - cell[1]) ** 2)
+    return int(rows[index]), int(cols[index])
+
+
+def _shortest_path(start, goal, distance):
+    """A* over the sea cells. A step costs more the nearer it is to land, so
+    the route keeps to open water and only hugs a coast when it must."""
+    height, width = distance.shape
+    steps = [(dr, dc, math.hypot(dr, dc)) for dr in (-1, 0, 1) for dc in (-1, 0, 1)
+             if dr or dc]
+    best = {start: 0.0}
+    came_from = {}
+    queue = [(0.0, start)]
+    while queue:
+        _, here = heapq.heappop(queue)
+        if here == goal:
+            break
+        for dr, dc, length in steps:
+            there = (here[0] + dr, here[1] + dc)
+            if not (0 <= there[0] < height and 0 <= there[1] < width):
+                continue
+            room = distance[there]
+            if room == 0:
+                continue                      # land
+            cost = best[here] + length * (1 + 6 * (SHORE_CLEARANCE - room) / SHORE_CLEARANCE)
+            if cost < best.get(there, math.inf):
+                best[there] = cost
+                came_from[there] = here
+                guess = cost + math.hypot(goal[0] - there[0], goal[1] - there[1])
+                heapq.heappush(queue, (guess, there))
+    path = [goal]
+    while path[-1] != start:
+        path.append(came_from[path[-1]])
+    return path[::-1]
+
+
+def _smooth(points, passes=4):
+    """Chaikin corner cutting: the grid's zigzags become gentle curves, ends kept."""
+    for _ in range(passes):
+        smoothed = [points[0]]
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
+            smoothed.append((0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1))
+            smoothed.append((0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1))
+        smoothed.append(points[-1])
+        points = smoothed
+    return points
+
+
+def sea_route(origin, destination):
+    """The route from beside one island's dock to beside another's, as map
+    fractions (y up), found once per pair and kept."""
+    key = (origin, destination)
+    if key not in _ROUTES:
+        _, distance = _sea_cells()
+        rows, cols = distance.shape
+
+        def cell(fraction):
+            x, y = fraction
+            return (min(rows - 1, int((1 - y) * rows)), min(cols - 1, int(x * cols)))
+
+        start = _nearest_open_water(cell(DOCKS[origin]), distance)
+        goal = _nearest_open_water(cell(DOCKS[destination]), distance)
+        path = [((c + 0.5) / cols, 1 - (r + 0.5) / rows)
+                for r, c in _shortest_path(start, goal, distance)]
+        _ROUTES[key] = _smooth(path)
+    return _ROUTES[key]
 
 MAP_SCALE = 1.7                 # the 1120x550 map drawn at 1904x935
 BOAT_HEIGHT = 112
@@ -68,7 +175,7 @@ class SailingScene(arcade.View):
         self.leaving_from = leaving_from or (SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
         # Load the destination's slow parts while the boat sails.
         self.loading = warm_up(destination)
-        self.origin = origin if origin in DOCKS else "home"
+        self.origin = origin
         self.destination = destination
         self.snapshot = snapshot
         self.t = 0.0 if snapshot is not None else SNAPSHOT_FADE
@@ -79,11 +186,11 @@ class SailingScene(arcade.View):
         width, height = self.map.width * MAP_SCALE, self.map.height * MAP_SCALE
         self.map_box = ((SCREEN_WIDTH - width) / 2, (SCREEN_HEIGHT - height) / 2, width, height)
 
-        self.start, self.bend, self.end = (self._point(DOCKS[self.origin]),
-                                           self._point(BENDS.get(frozenset((self.origin, destination)),
-                                                                 self._midpoint(origin, destination))),
-                                           self._point(DOCKS[destination]))
-        heading_right = self.end[0] >= self.start[0]
+        self.path = [self._point(f) for f in sea_route(origin, destination)]
+        self.lengths = [0.0]                  # distance along the route to each point
+        for (x0, y0), (x1, y1) in zip(self.path, self.path[1:]):
+            self.lengths.append(self.lengths[-1] + math.hypot(x1 - x0, y1 - y0))
+        heading_right = self.path[-1][0] >= self.path[0][0]
         boat_sheet = CHARACTERS_DIR / "postman" / "postman-boat-sheet.png"
         water_sheet = ASSETS_DIR / "effects" / "boat-water-sheet.png"
         # The art faces left; mirror it when sailing to the right.
@@ -99,16 +206,17 @@ class SailingScene(arcade.View):
         left, bottom, width, height = self.map_box
         return left + fraction[0] * width, bottom + fraction[1] * height
 
-    @staticmethod
-    def _midpoint(a, b):
-        (ax, ay), (bx, by) = DOCKS.get(a, (0.5, 0.5)), DOCKS.get(b, (0.5, 0.5))
-        return ((ax + bx) / 2, (ay + by) / 2)
-
     def _route(self, u):
-        """A point along the curved route, u from 0 to 1."""
-        (x0, y0), (x1, y1), (x2, y2) = self.start, self.bend, self.end
-        a, b, c = (1 - u) ** 2, 2 * (1 - u) * u, u ** 2
-        return a * x0 + b * x1 + c * x2, a * y0 + b * y1 + c * y2
+        """The point a share u (0..1) of the way along the route, by distance,
+        so the boat keeps an even pace round the bends."""
+        target = min(max(u, 0.0), 1.0) * self.lengths[-1]
+        index = min(np.searchsorted(self.lengths, target), len(self.path) - 1)
+        if index == 0:
+            return self.path[0]
+        before, after = self.lengths[index - 1], self.lengths[index]
+        share = (target - before) / (after - before) if after > before else 0.0
+        (x0, y0), (x1, y1) = self.path[index - 1], self.path[index]
+        return x0 + (x1 - x0) * share, y0 + (y1 - y0) * share
 
     def _progress(self):
         """0..1 along the route, eased in and out."""
@@ -150,12 +258,8 @@ class SailingScene(arcade.View):
     def _arrive(self):
         self.done = True
         self.sound.stop()
-        scene = self.destination_scene or build_scene(self.destination, self.state)
-        self.state.island = self.destination
-        self.window.show_view(scene)
-        centre = focus(scene) or (SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
-        if hasattr(self.window, "iris_open"):
-            self.window.iris_open(*centre, IRIS_OPEN)
+        self.window.show_view(self.destination_scene)
+        self.window.iris_open(*focus(self.destination_scene), IRIS_OPEN)
 
     def _skip(self):
         self.t = max(self.t, SNAPSHOT_FADE + MAP_FADE + SAIL + SETTLE)
@@ -195,15 +299,17 @@ class SailingScene(arcade.View):
         self._draw_clouds()
         progress = self._progress()
 
-        # Dotted trail behind the boat.
-        steps = 40
-        for i in range(1, steps):
-            u = i / steps
-            if u > progress:
-                break
-            x, y = self._route(u)
-            arcade.draw_circle_filled(x, y, 5, (255, 248, 230, 200))
-            arcade.draw_circle_filled(x, y, 3, (190, 60, 50, 220))
+        # Dotted trail behind the boat: evenly spaced, each dot with a soft
+        # dark rim so it reads over the busy sea.
+        total = self.lengths[-1]
+        sailed = progress * total
+        along = TRAIL_SPACING
+        while along < sailed - 40:            # stop short of the boat's wake
+            x, y = self._route(along / total)
+            arcade.draw_circle_filled(x, y + 2, 8, (12, 36, 48, 70))
+            arcade.draw_circle_filled(x, y, 6.5, (255, 248, 230, 235))
+            arcade.draw_circle_filled(x, y, 4, (206, 70, 56, 245))
+            along += TRAIL_SPACING
 
         x, y = self._route(progress)
         ahead = self._route(min(progress + 0.02, 1.0))

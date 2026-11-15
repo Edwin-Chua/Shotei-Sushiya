@@ -4,6 +4,7 @@ Run from the project root: python tools/check_gameplay.py
 Previews are written to generated_assets/architecture-preview/.
 """
 from pathlib import Path
+import math
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -15,16 +16,19 @@ from game.app.session import GameState
 from game.app.window import GameWindow
 from game.locations.farm.barn import BarnInteriorScene
 from game.locations.farm.scene import FarmIslandScene
-from game.locations.fishing.captain import DEAL, REQUEST, RETURNING, SPEAKER, TRADED
+from game.locations.fishing.captain import DEAL, PASSAGE, REQUEST, RETURNING, SPEAKER
 from game.locations.fishing.catching import CatchingScene
+from game.locations.fishing.ferry import ABOARD, JETTY_ON_MAP, CaptainsBoat
 from game.locations.fishing.scene import FishIslandScene
+from game.locations.kitchen.scene import KitchenScene
 from game.locations.restaurant.scene import Scene1RestaurantScene
 from game.screens.character_select import CharacterSelectScene
 from game.screens.guide import GuideScene
 from game.screens.sailing import SailingScene
 from game.screens.settings import SettingsScene
 from game.screens.title import TitleScene
-from game.shared.journal.documents import MAP, MENU
+from game.shared.audio import get_sand_step_sound, get_wood_step_sound
+from game.shared.journal.documents import MAP, MENU, DocumentPopup
 
 
 def check_pause(window, scene):
@@ -41,6 +45,8 @@ def check_pause(window, scene):
         screen = window.current_view
         assert isinstance(screen, screen_type)
         assert screen.state is scene.state and screen.return_view is scene
+        if screen_type is GuideScene:
+            check_guide_rows(screen, scene)
         screen.on_draw()
         screen.on_key_press(arcade.key.ESCAPE, 0)
         assert window.current_view is scene and scene.pause.active
@@ -51,6 +57,47 @@ def check_pause(window, scene):
     assert scene.controls.direction == (0, 0)
 
 
+def guide_rows(guide):
+    return {row[2] for _heading, rows in guide.left + guide.right for row in rows}
+
+
+def check_guide_rows(guide, scene):
+    """The Controls guide opened from a scene shows that scene's keys only:
+    the fishing rod on the fishing island alone, running wherever the hint
+    bar lists Shift, the map only where it lists M."""
+    name = type(scene).__name__
+    shown = guide_rows(guide)
+    assert ("Take out or put away the rod" in shown) == isinstance(scene, FishIslandScene), name
+    assert ("Hold to run" in shown) == ("Hold SHIFT to run" in scene.FOOTER), name
+    assert ("Open the island map" in shown) == (" M map" in scene.FOOTER), name
+    assert 0 < guide.spacing <= 1.0, (name, guide.spacing)
+
+
+def check_runs(window, scene):
+    """Shift held with the walk keys runs, in every walking scene: the scene
+    hands the shared character the shared controls' Shift. The pace itself
+    is measured on the fishing island (check_fishing_run_and_journal)."""
+    window.show_view(scene)
+    calls, walk = [], scene.character.walk
+
+    def spy(dx, dy, dt, can_stand=None, running=False):
+        calls.append((dx, dy, running))
+        return walk(dx, dy, dt, can_stand=can_stand, running=running)
+
+    scene.character.walk = spy
+    try:
+        scene.on_key_press(arcade.key.LSHIFT, 0)
+        scene.on_key_press(arcade.key.D, 0)
+        assert scene.controls.running, type(scene).__name__
+        scene.on_update(1 / 60)
+        scene.on_key_release(arcade.key.D, 0)
+        scene.on_key_release(arcade.key.LSHIFT, 0)
+    finally:
+        del scene.character.walk
+    assert any(dx and running for dx, _dy, running in calls), (type(scene).__name__, calls)
+    assert not scene.controls.running and "Hold SHIFT to run" in scene.FOOTER
+
+
 def run_until(window, scene, frames, done):
     for _ in range(frames):
         scene.on_update(1 / 60)
@@ -59,12 +106,18 @@ def run_until(window, scene, frames, done):
     raise AssertionError(f"{type(scene).__name__}: not done after {frames} frames")
 
 
+def white_tuna_swimming(island):
+    return any(fish.art.name == "white_tuna" for fish in island.fish_list)
+
+
 def check_fishing(window, island, out):
-    """Scene 2: walkable map, a fish hooked by sight, the encounter settled
-    with Catch, the catch counted in the shared inventory, then a new day."""
+    """Scene 2: walkable map, a fish hooked by sight - the white tuna, which
+    is always in the water - the encounter settled with Catch, the catch
+    counted in the shared inventory, then a new day."""
     state = island.state
     assert island.island is not None and island.island.land.mean() > 0.02
     assert island._can_stand(*island.character.feet)
+    assert "white_tuna" in [art.name for art in island.shoal]
     run_until(window, island, 30, lambda: not island.fade.busy)
     island.on_draw()
     arcade.get_image().save(out / "fishing.png")
@@ -72,30 +125,77 @@ def check_fishing(window, island, out):
     island.on_key_press(arcade.key.Q, 0)
     island.on_key_release(arcade.key.Q, 0)
     assert island.character.rod_out
+    # The first fish of the day is the white tuna the kitchen slices. Left
+    # the only one in the water, hooking it puts another one in.
     fish = island.fish_list[0]
+    assert fish.art.name == "white_tuna", fish.art.name
+    for twin in [other for other in island.fish_list
+                 if other.art is fish.art and other is not fish]:
+        island.fish_list.remove(twin)
+
+    # The line reaches CAST_REACH from the boots and no further. A fish out
+    # past that is too far to hook, and water out there too far to cast
+    # into; pointing out there takes the hook only as far as the line goes.
+    feet = island.character.feet
+    far = [point for point in (island.island.random_sea_point() for _ in range(400))
+           if math.dist(point, feet) > 2 * island.CAST_REACH]
+    fish.center_x, fish.center_y = far[0]
+    island.on_mouse_press(*far[0], arcade.MOUSE_BUTTON_LEFT, 0)
+    assert island.met is None and island.notice == island.REACH_TEXT, island.notice
+    open_water = next(point for point in far[1:] if island._fish_at(*point) is None)
+    island.notice = ""
+    island.on_mouse_press(*open_water, arcade.MOUSE_BUTTON_LEFT, 0)
+    assert island.dialogue is None and island.notice == island.REACH_TEXT, island.notice
+    island.on_mouse_motion(*open_water, 0, 0)
+    assert math.dist((island.hook_x, island.hook_y), feet) < island.CAST_REACH
+    assert island._hook_in_water()
+    # Inland nothing is in reach: the water is too far to fish at all, and
+    # the float hangs off the rod rather than the line crossing the island.
+    island.character.place_feet(1200, 500)
+    assert not island._at_the_shore() and not island._hook_in_water()
+    island.on_mouse_press(*open_water, arcade.MOUSE_BUTTON_LEFT, 0)
+    assert island.dialogue is None and island.notice == island.SHORE_TEXT, island.notice
+    island.on_mouse_motion(*island._sea_near(1200, 500), 0, 0)
+    assert not island._hook_in_water()
+    island.on_draw()
+    arcade.get_image().save(out / "fishing_out_of_reach.png")
+    island.character.place_feet(*feet)
+    # Swum within reach, the same fish can be hooked.
+    fish.center_x, fish.center_y = island._sea_near(*feet)
+    assert island._reaches(fish.center_x, fish.center_y)
+
     mythical = fish.mythical
     before = (state.inventory.sushi_fish, state.inventory.mythical_fish)
     island.on_mouse_press(fish.center_x, fish.center_y, arcade.MOUSE_BUTTON_LEFT, 0)
     assert island.met is fish.art
+    assert fish not in island.fish_list and white_tuna_swimming(island)
     run_until(window, island, 120, lambda: window.current_view is not island)
 
     catching = window.current_view
     assert isinstance(catching, CatchingScene) and catching.state is state
     run_until(window, catching, 60, lambda: not catching.fade.busy)
+    assert catching.dialogue.text.endswith("white tuna appeared!"), catching.dialogue.text
     catching.dialogue.skip()
     catching.on_draw()
     arcade.get_image().save(out / "catching.png")
     check_pause(window, catching)
     assert catching.dialogue.options == [catching.CATCH_ANSWER, catching.RUN_ANSWER]
+    # Catch swings the net; whether it holds is a roll. Pinned here, since
+    # this checks the flow - check_net_misses() takes the other branch.
+    catching.chance = 1.0
     catching.dialogue.picked = 0
     catching.on_key_press(arcade.key.ENTER, 0)
-    assert catching.settled
+    assert catching.swing_for > 0 and catching.dialogue is None
+    run_until(window, catching, 90, lambda: catching.settled)
+    assert catching.netted and catching.tries_left == catching.MAX_TRIES - 1
     catching.dialogue.skip()
     catching.on_key_press(arcade.key.ENTER, 0)
     run_until(window, catching, 60, lambda: window.current_view is island)
 
     after = (state.inventory.sushi_fish, state.inventory.mythical_fish)
     assert after == (before[0] + (not mythical), before[1] + mythical), (before, after)
+    # A white tuna landed counts towards the kitchen's white tuna as well.
+    assert state.inventory.white_tuna == (0 if mythical else 1), state.inventory.white_tuna
     assert island.caught_today == 1 and island.met is None
     island.on_key_press(arcade.key.ENTER, 0)
     tomorrow = window.current_view
@@ -103,21 +203,158 @@ def check_fishing(window, island, out):
     assert tomorrow.state is state and state.day == 2
 
 
+def check_net_misses(window, island):
+    """Every swing missing: the player is asked again each time - never told
+    how many tries are left - and after the last the fish gets away with
+    nothing added to the inventory."""
+    state = island.state
+    before = (state.inventory.sushi_fish, state.inventory.mythical_fish)
+    window.show_view(island)
+    island._meet(island.shoal[0], False)
+    run_until(window, island, 120, lambda: window.current_view is not island)
+    catching = window.current_view
+    assert isinstance(catching, CatchingScene)
+    run_until(window, catching, 60, lambda: not catching.fade.busy)
+    catching.chance = 0.0
+    for left in range(catching.MAX_TRIES - 1, -1, -1):
+        catching.dialogue.skip()
+        catching.dialogue.picked = 0
+        catching.on_key_press(arcade.key.ENTER, 0)
+        run_until(window, catching, 90,
+                  lambda: catching.swing_for == 0 and catching.dialogue is not None)
+        assert catching.tries_left == left
+        if left:
+            assert catching.dialogue.options
+            assert catching.dialogue.text == (f"Missed! The {catching.called} "
+                                              "slipped out of the net."), catching.dialogue.text
+    assert catching.fleeing and catching.settled and not catching.dialogue.options
+    run_until(window, catching, 240, lambda: window.current_view is island)
+    assert (state.inventory.sushi_fish, state.inventory.mythical_fish) == before
+
+
+def check_fishing_run_and_journal(window, island, out):
+    """Shift held with WASD runs (the shared controls and character), legs
+    and all, RUN_FACTOR times a walk;
+    steps on the beach are sand and on the jetty's boards wood; Tab and M
+    open the checklist and the map (one that does not sail), which hold the
+    player still until ESCAPE closes them."""
+    state = island.state
+    window.show_view(island)
+    run_until(window, island, 30, lambda: not island.fade.busy)
+    character = island.character
+    wood, sand = get_wood_step_sound(), get_sand_step_sound()
+    # The pier and the jetty are boards; the beach past the pier's end is
+    # sand, and a few steps along it play its clip for real - from part-way
+    # in, SAND_STEP_START, which must not cost the sound.
+    assert island._on_planks(*island.island.START)
+    beach = (island.island.START[0] + 280, island.island.START[1])
+    assert island._can_stand(*beach) and not island._on_planks(*beach)
+    character.place_feet(*beach)
+    assert island._footstep_sound() is sand
+    sand_steps, play_sand = [], sand.play
+    sand.play = lambda stop_after=None: (sand_steps.append(stop_after), play_sand(stop_after))
+    island.on_key_press(arcade.key.D, 0)
+    for _ in range(20):
+        island.on_update(1 / 60)
+    island.on_key_release(arcade.key.D, 0)
+    del sand.play
+    assert sand_steps and not sand.silent, "no sand footsteps on the beach"
+    # Out along the jetty, where there is room to run before the captain.
+    character.place_feet(1420, island.captain.feet[1] + 18)
+    assert island._footstep_sound() is wood
+    steps = []
+    wood.play = lambda stop_after=None: steps.append(stop_after)  # heard, not played
+    island.on_key_press(arcade.key.D, 0)
+    for _ in range(3):              # turned round to face along it first
+        island.on_update(1 / 60)
+
+    def stride(frames=10):
+        x, phase = character.base_x, character.bob_phase
+        for _ in range(frames):
+            island.on_update(1 / 60)
+        return character.base_x - x, character.bob_phase - phase
+
+    walked, walk_bob = stride()
+    island.on_key_press(arcade.key.LSHIFT, 0)
+    assert island.controls.running
+    ran, run_bob = stride()
+    island.on_key_release(arcade.key.LSHIFT, 0)
+    assert not island.controls.running
+    island.on_key_release(arcade.key.D, 0)
+    del wood.play
+    assert walked > 0 and abs(ran / walked - character.RUN_FACTOR) < 0.05, (walked, ran)
+    assert abs(run_bob / walk_bob - character.RUN_FACTOR) < 0.05, (walk_bob, run_bob)
+    assert steps and island._on_planks(*character.feet), "no footsteps on the boards"
+
+    assert state.has_menu and state.has_map
+    island.on_key_press(arcade.key.TAB, 0)
+    island.on_key_release(arcade.key.TAB, 0)
+    assert island.journal.active and island.journal.document.kind == MENU
+    x = character.base_x
+    island.on_key_press(arcade.key.D, 0)
+    for _ in range(120):            # unfolded, and up long enough to read
+        island.on_update(1 / 60)
+    island.on_key_release(arcade.key.D, 0)
+    assert character.base_x == x, "walked while the checklist was open"
+    island.on_draw()
+    arcade.get_image().save(out / "fishing_checklist.png")
+    island.on_key_press(arcade.key.ESCAPE, 0)
+    assert not island.journal.active and not island.pause.active
+    island.on_key_press(arcade.key.M, 0)
+    assert island.journal.active and island.journal.document.kind == MAP
+    assert not island.journal.document.travel
+    island.on_key_press(arcade.key.ESCAPE, 0)
+    assert not island.journal.active and not island.pause.active
+
+
+def check_fishing_dev_keys(window, island):
+    """F1-F6 on the fishing island: each does its job and draws."""
+    window.show_view(island)
+    shoal = len(island.fish_list)
+    island.on_key_press(arcade.key.F2, 0)
+    assert len(island.fish_list) == shoal + 1 and island.fish_list[-1].mythical
+    for key in (arcade.key.F1, arcade.key.F3, arcade.key.F5, arcade.key.F6):
+        island.on_key_press(key, 0)
+    assert island.show_mask and island.show_footprints and island.show_objects
+    assert not island.effects_on
+    island.on_key_press(arcade.key.F4, 0)
+    assert island.editor.active
+    island.on_update(1 / 60)
+    island.on_draw()
+    island.on_key_press(arcade.key.F4, 0)
+    assert not island.editor.active
+    island.on_draw()
+
+
 def check_captain(window, island, out):
-    """Scene 2's Captain Hook: the jetty walks out to him, holding E by him
-    gives his request, a Mythical Fish landed afterwards sends the player
-    back to him, and handing it over trades it for the boat ticket."""
+    """Scene 2's Captain Hook: the jetty walks out to him (and he turns to
+    look), holding E by him gives his request, a Mythical Fish landed
+    afterwards sends the player back to him, handing it over trades it for
+    the boat ticket, and after that his chart sails the player to the farm
+    in his boat, once the two of them have walked down the gangplank into
+    it. The objective card follows along, changing only once each line is
+    read."""
     state = island.state
     state.inventory.mythical_fish = 0
     window.show_view(island)
+
+    def objective(starts):
+        island.on_update(1 / 60)
+        text = island.objective.text
+        assert text == island._objective() and text.startswith(starts), text
+
+    objective("Talk to Captain Hook")
     captain = island.captain
+    # Nobody near: he faces out from the jetty.
+    assert captain.sprite.texture is island.captain_looks["south"]
     x, y = captain.feet
     assert not island._can_stand(x, y), "the captain's boots are walkable"
-    # Out along the jetty from its west end, up to him.
+    # Out along the jetty from its west end, up to him - and he turns to look.
     island.character.place_feet(1420, y + 18)
     island.on_key_press(arcade.key.D, 0)
     run_until(window, island, 400, lambda: captain.in_range(*island.character.feet))
     island.on_key_release(arcade.key.D, 0)
+    assert captain.sprite.texture is island.captain_looks["west"]
 
     def hold_e():
         # A few frames with E up first, as there always are between two
@@ -134,28 +371,102 @@ def check_captain(window, island, out):
         island.dialogue.skip()
         island.on_key_press(arcade.key.ENTER, 0)
 
+    def click_on(text):
+        # A left click anywhere goes the way ENTER does: the first shows the
+        # rest of a line still arriving, the next moves on.
+        assert island.dialogue is not None and island.dialogue.text == text, text
+        assert not island.dialogue.finished
+        island.on_mouse_press(300, 900, arcade.MOUSE_BUTTON_LEFT, 0)
+        assert island.dialogue.text == text and island.dialogue.finished, text
+        island.on_mouse_press(300, 900, arcade.MOUSE_BUTTON_LEFT, 0)
+
     hold_e()
     assert island.dialogue.speaker == SPEAKER
     island.dialogue.skip()
     island.on_draw()
     arcade.get_image().save(out / "captain.png")
-    for line in REQUEST:
-        read_on(line)
+    # The card holds the old objective until the request has been read.
+    assert island.objective.text.startswith("Talk to Captain Hook")
+    read_on(REQUEST[0])
+    click_on(REQUEST[1])          # the last line: the click ends the conversation
     assert island.dialogue is None and state.captain_met and not state.inventory.boat_ticket
+    objective("Catch a shimmering Mythical Fish")
 
     island.met, island.met_mythical = island.shoal[0], True
     island.came_back(True)
     assert window.current_view is island and state.inventory.mythical_fish == 1
-    read_on(RETURNING)
+    click_on(RETURNING)
+    assert island.dialogue is None
+    objective("Bring the Mythical Fish")
 
     hold_e()
-    assert island.showing_catch
+    assert island.character.held == "catch" and island.held_mythical
     read_on(DEAL)
     assert state.inventory.boat_ticket and state.captain_unlocked
     assert state.inventory.mythical_fish == 0 and island.popup.active
     run_until(window, island, 240, lambda: not island.popup.active)
+    # Then the three fish the kitchen slices, named until each is caught.
+    inventory = state.inventory
+    inventory.salmon = inventory.red_tuna = inventory.white_tuna = 0
+    objective("Catch a salmon, a red tuna and a white tuna for the sushi")
+    island.on_draw()
+    arcade.get_image().save(out / "fishing_objective.png")
+    # The checklist keeps the traded fish's quest ticked.
+    assert DocumentPopup(MENU, state)._quest_done()
+    inventory.add_fish("white_tuna")
+    objective("Catch a salmon and a red tuna for the sushi")
+    inventory.add_fish("tuna")                 # the sheet's tuna is the red tuna
+    objective("Catch a salmon for the sushi")
+    inventory.add_fish("salmon")
+    objective("Ask Captain Hook to sail you")
+
+    # The ticket is passage: his chart - the travel map - opens on his line,
+    # the farm is picked off it, and his own boat sails there.
     hold_e()
-    read_on(TRADED)
+    read_on(PASSAGE)
+    chart = island.journal.document
+    assert island.journal.active and chart is not None and chart.travel
+    for _ in range(40):
+        island.on_update(1 / 30)
+    x, y, _, _ = chart._island_box("farming")
+    island.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    assert island.journal.confirm is not None
+    island.journal.confirm.picked = 0
+    island.character.carry_rod(True)
+    island.on_key_press(arcade.key.ENTER, 0)
+    # "Set sail": first the two of them walk down the gangplank into his
+    # boat, the rod put away, and nothing the keys or the mouse do counts.
+    boarding = island.boarding
+    assert window.current_view is island and boarding is not None
+    assert not island.journal.active and not island.journal.travel
+    assert not island.character.rod_out
+    first = boarding.order[0]
+    run_until(window, island, 240, lambda: len(boarding.paths[first]) < 3)
+    island.on_key_press(arcade.key.W, 0)
+    assert island.controls.direction == (0, 0)
+    island.on_key_release(arcade.key.W, 0)
+    island.on_mouse_press(300, 900, arcade.MOUSE_BUTTON_LEFT, 0)
+    assert island.dialogue is None and not island.journal.active
+    island.on_draw()
+    arcade.get_image().save(out / "captain_boarding.png")
+    run_until(window, island, 600, lambda: window.current_view is not island)
+    assert boarding.aboard and boarding.sailed
+    for who, feet in (("player", island.character.feet), ("captain", island.captain.feet)):
+        assert math.dist(feet, ABOARD[who]) < 1, (who, feet)
+    assert island._on_planks(*island.character.feet)    # the boat's deck is wood
+    sailing = window.current_view
+    assert isinstance(sailing, CaptainsBoat) and sailing.destination == "farming"
+    assert len(sailing.boat) == 4 and sailing.boat[0].height == 112
+    assert sailing.start == sailing._point(JETTY_ON_MAP)    # from his jetty
+    while sailing._progress() < 0.5:
+        sailing.on_update(1 / 30)
+    sailing.on_draw()
+    arcade.get_image().save(out / "captain_sailing.png")
+    if sailing.loading is not None:
+        sailing.loading.join(timeout=60)     # the farm loads while he sails
+    sailing.on_key_press(arcade.key.ENTER, 0)
+    run_until(window, sailing, 120, lambda: window.current_view is not sailing)
+    assert isinstance(window.current_view, FarmIslandScene) and state.island == "farming"
 
 
 def main():
@@ -164,6 +475,10 @@ def main():
         out = Path(GENERATED_DIR) / "architecture-preview"
         out.mkdir(parents=True, exist_ok=True)
         state = GameState()
+        # From the title screen the Controls guide lists every control.
+        everything = guide_rows(GuideScene(state))
+        assert {"Take out or put away the rod", "Hold to run", "Open the island map",
+                "Back out of a question"} <= everything, everything
         title = TitleScene(state)
         window.show_view(title)
         title.taken(title.START)
@@ -185,6 +500,7 @@ def main():
             assert restaurant.document is None and not restaurant.pause.active
         restaurant.on_draw()
         arcade.get_image().save(out / "restaurant.png")
+        check_runs(window, restaurant)
         # The dock opens the map in travel mode; choosing Momoshima asks to
         # set sail, and the sailing cutscene lands the player on the island.
         restaurant._travel()
@@ -207,11 +523,15 @@ def main():
         assert state.island == "fishing"
         check_pause(window, fishing)
         check_fishing(window, fishing, out)
+        check_net_misses(window, FishIslandScene(state))
+        check_fishing_run_and_journal(window, FishIslandScene(state), out)
         check_captain(window, FishIslandScene(state), out)
+        check_fishing_dev_keys(window, FishIslandScene(state))
 
         state.inventory.eggs = 2
         farm = FarmIslandScene(state)
         check_pause(window, farm)
+        check_runs(window, farm)
         farm.on_update(1 / 60)
         farm.on_draw()
         arcade.get_image().save(out / "farm.png")
@@ -221,22 +541,34 @@ def main():
         barn = window.current_view
         assert isinstance(barn, BarnInteriorScene) and barn.state is state
         check_pause(window, barn)
+        check_runs(window, barn)
         barn.on_draw()
         barn._leave()
         doorway = window.current_view
         run_until(window, doorway, 120, lambda: isinstance(window.current_view, FarmIslandScene))
         assert isinstance(window.current_view, FarmIslandScene)
         assert window.current_view.state is state and state.inventory.eggs == 2
-
         returned_farm = window.current_view
+
+        # A state of its own: building the kitchen tops up its pantry.
+        kitchen = KitchenScene(GameState())
+        check_pause(window, kitchen)
+        check_runs(window, kitchen)
+        window.show_view(returned_farm)
+
         returned_farm.on_key_press(arcade.key.ESCAPE, 0)
         assert returned_farm.pause.active
         returned_farm.pause._handle_choice(returned_farm.pause.QUIT)
         assert isinstance(window.current_view, TitleScene)
         assert window.current_view.state is state
         print("PASS: title/character/restaurant, modal Escape, pause/settings/guide return, "
-              "documents, fishing island/encounter/inventory/new day, Captain Hook's trade, "
-              "farm/barn, quit to title, "
+              "documents, fishing island/white tuna/encounter/inventory/new day, net misses "
+              "and getaway, fishing run/sand and wood steps/checklist/map, Captain Hook's "
+              "trade (clicked through), the walk aboard and his boat to the farm, the "
+              "objective card, "
+              "fishing F1-F6, "
+              "farm/barn, Shift runs in restaurant/fishing/farm/barn/kitchen, "
+              "the Controls guide per scene, quit to title, "
               "shared state, rendering")
     finally:
         window.close()

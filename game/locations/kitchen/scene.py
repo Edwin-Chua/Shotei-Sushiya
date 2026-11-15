@@ -54,7 +54,8 @@ PASS_STEAM = replace(presets.STEAM, speed=(12, 28), jitter=5, opacity=0.45)
 class KitchenScene(GameplayScene):
     """Scene 4: the restaurant kitchen on the evening of the family dinner."""
 
-    FOOTER = ("WASD walk - Hold E use station - TAB checklist - SPACE hop - F1 floor mask - "
+    FOOTER = ("WASD walk - Hold SHIFT to run - Hold E use station - TAB checklist - "
+              "SPACE hop - F1 floor mask - "
               "F4 edit props - F5 effects - F6 shaders - F7/F8 demo keys - ESCAPE pause")
 
     # Behind the letterboxed canvas, and the whole floor if the picture is
@@ -701,7 +702,8 @@ class KitchenScene(GameplayScene):
             feet_x, feet_y = self.character.feet
             self.carrying.update(dt, self.fx, feet_x, feet_y + self.character.height)
         dx, dy = self.controls.direction
-        self.character.walk(dx, dy, dt, can_stand=self.can_stand)
+        self.character.walk(dx, dy, dt, can_stand=self.can_stand,
+                            running=self.controls.running)
         self.character.update_animation(dt)
         self._update_station_prompts(dt)
         self._emit_station_motes(dt)

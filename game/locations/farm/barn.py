@@ -102,8 +102,8 @@ class BarnCow(WanderingAnimal):
 class BarnInteriorScene(GameplayScene):
     """One room: the inside of the barn."""
 
-    FOOTER = ("WASD walk - Hold E at the doors to leave - M map - TAB/I checklist - "
-              "ESCAPE pause")
+    FOOTER = ("WASD walk - Hold SHIFT to run - Hold E at the doors to leave - M map - "
+              "TAB/I checklist - ESCAPE pause")
 
     FLOOR = (58, 44, 30)      # shown if the background art is missing
 
@@ -600,7 +600,8 @@ class BarnInteriorScene(GameplayScene):
             return
         self.controls.update(dt)
         dx, dy = self.controls.direction
-        self.character.walk(dx, dy, dt, can_stand=self._can_stand)
+        self.character.walk(dx, dy, dt, can_stand=self._can_stand,
+                            running=self.controls.running)
         self.character.update_animation(dt)
         # React to this frame's movement, the same order FarmIslandScene
         # already updates its own dependents in after moving the character.

@@ -21,12 +21,14 @@ class DirectionalCharacter(arcade.Sprite):
     """A character drawn from an 8-way pose set. It turns to whichever
     rotation best matches where it is walking or looking, changes stance for
     what it is doing - stood about empty-handed, standing with the rod out,
-    walking, in the air mid-hop - and bobs so no stance feels frozen.
+    walking (or running, Shift held), in the air mid-hop - and bobs so no
+    stance feels frozen.
 
     base_x/base_y are where he actually stands; center_x/center_y are that
     plus the bob, so the bob never accumulates into his real position."""
 
     WALK_SPEED = 165     # pixels per second
+    RUN_FACTOR = 1.8     # running (Shift held): this many times the walking pace
     IDLE_BOB = 2.5       # slow breathing while standing still
     STEP_BOB = 5.0       # bouncier lilt while walking
     HOP_TIME = 0.55      # seconds from leaving the ground to landing
@@ -39,9 +41,14 @@ class DirectionalCharacter(arcade.Sprite):
         self.held_timer = self.held_length = 0.0
         self.rod_out = False      # whether the player has asked for the rod
         self.is_walking = False
+        self.pace = 1.0           # 1 walking, RUN_FACTOR running: the legs keep time
         self.step = 0             # which drawing of the current pose is showing
         self.dust = ParticleField(max_count=24)   # footstep dust behind the boots
         self._dust_timer = 0.0
+        # What a footfall sounds like: None for the shared grass footsteps,
+        # or a function a scene with other ground sets, handing back the
+        # sound for wherever his boots are (the fishing island's boards).
+        self.footstep = None
         super().__init__(self.current.texture(0), center_x=x, center_y=y)
         self.base_x, self.base_y = x, y
         self.bob_phase = random.uniform(0, math.tau)
@@ -115,10 +122,18 @@ class DirectionalCharacter(arcade.Sprite):
             self.dust.clear()       # a teleport leaves no trail behind
 
     # -- moving ---------------------------------------------------------------
-    def walk(self, dx, dy, dt, can_stand=None):
+    def walk(self, dx, dy, dt, can_stand=None, running=False):
         """Move along an input vector, turning to face where he is going.
         `can_stand(x, y)` says whether his boots may land on a spot.
-        Returns True if he actually moved this frame."""
+        Returns True if he actually moved this frame.
+
+        `running` (Shift held, PlayerControls.running) goes RUN_FACTOR times
+        the pace. Handing the step a longer slice of time is all a run is:
+        the step, the footfalls and the dust behind the boots all count off
+        that slice, so they quicken together - and update_animation() turns
+        the legs over faster to match."""
+        self.pace = self.RUN_FACTOR if running else 1.0
+        dt *= self.pace
         self._footstep_wait = max(0.0, getattr(self, '_footstep_wait', 0.0) - dt)
         self.is_walking = not (dx == 0 and dy == 0)
         if not self.is_walking:
@@ -138,7 +153,8 @@ class DirectionalCharacter(arcade.Sprite):
                     self._emit_dust(dx, dy, dt)
                     if self._footstep_wait <= 0:
                         from game.shared.audio import get_footstep_sound
-                        get_footstep_sound().play(stop_after=0.24)
+                        step = self.footstep() if self.footstep else get_footstep_sound()
+                        step.play(stop_after=0.24)
                         self._footstep_wait = math.pi / 11.0
                 return True
         self._footstep_wait = 0.0
@@ -182,7 +198,8 @@ class DirectionalCharacter(arcade.Sprite):
                 self.held = None
 
         if self.is_walking:
-            self.bob_phase += dt * 11.0
+            # Quicker running, so the legs keep up with the ground covered.
+            self.bob_phase += dt * 11.0 * self.pace
             lift = abs(math.sin(self.bob_phase)) * self.STEP_BOB
         else:
             self.bob_phase += dt * 2.4

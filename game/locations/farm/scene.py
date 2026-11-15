@@ -148,7 +148,7 @@ from game.shared.widgets.menu import (
 class FarmIslandScene(GameplayScene):
     """Momoshima's neighbour: the farming island, walked end to end."""
 
-    FOOTER = ("WASD walk - Hold E at the barn/nest/plot - SPACE hop - Q rod - "
+    FOOTER = ("WASD walk - Hold SHIFT to run - Hold E at the barn/nest/plot - SPACE hop - "
               "M map - TAB/I checklist - "
               "F1 mask - F3 colliders - F4 edit - F6 objects - ESCAPE pause")
 
@@ -1003,7 +1003,8 @@ class FarmIslandScene(GameplayScene):
         # than skipping the call outright, so he settles onto his idle stance
         # rather than being left mid-stride, just as during a conversation.
         dx, dy = (0, 0) if self.collection_popup.active else self.controls.direction
-        self.character.walk(dx, dy, dt, can_stand=self._can_stand)
+        self.character.walk(dx, dy, dt, can_stand=self._can_stand,
+                            running=self.controls.running)
         self.character.update_animation(dt)
 
         # The flock pecks about. Updated after the player has moved, so a bird

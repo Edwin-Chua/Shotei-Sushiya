@@ -13,7 +13,11 @@ from game.locations.fishing.scene import FishIslandScene
 
 def main():
     window = GameWindow()
-    window.show_view(FishIslandScene(GameState()))
+    # As if the player had sailed here: on the fishing island, with the
+    # letter, map and checklist from Scene 1, so M and Tab/I work and the
+    # map's pin is on Momoshima.
+    state = GameState(island="fishing", has_letter=True, has_map=True, has_menu=True)
+    window.show_view(FishIslandScene(state))
     arcade.run()
 
 

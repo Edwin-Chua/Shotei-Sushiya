@@ -175,7 +175,12 @@ class FishIslandScene(GameplayScene):
     # slices a salmon, a red tuna and a white tuna, Captain Hook wants a
     # mythical one, and the fish storage records every kind, so none of them
     # may run out.
-    SHOAL_SIZE = 16
+    SHOAL_SIZE = 24
+    # The three the sushi needs turn up more often than the rest: each of
+    # these is this many times as likely as any other kind to be the next
+    # fish put into the water (see _next_fish and _pick_art).
+    WANTED_KINDS = ("salmon", "tuna", "white_tuna")
+    WANTED_WEIGHT = 4
     CATCH_POSE_SECONDS = 1.5     # how long the catch is held up for
     # How close a click has to be to hook a fish. The prototype's 30 window
     # pixels, in canvas pixels: the 1280x720 window shows the canvas at 2/3.
@@ -448,7 +453,13 @@ class FishIslandScene(GameplayScene):
         missing = [art for art in self.shoal if art.name not in swimming]
         if missing:
             return random.choice(missing), False
-        return random.choice(self.shoal), random.random() < MYTHICAL_CHANCE
+        return self._pick_art(), random.random() < MYTHICAL_CHANCE
+
+    def _pick_art(self):
+        """Any kind at random, the ones the sushi needs favoured."""
+        weights = [self.WANTED_WEIGHT if art.name in self.WANTED_KINDS else 1
+                   for art in self.shoal]
+        return random.choices(self.shoal, weights=weights)[0]
 
     # -- the arcade view ------------------------------------------------------
     def on_show_view(self):

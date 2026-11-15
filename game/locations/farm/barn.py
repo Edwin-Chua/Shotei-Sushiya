@@ -77,18 +77,45 @@ class BarnInteriorScene(GameplayScene):
     # both counts so the walls still read as solid at the floor's edges.
     WALK_AREA = (330, 100, 1590, 640)
 
+    # WALK_AREA's own left/right edges, re-checked against the current
+    # inside_barn.png: the back wall's top corners angle inward (the room is
+    # drawn as an octagon, matching the exterior roofline), and that angle
+    # turns out not to pinch back out again lower down either - sampling the
+    # stretched art at x 330-430 and x 1490-1590 reads as grass or painted
+    # wall for WALK_AREA's whole height, not just a sliver at the very top
+    # corners, so these two cuts span WALK_AREA[1]-WALK_AREA[3] rather than a
+    # small triangle at the top alone.
+    LEFT_WALL_CUT = (WALK_AREA[0], WALK_AREA[1], 430, WALK_AREA[3])
+    RIGHT_WALL_CUT = (1490, WALK_AREA[1], WALK_AREA[2], WALK_AREA[3])
+
+    # The two fenced hay stalls flanking the centre aisle (see WALK_AREA's
+    # own comment above) - each rectangle covers one stall's fenced-off floor
+    # (the fence rail, its post/gate, and the hay pile behind it), measured
+    # the same way WALK_AREA was: stretch inside_barn.png to the full
+    # 1920x1080 canvas and read the fence/hay pixels back. Nothing previously
+    # stopped the boots walking straight through the open gate graphic and
+    # into either pile of hay, so these are excluded from WALK_AREA like the
+    # Barn Keeper's own footprint already is.
+    LEFT_STALL = (410, 410, 790, 640)
+    RIGHT_STALL = (1130, 410, 1510, 640)
+
     # The doorway home, at the south wall - the same edge the player walks in
     # through, so leaving retraces the way in. The new double doors are still
     # centred on SCREEN_WIDTH / 2 and a similar width to the old art's, so this
     # keeps the same relative-to-WALK_AREA formula rather than hard-coding a
     # new rectangle; sized like FarmIslandScene's own BARN_DOOR_ZONE so the
-    # "Hold E" gesture feels identical on both sides.
-    EXIT_ZONE = (SCREEN_WIDTH / 2 - 120, WALK_AREA[1] - 20,
-                 SCREEN_WIDTH / 2 + 120, WALK_AREA[1] + 60)
+    # "Hold E" gesture feels identical on both sides. Based on DOOR_THRESHOLD
+    # rather than WALK_AREA[1] directly so it sits a bit further into the
+    # room than the bare floor edge - nudged up off of it so the player
+    # doesn't appear to be standing right in the doorway's own threshold.
+    DOOR_THRESHOLD = WALK_AREA[1] + 40
+
+    EXIT_ZONE = (SCREEN_WIDTH / 2 - 120, DOOR_THRESHOLD - 20,
+                 SCREEN_WIDTH / 2 + 120, DOOR_THRESHOLD + 60)
 
     # Just inside the doorway, facing out - where the player appears on
     # entry, and where he is stood back at when leaving is decided.
-    ENTRY_AT = (SCREEN_WIDTH / 2, WALK_AREA[1] + 40)
+    ENTRY_AT = (SCREEN_WIDTH / 2, DOOR_THRESHOLD + 40)
 
     # Where he stands: on the open aisle floor directly below the back wall's
     # centre window, between the two stalls rather than inside either one.
@@ -107,9 +134,9 @@ class BarnInteriorScene(GameplayScene):
     # barrel+pitchfork (both well to the sides, against the wall above the
     # floor line) and both stalls' fences (their nearest posts are roughly
     # 120px further out on either side at this depth) by a comfortable
-    # margin, and clears ENTRY_AT (960, 140) and EXIT_ZONE (centred on y 100)
-    # by 380 Arcade-space px on the y axis alone - well past the ~150px
-    # margin his original spot kept.
+    # margin, and clears ENTRY_AT (960, 180) and EXIT_ZONE (centred on y 140)
+    # by a wide margin on the y axis alone - well past the ~150px margin his
+    # original spot kept.
     # This is the only Barn-Keeper-related constant BarnInteriorScene itself
     # declares: his interaction radius (TALK_RADIUS) is a property of the
     # character, not the room, so it lives in barn_keeper.py next to his
@@ -192,11 +219,20 @@ class BarnInteriorScene(GameplayScene):
         get_click_sound().load()
 
     # -- where the boots may go ------------------------------------------------
+    @staticmethod
+    def _inside(rect, x, y):
+        left, bottom, right, top = rect
+        return left <= x <= right and bottom <= y <= top
+
     def _can_stand(self, x, y):
         if self.barn_keeper.blocks(x, y):
             return False
-        left, bottom, right, top = self.WALK_AREA
-        return left <= x <= right and bottom <= y <= top
+        if (self._inside(self.LEFT_STALL, x, y)
+                or self._inside(self.RIGHT_STALL, x, y)
+                or self._inside(self.LEFT_WALL_CUT, x, y)
+                or self._inside(self.RIGHT_WALL_CUT, x, y)):
+            return False
+        return self._inside(self.WALK_AREA, x, y)
 
     def _at_exit(self, x, y):
         left, bottom, right, top = self.EXIT_ZONE

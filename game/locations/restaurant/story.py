@@ -48,7 +48,7 @@ def build_scripts(player_name, player_voice, character, begin_boat, begin_depart
         "closing": [
             say(me, voice, "Alright... time to go shopping!"),
             say(*narrator, "Next objective: travel to Momoshima Fishing "
-                           "Island and collect seafood. Use the sign at "
-                           "the end of the dock."),
+                           "Island and collect seafood. Press M to open "
+                           "the map and pick an island to sail to."),
         ],
     }

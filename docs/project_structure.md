@@ -375,8 +375,8 @@ records its existing sushi_fish total alongside those counters.
 ### Farm waterfalls
 
 `game/locations/farm/waterfall.py` animates the two painted waterfalls in the
-northeast pond and outlet. Moving highlights follow traced centre lines;
-expanding foam rings and a capped shared ParticleField add impact spray.
+northeast pond and outlet. Sixteen-frame flowing textures follow traced, colour-masked waterfall shapes;
+broken foam arcs and a capped shared ParticleField add stronger impact spray.
 Source-image points use the backdrop's cover-crop transform. The scene draws
 the effect immediately over the map and freezes it with pause, journal,
 dialogue and collider editing. Map art and collision remain unchanged.
@@ -473,3 +473,14 @@ any order; collected ingredients skip their prompts. The barn instead guides
 talking to the keeper, brushing, collecting the pending beef and returning
 outside. The card sits at top-left and hides during modal activities, pause
 and editing, while the shared GameState remains the source of progress.
+
+Ocean polish: the ocean-only surface now softly resamples the original
+turquoise water palette, reduces the painted grid's hard edges, and applies
+small looping refraction offsets and localized glints. Saturation-based
+masking keeps the effect off rocks, buildings and sand. Shore foam remains
+a separate layer and the water animation pauses with farm simulation.
+
+Waterfall polish: bright downward-moving water textures are clipped to the
+painted waterfall shapes and water colours, preserving nearby rocks and
+foliage. The two falls use staggered 16-frame loops at 13 frames per second.
+White landing arcs and soft spray reinforce the flow, capped at 80 particles.

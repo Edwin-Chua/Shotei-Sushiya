@@ -40,9 +40,9 @@ STATION_ANCHORS = {
 HANGIRI_OPENING = (743, 686, 41, 25)
 HANGIRI_RICE_DEPTH = 7
 STAND_SPOTS = {
-    "kama": (875, 585),
+    "kama": (910, 660),
     "hangiri": (650, 575),        # on the grey mat in front of the platform
-    "counter": (1200, 620),       # behind the counter, between stove and counter
+    "counter": (1270, 580),       # behind the counter, between stove and counter
     "stove_gyudon": (1340, 680),  # on the stove mats
     "stove_fried": (1505, 680),
 }
@@ -59,7 +59,7 @@ PASS_BOWL_HEIGHT = 46
 PASS_PLATE_HEIGHT = 38
 PASS_STAND = (1310, 300)
 TABLE_CENTRE = (913, 375)
-SERVE_STAND = (760, 518)          # north-west of the table, facing it
+SERVE_STAND = (740, 450)          # north-west of the table, facing it
 DISH_SPOTS = ((821, 435), (913, 375), (1005, 315))   # along the long axis
 PARENT_SEATS = {"mum": (999, 446), "dad": (1089, 386)}   # the two cushions
 

@@ -68,7 +68,7 @@ class KitchenScene(GameplayScene):
     EDITOR_KEY = arcade.key.F4
 
     # How close the boots must be to a stand spot for its Hold E prompt.
-    STATION_RANGE = 110
+    STATION_RANGE = 60
     # How close to the entrance landing (layout.ENTRANCE_OUTSIDE) to be offered
     # "Hold E to go outside", back to Scene 1's front door.
     EXIT_RANGE = 90
@@ -497,7 +497,7 @@ class KitchenScene(GameplayScene):
             return
         self._mote_timer = 0.0
         for name in self.available_stations():
-            x, y = layout.STATION_ANCHORS[name]
+            x, y = layout.STAND_SPOTS[name]
             self.fx.world.burst(presets.DUST_MOTES, x, y + 10)
 
     # ======================================================================
@@ -778,6 +778,7 @@ class KitchenScene(GameplayScene):
         self._draw_table_dishes()
         if self.panel is None and self.feast is None:
             self._draw_station_glows()
+            self._draw_furniture_over_glows()
         self._draw_player_and_furniture()
         self.fx.draw_world()
 
@@ -853,12 +854,12 @@ class KitchenScene(GameplayScene):
     def _glow_spots(self):
         """(x, y, in reach) for every place there is something to do: the
         stations still to cook at, then the pass and the table when serving."""
-        spots = [(*layout.STATION_ANCHORS[name], self.prompts[name].in_range)
+        spots = [(*layout.STAND_SPOTS[name], self.prompts[name].in_range)
                  for name in self.available_stations()]
         if self.progress.stage == pr.SERVE and not self.progress.tray_taken:
-            spots.append((*layout.PASS_ANCHOR, self.pickup_prompt.in_range))
+            spots.append((*layout.PASS_STAND, self.pickup_prompt.in_range))
         if self.carrying is not None and self.feast is None:
-            spots.append((*layout.TABLE_CENTRE, self.serve_prompt.in_range))
+            spots.append((*layout.SERVE_STAND, self.serve_prompt.in_range))
         return spots
 
     def _draw_station_glows(self):
@@ -867,18 +868,28 @@ class KitchenScene(GameplayScene):
         pulse = 0.5 + 0.5 * math.sin(self.elapsed * 3.0)
         for x, y, near in self._glow_spots():
             alpha = int((120 if near else 60) + 70 * pulse)
-            ring_y = y - 24
-            arcade.draw_ellipse_filled(x, ring_y, 150, 54, (*self.GLOW, alpha // 3))
-            arcade.draw_ellipse_outline(x, ring_y, 150, 54, (*self.GLOW, alpha),
+            arcade.draw_ellipse_filled(x, y, 150, 54, (*self.GLOW, alpha // 3))
+            arcade.draw_ellipse_outline(x, y, 150, 54, (*self.GLOW, alpha),
                                         4 if near else 3)
             if not self.fx.enabled:
                 continue
             for index in range(3):
                 angle = self.elapsed * 1.2 + index * math.tau / 3
                 sparkle_x = x + math.cos(angle) * 72
-                sparkle_y = ring_y + math.sin(angle) * 26 + 34
+                sparkle_y = y + math.sin(angle) * 26 + 10
                 draw_sparkle(sparkle_x, sparkle_y, 6 + 3 * pulse,
                              (255, 240, 175, min(255, alpha + 40)))
+
+    def _draw_furniture_over_glows(self):
+        """Ensure furniture sitting on the floor (like the cutting counter)
+        always masks any station floor rings behind it, so the ring stays
+        behind the counter instead of popping onto the counter top."""
+        if "counter" in self.available_stations():
+            for piece in self.depth_pieces:
+                if piece.name == "counter":
+                    piece.draw()
+                    self._draw_pass_dishes()
+                    break
 
     def _draw_station_prompts(self):
         for name, prompt in self.prompts.items():

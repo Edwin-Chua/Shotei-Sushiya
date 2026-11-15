@@ -61,13 +61,20 @@ CUT_SHRINK = 2              # keyed at half size: this 1024x1536 sheet is
                             # already smaller than Captain Hook's
                             # 2816x1536, so quartering it (his CUT_SHRINK)
                             # would start to round off the moustache.
-HEIGHT = 96                 # px on the canvas, boots to hat - matched to
-                            # the actual cropped figure's own 2.29:1
-                            # height:width (so he draws about 42px wide),
-                            # and to FarmIslandScene's own note that the
-                            # player stands about 96 tall: an ordinary
-                            # farmer beside him, not a head taller the way
-                            # Captain Hook stands over you on the jetty.
+HEIGHT = 144                # px on the canvas, boots to hat - 96 (matched
+                            # to the actual cropped figure's own 2.29:1
+                            # height:width, and to FarmIslandScene's note
+                            # that the player stands about 96 tall) scaled
+                            # by BarnCharacter.SCALE = 1.5: the player was
+                            # enlarged 1.5x inside the barn
+                            # (game/locations/farm/barn_character.py), so his
+                            # own height grows by the same factor to stay an
+                            # ordinary farmer beside him, not a head taller
+                            # the way Captain Hook stands over you on the
+                            # jetty. NPC (game/shared/world/npc.py) has no
+                            # scale knob of its own - it draws the texture at
+                            # its own pixel size - so this is the one place
+                            # his on-screen size is set.
 
 # How close the player must stand to be offered the trade - lives here
 # rather than on BarnInteriorScene, the same way captain.py keeps its own
@@ -144,8 +151,12 @@ def get_barn_keeper_texture():
         figure = _cut_out() if os.path.isfile(BARN_KEEPER_SHEET) else None
         if figure is None:
             print("barn_keeper.png not usable - drawing a stand-in barn keeper.")
+            # scale=12 (not the grid's usual TEX_SCALE): the stand-in is 12
+            # rows tall, so this draws it 144px tall - the same HEIGHT the
+            # real cut-out art is now scaled to above, so the fallback stays
+            # proportionate to the barn's enlarged player too.
             _TEXTURE = build_texture("barn_keeper_stand_in", _STAND_IN,
-                                     _STAND_IN_PALETTE, scale=8)
+                                     _STAND_IN_PALETTE, scale=12)
         else:
             path = os.path.join(GENERATED_DIR, "barn_keeper.png")
             figure.save(path)

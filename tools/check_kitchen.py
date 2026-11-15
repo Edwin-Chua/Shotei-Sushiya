@@ -330,13 +330,13 @@ def check_phase_03(window):
     play_station(scene, "stove_gyudon")
     run(scene, 3.0)
 
-    assert scene.progress.stage == "dusk" and scene.available_stations() == []
-    assert "lanterns" in scene.progress.objective()
+    assert scene.progress.stage == "serve" and scene.available_stations() == []
+    assert "Serve" in scene.progress.objective()
     inv = state.inventory
     assert (inv.processed_rice, inv.sushi_fish, inv.beef, inv.eggs, inv.vegetables) == (0, 0, 0, 0, 0)
     assert (inv.dish_nigiri_sushi, inv.dish_gyudon, inv.dish_fried_rice) == (1, 1, 1)
     assert all(scene.progress.dish_stars(dish) == 3 for dish in ("nigiri", "gyudon", "fried_rice"))
-    save(scene, "03_hud_dusk.png")
+    save(scene, "03_hud_serve.png")
 
     tap(scene, arcade.key.TAB)
     assert scene.document is not None, "TAB did not open the checklist"
@@ -349,7 +349,7 @@ def check_phase_03(window):
     scene.skip_to_stage("dishes")
     assert scene.progress.rice_ready and scene.progress.stage == "dishes"
     print("PASS phase 03: pantry top-up uses the real inventory, rice first then dishes "
-          "in any order, ingredients used up, dishes recorded with stars, dusk "
+          "in any order, ingredients used up, dishes recorded with stars, serving "
           "objective, Tab checklist, skip to a stage")
 
 
@@ -1171,10 +1171,10 @@ def check_phase_11(window):
     for name in ("counter", "stove_gyudon"):        # the other two dishes, rushed
         play_station(scene, name)
     run(scene, 3.0)
-    assert scene.progress.stage == "dusk", scene.progress.stage
+    assert scene.progress.stage == "serve", scene.progress.stage
     save(scene, "11_map_pass.png")
     print("  good visit: one wrong ingredient (2 stars), a full combo (3 stars, Golden "
-          "Touch), fried rice 3 stars, all three dishes done: dusk")
+          "Touch), fried rice 3 stars, all three dishes done: serving")
 
     # A mixed toss: Perfects, Greats, Goods, then two beats missed.
     scene, panel = open_fried_rice(window, "male")
@@ -1188,13 +1188,98 @@ def check_phase_11(window):
     print(f"  mixed toss: hits {details['hits']} -> 2 stars, combo best {details['max_combo']}")
     print("PASS phase 11: ingredients go in by the card with wrong ones bounced back, the "
           "drums play on the beat clock, presses are judged against it, Perfects flare, "
-          "the rice turns golden and is plated, and the evening reaches dusk")
+          "the rice turns golden and is plated, and the evening moves on to serving")
+
+
+def talk_at_table(scene):
+    """Walk to the table, hold E for a hint, read it, and close it."""
+    place(scene, layout.SERVE_STAND)
+    scene.on_key_press(arcade.key.E, 0)
+    run_until(scene, lambda: scene.dialogue is not None, 2.0, "a hint from the table")
+    scene.on_key_release(arcade.key.E, 0)
+    dialogue = scene.dialogue
+    run(scene, 1.0)
+    return dialogue
+
+
+def close_dialogue(scene):
+    for _ in range(3):
+        if scene.dialogue is None:
+            return
+        tap(scene, arcade.key.E)        # the rest of the line first, then it closes
+    raise AssertionError("the hint did not close")
+
+
+def check_phase_12(window):
+    for character in ("female", "male"):
+        scene = KitchenScene(seeded_state(character))
+        window.show_view(scene)
+        family = scene.family
+        run(scene, 1.7)                                 # arriving: a heart from each
+        assert all(p.emote is not None and p.emote.kind == "heart" for p in family.parents)
+        if character == "female":
+            save(scene, "12_parents.png")
+        run(scene, 1.6)
+        assert all(p.emote is None for p in family.parents), "the hearts did not fade"
+
+        # Reactions with no panel open: over their heads.
+        scene.events.emit(kitchen_events.BEEF_CHARRED, station="stove_gyudon")
+        assert family.dad.emote.kind == "sweat" and family.dad.bubble is not None
+        scene.events.emit(kitchen_events.DISH_COMPLETED, dish="gyudon", stars=3)
+        assert all(p.action == "happy" for p in family.parents)
+        run(scene, 4.5)
+        assert family.dad.bubble is None and all(p.action == "idle" for p in family.parents)
+
+        mum_x, mum_y = family.mum.feet
+        assert not scene.can_stand(mum_x, mum_y + 2), "the player can walk through Mum"
+
+        # A hint at the table: the kama's for Shotei, the dishes' for Iketei.
+        if character == "male":
+            scene.skip_to_stage("dishes")
+        dialogue = talk_at_table(scene)
+        expected = "Rice first!" if character == "female" else "Nigiri at the counter"
+        assert dialogue.speaker == "Mum" and dialogue.text.startswith(expected), dialogue.text
+        if character == "female":
+            save(scene, "12_hint_dialogue.png")
+        close_dialogue(scene)
+        print(f"  {character}: greeting, cough, cheering, blocking and the hint "
+              f"\"{dialogue.text[:30]}...\" all work")
+
+    # The kama's temptations now come from the table, in a bubble at the
+    # panel's corner.
+    scene = KitchenScene(seeded_state("female"))
+    window.show_view(scene)
+    place(scene, layout.STAND_SPOTS["kama"])
+    scene.open_station("kama")
+    panel = scene.panel
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the kama panel")
+    for _ in range(12):                                 # rush the pour and the heat
+        if isinstance(panel.current, RestStep) and panel.accepts_input:
+            break
+        tap(scene, arcade.key.F8)
+        run(scene, 0.1)
+    assert isinstance(panel.current, RestStep), "never reached the rest"
+    speakers = []
+    for _ in range(round(9.0 / STEP)):
+        bubble = scene.family.table_bubble
+        if bubble is not None and (not speakers or speakers[-1] != bubble.speaker):
+            speakers.append(bubble.speaker)
+            if len(speakers) == 1:
+                run(scene, 0.8)
+                save(scene, "12_table_bubble.png")
+        if panel.current.finished:
+            break
+        scene.on_update(STEP)
+    assert speakers == ["Mum", "Dad"], speakers
+    print("PASS phase 12: the parents sit and breathe, react to the kitchen's events, "
+          "tempt the player during the rest from the table, cough at charred beef, "
+          "block the way and give the stage's hint, for both fishers")
 
 
 CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,
           "04": check_phase_04, "05": check_phase_05, "06": check_phase_06,
           "07": check_phase_07, "08": check_phase_08, "09": check_phase_09,
-          "10": check_phase_10, "11": check_phase_11}
+          "10": check_phase_10, "11": check_phase_11, "12": check_phase_12}
 
 
 def main(argv=None):

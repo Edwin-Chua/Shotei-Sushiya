@@ -300,3 +300,23 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - **Floating-point edges:** a drum can be triggered a hair (10^-15 s) before its beat because the clock allows a tiny tolerance at the edges, so the check accepts that.
   - **A very quiet count-in:** `taiko_ka.wav` peaks at only 3 % of full volume, so the count-in clicks are faint even at the highest setting until the file is louder.
 - **Numbers:** a full combo of Perfects gives 3 stars and fully golden rice; with one wrong ingredient (2 stars) and 3-star rice the fried rice comes out at 3 stars. Four Perfects, four Greats, two Goods and two misses give 22/12 = 1.83, 2 stars.
+
+## Phase 12 — Parents (2026-11-15)
+
+- **What was built:** Mum and Dad sit on the two cushions at the dining table and breathe. They react to what happens in the kitchen: a heart from each on arriving, a note now and then for a three-star step, hearts and cheering for a finished dish, the kama's "Just a little peek?" temptations, a cough at charred beef, a hungry look when nothing has happened for a while. Holding E near the table opens a hint for the current stage, in the speaker's own voice. Finishing the three dishes now leads straight to serving (the dusk and lanterns were dropped).
+- **Techniques:**
+  - **Event-driven reactions (the observer pattern):** the parents subscribe to the kitchen's event bus (`lid_bait`, `beef_charred`, `dish_completed`...). The stations only announce what happened; the temptation and cough bubbles they used to draw were removed, and no station code had to learn about the parents.
+  - **Animalese voices:** each parent's lines are typed out with blips from the shared voice library at their own pitch (Mum 1.15, Dad 0.95), every second letter, as the dialogue box does.
+  - **Speech-bubble UI:** a rounded bubble with a tail, wrapped once before it types so words never jump lines, popping in (scale 0 → 1.1 → 1 over 0.2 s) and fading out; drawn after the room's shaders, so the grade and the blur behind a panel never dim it. While a panel is open, lines appear as a small named bubble at its corner, "heard from the table".
+  - **Sprite-sheet slicing:** the 3 × 2 sheets (idle, eat, happy by two frames) are cut and cropped to one shared box, so the body stays put between frames and the seat line never moves; the shared NPC class gives the footprint, the breathing bob and the reach.
+  - **Depth with several figures:** the player and the parents are drawn back to front, each followed by the furniture in front of them, so the table covers the parents' laps as it covers the player.
+- **Effect → brief category:** motion (breathing, pop-in bubbles and emotes), sound (Animalese voices, the cough), animated UI (typing bubbles, emotes).
+- **Files:**
+  - `game/locations/kitchen/story.py`, `bubbles.py`, `parents.py` (new)
+  - `scene.py`, `progress.py`, `art.py`, `stations/kama.py`, `stations/gyudon.py`, `dev/run_kitchen.py` (updated)
+  - `tests/test_kitchen_story.py` (new), `tests/test_kitchen_progress.py`, `tools/check_kitchen.py` (phase 12 check)
+- **Screenshots:** `12_parents.png`, `12_hint_dialogue.png`, `12_table_bubble.png`
+- **Problems and fixes:**
+  - **Lines with nobody to say them:** the kama and the gyudon drew their own stand-in bubbles; once the parents existed these were removed, so each line is said once, by the right parent.
+  - **A drifting body:** trimming each frame to its own picture would shift the body whenever an arm moved, so all six frames are cropped to the same box.
+- **Numbers:** the greeting fires 1.5 s after arriving, emotes last 1.5 s, a bubble stays 2.5 s after its line has typed out, a three-star step gets a note half the time, and the hungry look comes after 30–45 s with nothing happening.

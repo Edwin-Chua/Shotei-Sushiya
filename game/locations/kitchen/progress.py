@@ -1,7 +1,7 @@
 """Where the evening has got to, and what is left in the pantry.
 
 The cooking order: rice first (kama, then hangiri), then the three dishes in
-any order, then dusk, serving, the feast and the scorecard.
+any order, then serving, the feast and the scorecard.
 
 Pure Python, no arcade import.
 """
@@ -12,7 +12,6 @@ INTRO = "intro"
 RICE_KAMA = "rice_kama"
 RICE_HANGIRI = "rice_hangiri"
 DISHES = "dishes"
-DUSK = "dusk"
 SERVE = "serve"
 FEAST = "feast"
 SCORECARD = "scorecard"
@@ -70,12 +69,8 @@ class KitchenProgress:
         elif self.stage == RICE_HANGIRI and station == "hangiri":
             self.stage = DISHES
         elif self.stage == DISHES and all(s in self.results for s in DISH_OF_STATION):
-            self.stage = DUSK
-        return self.stage
-
-    def lanterns_lit(self):
-        if self.stage == DUSK:
             self.stage = SERVE
+        return self.stage
 
     def start_feast(self):
         if self.stage == SERVE:
@@ -111,8 +106,6 @@ class KitchenProgress:
         if self.stage == DISHES:
             left = [SHORT_NAMES[d] for d in scoring.DISHES if not self.dish_done(d)]
             return "Cook the dishes: " + ", ".join(left)
-        if self.stage == DUSK:
-            return "It's getting dark - light the lanterns (entrance)"
         if self.stage == SERVE:
             return "Serve the feast at the table"
         return ""

@@ -50,7 +50,7 @@ class ScoringTests(unittest.TestCase):
 
 
 class ProgressTests(unittest.TestCase):
-    def test_rice_first_then_dishes_in_any_order_then_dusk(self):
+    def test_rice_first_then_dishes_in_any_order_then_serving(self):
         progress = pr.KitchenProgress()
         self.assertEqual(progress.available_stations(), ["kama"])
         progress.complete_station("kama", results("kama", 3))
@@ -65,11 +65,9 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(progress.rice_portions(), (True, 1))
         progress.complete_station("counter", results("counter", 2))
         progress.complete_station("stove_gyudon", results("stove_gyudon", 2))
-        self.assertEqual(progress.stage, pr.DUSK)
-        self.assertEqual(progress.available_stations(), [])
-        self.assertIn("lanterns", progress.objective())
-        progress.lanterns_lit()
         self.assertEqual(progress.stage, pr.SERVE)
+        self.assertEqual(progress.available_stations(), [])
+        self.assertIn("Serve", progress.objective())
 
     def test_a_dish_station_does_nothing_before_the_rice(self):
         progress = pr.KitchenProgress()

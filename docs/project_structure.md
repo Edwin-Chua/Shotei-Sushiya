@@ -365,3 +365,86 @@ The kitchen consumes the collected stock without topping it up; only the
 developer launcher seeds pantry minimums. Main's kitchen cooks from the
 individual salmon/red_tuna/white_tuna counters. The fishing island still
 records its existing sushi_fish total alongside those counters.
+
+### Farm waterfalls
+
+`game/locations/farm/waterfall.py` animates the two painted waterfalls in the
+northeast pond and outlet. Moving highlights follow traced centre lines;
+expanding foam rings and a capped shared ParticleField add impact spray.
+Source-image points use the backdrop's cover-crop transform. The scene draws
+the effect immediately over the map and freezes it with pause, journal,
+dialogue and collider editing. Map art and collision remain unchanged.
+
+### Farm jetty captain
+
+`game/locations/farm/captain.py` adds Captain Hook at `(1370, 300)` on the
+walkable dock approach. It reuses the existing fishing captain texture loader
+without changing the fishing quest. The shared NPC supplies collision,
+breathing and range detection; Hold E opens farm-specific dialogue through
+the farm's existing modal. The captain offers gathering guidance until rice,
+carrot, onion, corn, two eggs and beef are present, then acknowledges the completed haul. Choose an island opens the existing
+Journal travel map; destination selection, confirmation and sailing all use
+the shared travel flow, preserving GameState and inventory. Not now leaves
+the player on the farm. His dialogue does not grant items or tickets.
+
+### Farm butterflies
+
+`game/locations/farm/butterflies.py` draws six ambient butterflies over
+flower patches. Time-based looping flight paths and staggered wing beats
+use three warm/pastel colours. The scene draws them above world overlays
+and below UI. They have no collision or inventory effects and pause with
+the farm simulation, including dialogue, journal and collider editing.
+
+### Farm sun rays
+
+`game/locations/farm/lighting.py` subclasses the existing Sunbeams renderer
+without changing Scene 1. Five rays have different intensity multipliers
+(1.15, 0.70, 0.95, 0.55, 0.80) and independent slow brightness cycles.
+All five remain visible simultaneously, with gentle variation rather than fading away.
+Pale cream shafts have feathered edges, with a soft peach upper-left glow.
+The full-screen wash, dust and cloud dimmer are disabled; there are no
+drifting cloud shadows. Rays draw over the world and below UI,
+and pause with the farm simulation.
+
+### Farm replacement surf
+
+FarmBackdrop disables the shared SURF_BANDS; other locations keep their
+existing surf. `game/locations/farm/surf.py` seeds waves from bright painted
+foam beside border-connected ocean, so blue background tile lines do not
+produce diamond-shaped waves. Eighteen cached half-resolution frames animate
+broken, feathered foam shoreward over a 3.6-second cycle. Thirty-six subtle
+wavelets drift on open water. A second 24-frame masked layer adds scattered
+soft horizontal glints on a 5.5-second cycle. There are no continuous
+diagonal streaks or whole-ocean tint. The surface effect is restricted to ocean pixels. Rendering uses the existing canvas camera;
+collision masks stay unchanged and animation pauses with the farm.
+
+### Distant farm birds
+
+`game/locations/farm/birds.py` sends one, two or three birds across
+random flight heights (canvas y 340-950), with varied spacing and individual
+vertical offsets. The first flock arrives after 1.5 seconds;
+subsequent flocks wait 4-8 seconds between crossings and alternate
+direction. Optional brown.png, pink.png and white.png under
+`assets/items/animal/birds/` supply three evenly spaced animation cells per
+sheet. Shared crop bounds keep the body steady, mirrored frames support
+both directions, and nearest-neighbour drawing keeps the 34px birds crisp.
+Until sheets are provided, the silhouette fallback remains. Staggered wing beats and slight vertical drift keep them from
+moving in lockstep. Birds draw above world lighting and below UI, with
+no collision; their timers pause with the farm simulation.
+
+### Grounded barn cows and adjustable pens
+
+BarnCow anchors each pose to its opaque hoof pixels (alpha >= 128), ignoring
+faint matte remnants, and centres its visible body horizontally. A warm
+contact shadow sits directly under the hooves. Shorter, slower walks stay
+clear of each gate, side wall and front wall.
+
+Edit `assets/data/barn_cows.json` to adjust each cow's `area` (left, bottom,
+right, top), `start` (x, y), and `speed` in canvas pixels per second, then
+re-enter the barn. Coordinates use the 1920x1080 canvas, y up, and describe
+the visible hoof centre. Values must stay inside COW_SAFE_AREAS in barn.py;
+invalid settings fall back to safe defaults rather than crossing a fence.
+
+Bird arrivals play `assets/audio/bird.mp3` once when the first bird enters
+the visible canvas, capped at 2.5 seconds and respecting the Sound slider.
+The call is per flock, so larger flocks do not stack multiple recordings.

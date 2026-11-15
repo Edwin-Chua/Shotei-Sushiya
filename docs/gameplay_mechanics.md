@@ -233,3 +233,11 @@ sets `GameState.cattle_cared` and plays the collection banner. Returning to the 
 shows his acknowledgement. Esc or the close button cancels without a reward;
 reopening starts the brushing again. Barn movement is paused while the popup
 is open. Feeding is not part of this interaction.
+
+### Farm waterfall animation
+
+The farm's upper pond waterfall and lower stream outlet have descending
+highlights, expanding foam rings and light mist. The highlights follow
+quadratic paths measured on the painting, converted to canvas coordinates
+with the same cover-crop scale. Mist uses the shared ParticleField with a
+48-particle cap. All motion is driven by dt and pauses with farm simulation.

@@ -27,6 +27,8 @@ camera is zoomed or panned.
 """
 
 import os
+import json
+import math
 
 import arcade
 
@@ -37,7 +39,7 @@ from game.shared.art import make_sprite
 from game.shared.audio import get_barn_door_sound, get_click_sound, get_farm_music
 from game.app.constants import (
     BACKGROUNDS_DIR, COW_BROWN_FRAMES, COW_HOLSTEIN_FRAMES, SCREEN_HEIGHT,
-    SCREEN_WIDTH,
+    SCREEN_WIDTH, DATA_DIR,
 )
 from game.app.render import make_canvas_camera
 from game.shared.player.controls import JUMP, ROD
@@ -87,16 +89,42 @@ RIGHT_FENCE_OVERLAY = os.path.join(str(BACKGROUNDS_DIR), "barn_fence_right.png")
 class BarnCow(WanderingAnimal):
     """Anchor the padded cow frames by their visible hooves."""
 
+    STEP_MIN = 12
+    STEP_MAX = 45
+
+    def __init__(self, *args, **kwargs):
+        self._hoof_bounds = {}
+        super().__init__(*args, **kwargs)
+
+    def _bounds(self):
+        texture = self.clip.texture if self.clip else None
+        if texture is None:
+            return None
+        key = id(texture)
+        if key not in self._hoof_bounds:
+            # Ignore the faint matte remnants below and beside the animal.
+            self._hoof_bounds[key] = texture.image.getchannel('A').point(
+                lambda alpha: 255 if alpha >= 128 else 0).getbbox()
+        return self._hoof_bounds[key]
+
     @property
     def _centre_y(self):
-        texture = self.clip.texture if self.clip else None
-        padding = 0
-        if texture is not None:
-            image = texture.image
-            bounds = image.getbbox()
-            if bounds:
-                padding = image.height - bounds[3]
+        bounds = self._bounds()
+        padding = self.clip.texture.height - bounds[3] if bounds else 0
         return self.y + self.drawn_height / 2 - padding * self.scale
+
+    def _settle(self):
+        super()._settle()
+        bounds = self._bounds()
+        if bounds:
+            self.sprite.center_x = self.x + (
+                self.clip.texture.width / 2 - (bounds[0] + bounds[2]) / 2) * self.scale
+
+    def draw_shadow(self):
+        bounds = self._bounds()
+        width = (bounds[2] - bounds[0]) * self.scale if bounds else self.drawn_width
+        arcade.draw_ellipse_filled(self.x, self.y + 3, width * .62, 10,
+                                   (60, 40, 19, 65))
 
 
 class BarnInteriorScene(GameplayScene):
@@ -249,15 +277,49 @@ class BarnInteriorScene(GameplayScene):
     # Feet stay over the hay bedding, below the rear rail. Inset by
     # half the rendered frame width so the entire cow clears the side wall
     # and the aisle gate, including mirrored walking/grazing frames.
-    COW_SIDE_CLEARANCE = 18
-    COW_BEDDING_BOTTOM = 445
-    COW_BEDDING_TOP = 475
-    COW_START_Y = 460
+    COW_SETTINGS = DATA_DIR / "barn_cows.json"
+    # Hoof-centre limits keep even the widest walking pose clear of gates.
+    COW_SAFE_AREAS = {"holstein": (520, 435, 575, 485),
+                      "brown": (1320, 435, 1420, 485)}
+    COW_DEFAULT_AREAS = {"holstein": (525, 440, 575, 470),
+                         "brown": (1330, 440, 1390, 470)}
 
     # Canvas pixels a second - slower than either chicken (CHICKEN_SPEED=26,
     # ROOSTER_SPEED=32): a cow pacing a small pen reads as shifting its
     # weight and grazing, not striding somewhere.
     COW_SPEED = 12.0
+
+    @classmethod
+    def cow_settings(cls):
+        try:
+            with open(cls.COW_SETTINGS, encoding="utf-8") as source:
+                settings = json.load(source)
+        except (OSError, ValueError):
+            settings = {}
+        result = {}
+        for name, fallback in cls.COW_DEFAULT_AREAS.items():
+            entry = settings.get(name, {}) if isinstance(settings, dict) else {}
+            try:
+                area = tuple(float(v) for v in entry.get("area", fallback))
+                left, bottom, right, top = area
+                safe = cls.COW_SAFE_AREAS[name]
+                if (not all(math.isfinite(v) for v in area)
+                        or not (safe[0] <= left < right <= safe[2]
+                                and safe[1] <= bottom < top <= safe[3])):
+                    raise ValueError("area crosses a fence")
+                start = tuple(float(v) for v in entry.get("start", ((left+right)/2, (bottom+top)/2)))
+                if len(start) != 2 or not (left <= start[0] <= right and bottom <= start[1] <= top):
+                    raise ValueError("start outside area")
+                speed = float(entry.get("speed", cls.COW_SPEED))
+                if not math.isfinite(speed) or not 0 <= speed <= 20:
+                    raise ValueError("invalid speed")
+            except (TypeError, ValueError, AttributeError):
+                print(f"Invalid {name} cow settings; using its safe stall defaults.")
+                area = fallback
+                start = ((area[0]+area[2])/2, (area[1]+area[3])/2)
+                speed = cls.COW_SPEED
+            result[name] = (area, start, speed)
+        return result
 
     # Matches the shared canvas camera's own zoom (1.0). The barn's own camera
     # still exists as a separate instance (see the class docstring) so it can
@@ -355,26 +417,20 @@ class BarnInteriorScene(GameplayScene):
         # set foot in either stall to begin with.
         self.cows = []
         missing = []
-        for root, stall, name in (
-            (COW_HOLSTEIN_FRAMES, self.LEFT_STALL, "cow"),
-            (COW_BROWN_FRAMES, self.RIGHT_STALL, "cow"),
+        cow_settings = self.cow_settings()
+        for root, name in (
+            (COW_HOLSTEIN_FRAMES, "holstein"),
+            (COW_BROWN_FRAMES, "brown"),
         ):
             frames = action_set(root, WanderingAnimal.TIMINGS, report=missing)
             if not frames.actions:
                 print(f"no animation frames under {root} - expected "
                       "<action>/<action>_<facing>_<n>.png")
                 continue
-            left, bottom, right, top = stall
-            frame_w, frame_h = frames.frame_size()
-            half_width = frame_w * self.COW_HEIGHT / frame_h / 2
-            inset = half_width + self.COW_SIDE_CLEARANCE
-            wander_area = (left + inset, self.COW_BEDDING_BOTTOM,
-                           right - inset, self.COW_BEDDING_TOP)
-            start_x = (left + right) / 2
-            start_y = self.COW_START_Y
+            wander_area, (start_x, start_y), speed = cow_settings[name]
             self.cows.append(BarnCow(
                 frames, start_x, start_y, self.COW_HEIGHT, wander_area,
-                can_stand=None, speed=self.COW_SPEED, name=name))
+                can_stand=None, speed=speed, name=name))
         self.collection_popup = CollectionPopup()
         # self.dialogue is None exactly when nobody is talking - the same
         # convention farm/scene.py's own self.dialogue/talking uses, newly needed

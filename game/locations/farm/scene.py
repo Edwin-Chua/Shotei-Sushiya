@@ -97,6 +97,12 @@ from game.gameplay import GameplayScene
 from game.app.travel import enter_barn
 from game.locations.farm.animals import Hen, Rooster, WanderingAnimal, action_set
 from game.locations.farm.backdrop import get_farm_backdrop
+from game.locations.farm.waterfall import FarmWaterfalls
+from game.locations.farm.butterflies import FarmButterflies
+from game.locations.farm.birds import DistantBirds
+from game.locations.farm.surf import FarmSurf
+from game.locations.farm.lighting import FarmSunRays
+from game.locations.farm.captain import make_captain, captain_line, SAIL_OPTION, STAY_OPTION
 from game.shared.art import make_sprite
 from game.shared.audio import (
     get_click_sound,
@@ -230,6 +236,13 @@ class FarmIslandScene(GameplayScene):
         # None if the picture is missing, which drops the scene back to the
         # painted backdrop and the rectangular bound above.
         self.island = get_farm_backdrop()
+        self.captain = make_captain()
+        self.captain_prompt = HoldPrompt(label="Hold E to talk to Captain Hook")
+        self.waterfalls = FarmWaterfalls() if self.island else None
+        self.farm_surf = FarmSurf(self.island) if self.island else None
+        self.butterflies = FarmButterflies()
+        self.distant_birds = DistantBirds()
+        self.sun_rays = FarmSunRays()
         # The falls, animated out of the map's own pixels rather than from new
         self.mask_overlay = None    # built the first time F1 is pressed
         self.show_mask = False
@@ -590,7 +603,8 @@ class FarmIslandScene(GameplayScene):
         then each axis on its own, so diagonal movement and sliding along a
         wall behave exactly as they did. All that is different is that this
         answers for a small box instead of a single pixel."""
-        return all(self._standable(px, py) for px, py in self._foot_box(x, y))
+        return all(not self.captain.blocks(px, py) and self._standable(px, py)
+                   for px, py in self._foot_box(x, y))
 
     # -- input ----------------------------------------------------------------
     @property
@@ -609,6 +623,21 @@ class FarmIslandScene(GameplayScene):
 
     def _dismissed(self, _label):
         self.dialogue = None
+
+    def _talk_to_captain(self):
+        self.controls.clear()
+        self.dialogue = DialogueBox(
+            captain_line(self.state.inventory), [SAIL_OPTION, STAY_OPTION],
+            self._captain_chosen, speaker=self.captain.name,
+            voice=get_voice(self.captain.voice))
+
+    def _captain_chosen(self, choice):
+        self.dialogue = None
+        self.controls.clear()
+        if choice == SAIL_OPTION:
+            # Reuse the existing destination picker, confirmation and sailing.
+            from game.shared.journal.documents import MAP
+            self.journal.open(MAP)
 
     def on_key_press(self, key, modifiers):
         # An open map or checklist is modal, ahead of everything else.
@@ -957,6 +986,14 @@ class FarmIslandScene(GameplayScene):
         if self.pause.active or self.editor.active:
             return
         self.elapsed += dt
+        self.captain.update(dt)
+        self.butterflies.update(dt)
+        self.distant_birds.update(dt)
+        if self.farm_surf:
+            self.farm_surf.update(dt)
+        self.sun_rays.update(dt)
+        if self.waterfalls:
+            self.waterfalls.update(dt)
         # The mill's running effect only needs self.elapsed, not player
         # movement, so it is ticked once here rather than duplicated in
         # both the tending branch and the walking branch below - it keeps
@@ -1012,6 +1049,12 @@ class FarmIslandScene(GameplayScene):
         for animal in self.animals:
             animal.update(dt)
         self._update_plot(dt)
+
+        near_captain = (not self.collection_popup.active
+                        and self.captain.in_range(*self.character.feet))
+        if self.captain_prompt.update(dt, near_captain, self.controls.interact_seconds):
+            self._talk_to_captain()
+            return
 
         # The barn's front door. farm_colliders.BARN_DOOR_ZONE is Arcade
         # coordinates already (via .contains, which takes x, y with y UP), so
@@ -1477,7 +1520,12 @@ class FarmIslandScene(GameplayScene):
         for overlay in not_behind:
             overlay.draw()
         self.character.draw_shadow()
+        self.captain.draw_shadow()
+        if feet_y <= self.captain.y:
+            self.captain.draw()
         self.characters.draw()
+        if feet_y > self.captain.y:
+            self.captain.draw()
         for overlay in behind:
             overlay.draw()
 
@@ -1629,6 +1677,10 @@ class FarmIslandScene(GameplayScene):
             if self.island:
                 # elapsed drives the surf rolling up the sand.
                 self.island.draw(self.elapsed)
+                if self.farm_surf:
+                    self.farm_surf.draw()
+                if self.waterfalls:
+                    self.waterfalls.draw()
             else:
                 draw_gradient_sky()
                 draw_dithered_ground()
@@ -1653,6 +1705,7 @@ class FarmIslandScene(GameplayScene):
             if self.tending:
                 self._draw_tile_cursor()
             self._draw_player_and_overlays()
+            self.butterflies.draw()
             # The mill's dust puffs: drawn AFTER the building overlays
             # rather than alongside the water splash above, unlike a
             # watering droplet. RICE_MILL_BODY's own footprint is exactly
@@ -1668,6 +1721,8 @@ class FarmIslandScene(GameplayScene):
             # art to read as coming off the wheel rather than being
             # painted over by it.
             self._draw_mill_sand()
+            self.sun_rays.draw(self.window.ctx)
+            self.distant_birds.draw()
             if self.show_footprints:
                 self._draw_debug_collision()
             if self.show_objects:
@@ -1678,6 +1733,8 @@ class FarmIslandScene(GameplayScene):
             # keyboard - a prompt inviting a key press that would actually be
             # eaten by the editor or the pause menu would be worse than none.
             if not self.editor.active and not self.pause.active:
+                if not (self.talking or self.tending or self.journal.active):
+                    self.captain_prompt.draw(*self.captain.label_point)
                 left, right, bottom, top = farm_colliders.BARN_DOOR_ZONE.lrbt
                 self.barn_door_prompt.draw((left + right) / 2, top + 20)
                 # Lifted well above RICE_MILL_ZONE's own top+20 (the

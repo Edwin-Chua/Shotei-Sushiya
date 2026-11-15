@@ -67,6 +67,9 @@ KITCHEN_IMAGES = {
     "beef_plate": os.path.join(KITCHEN_ITEMS_DIR, "beef_slice.png"),
     "sauce_jug": os.path.join(KITCHEN_ITEMS_DIR, "sauce_jug.png"),
     "eggshell_halves": os.path.join(KITCHEN_ITEMS_DIR, "eggshell_halves.png"),
+    # The kitchen's own egg (not the farm's): over the gyudon pan and in the
+    # fried rice's tray.
+    "egg": os.path.join(KITCHEN_ITEMS_DIR, "egg.png"),
     "bowl_empty": os.path.join(KITCHEN_ITEMS_DIR, "bowl_empty.png"),
     "bowl_rice": os.path.join(KITCHEN_ITEMS_DIR, "bowl_rice.png"),
     # Fried-rice stove: the pan (its spatula suits tossing) and the farm's
@@ -76,12 +79,6 @@ KITCHEN_IMAGES = {
     "carrot": os.path.join(str(ITEMS_DIR), "plant", "carrot.png"),
     "onion": os.path.join(str(ITEMS_DIR), "plant", "onion.png"),
     "corn": os.path.join(str(ITEMS_DIR), "plant", "corn.png"),
-    "icon_rice": os.path.join(str(ITEMS_DIR), "plant", "rice.png"),
-    "icon_fish": os.path.join(KITCHEN_ITEMS_DIR, "salmon_slices.png"),
-    "icon_beef": os.path.join(KITCHEN_ITEMS_DIR, "beef.png"),
-    # The kitchen's own egg, not the farm's: assets/items/kitchen/egg.png.
-    "icon_egg": os.path.join(KITCHEN_ITEMS_DIR, "egg.png"),
-    "icon_veg": os.path.join(str(ITEMS_DIR), "plant", "carrot.png"),
     # The parents at the table (3 x 2 sheets: idle, eat, happy by frames A
     # and B) and their emotes (3 x 2: heart, exclaim, dots, hungry, note,
     # sweat).
@@ -103,10 +100,6 @@ _backdrops = {}
 def path(name):
     """The file a logical name points at."""
     return KITCHEN_IMAGES[name]
-
-
-def exists(name):
-    return os.path.isfile(path(name))
 
 
 def texture(name):

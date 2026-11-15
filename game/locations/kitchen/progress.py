@@ -8,7 +8,6 @@ Pure Python, no arcade import.
 
 from game.locations.kitchen import scoring
 
-INTRO = "intro"
 RICE_KAMA = "rice_kama"
 RICE_HANGIRI = "rice_hangiri"
 DISHES = "dishes"

@@ -47,7 +47,6 @@ OIL_GLINTS = replace(presets.GLINTS, tint=(255, 214, 120), count=10, jitter=60)
 EGG_SPLAT = replace(presets.JUICE, tint=(250, 240, 200), count=8)
 EGG_BITS = replace(presets.DICE, tint=(250, 214, 90), speed=(50, 120), spread=60, count=12,
                    jitter=12)
-RICE_POUR = replace(presets.GRAINS, speed=(30, 90), spread=50, count=30, jitter=50)
 VEG_DICE = replace(presets.DICE, speed=(60, 150), spread=50, count=14, jitter=10)
 TOSS_GRAINS = replace(presets.GRAINS, speed=(200, 330), spread=22, life=(0.7, 0.95), count=14,
                       jitter=40)
@@ -96,7 +95,7 @@ RICE_PIXEL = 4
 
 TRAY_HEIGHT = 84
 DISH_HEIGHT = 140
-PICTURES = {"oil": "vinegar_bottle", "egg": "icon_egg", "rice": "bowl_rice",
+PICTURES = {"oil": "vinegar_bottle", "egg": "egg", "rice": "bowl_rice",
             "carrot": "carrot", "onion": "onion", "corn": "corn"}
 LABELS = {"oil": "Oil", "egg": "Egg", "rice": "Rice", "vegetables": "Vegetables"}
 OIL_TINT = (255, 214, 120)      # the vinegar bottle, tinted to read as oil

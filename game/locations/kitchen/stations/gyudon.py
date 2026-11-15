@@ -59,7 +59,6 @@ PAN_LIFT = 24               # px the middle of the pan's inside sits above the g
 # Tipped, the food slides out over the lip away from the handle.
 PAN_WIDTH = 480
 PAN_INSIDE = (-0.07, -0.10)
-PAN_INSIDE_HALF_WIDTH = 0.27
 PAN_HANDLE = (0.38, 0.19)
 PAN_BOTTOM = -0.41
 FIRE_DROP = 10              # px the flames start below the pan
@@ -849,7 +848,7 @@ class EggStep(GyudonStep):
     def draw(self):
         self.pan.draw(self.fx is not None)
         if self.cracked is None:
-            egg = picture("icon_egg", height=EGG_HEIGHT)
+            egg = picture("egg", height=EGG_HEIGHT)
             x, y = self._egg_point()
             arcade.draw_texture_rect(egg, arcade.XYWH(x, y, egg.width, egg.height), pixelated=True)
         elif self.cracked < self.FALL_SECONDS:

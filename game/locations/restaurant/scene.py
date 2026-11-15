@@ -55,7 +55,8 @@ from dev.collider_editor import ColliderEditor
 from game.shared.dialogue.box import DialogueBox
 from game.app.travel import ISLANDS, enter_kitchen, is_open, travel_to, warm_kitchen, warm_up
 from game.shared.interaction import HoldPrompt
-from game.shared.journal.documents import DocumentPopup, LETTER, MAP as MAP_DOC, MENU
+from game.shared.journal.documents import (DocumentPopup, LETTER, MAP as MAP_DOC, MENU,
+                                           ingredients_collected)
 from game.shared.text import game_font, label
 from game.shared.widgets import panel
 from game.shared.widgets.hints import draw_key_hints
@@ -647,9 +648,18 @@ class Scene1RestaurantScene(GameplayScene):
         at_door = (self.phase == PHASE_READY and
                    math.hypot(feet[0] - self.DOOR_SPOT[0],
                               feet[1] - self.DOOR_SPOT[1]) <= self.DOOR_RADIUS)
-        if at_door:
+        # The kitchen stays locked until every checklist ingredient is in.
+        have, need = ingredients_collected(self.state)
+        ready = have >= need
+        if at_door and ready:
             warm_kitchen()               # load the kitchen while the player is here
         if self.door_prompt.update(dt, at_door, self.controls.interact_seconds):
+            if not ready:
+                self._say_once(f"I can't start cooking yet - I need every ingredient "
+                               f"for the feast first. ({have} / {need} collected. "
+                               "Press TAB to check the list.)",
+                               self.player_name, self.player_voice)
+                return
             self.transitioning = True
             self.controls.clear()
             enter_kitchen(self)

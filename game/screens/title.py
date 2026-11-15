@@ -82,6 +82,14 @@ class TitleScene(FrontScene):
             # TitleScene back for its ESCAPE key.
             from game.screens.character_select import CharacterSelectScene
 
+            # A new game, not a resumed one. Quitting from a pause menu comes
+            # back here carrying the old session (island, inventory, quest
+            # flags) so Settings and Guide can round-trip; Start Game drops
+            # all of that and keeps only the player's own preferences.
+            old = self.state
+            self.state = GameState(character=old.character,
+                                   music_volume=old.music_volume,
+                                   sfx_volume=old.sfx_volume)
             self.window.show_view(CharacterSelectScene(self.state))
         elif chosen == self.SETTINGS:
             from game.screens.settings import SettingsScene

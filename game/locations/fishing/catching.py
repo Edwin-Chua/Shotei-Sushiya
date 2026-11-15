@@ -20,10 +20,21 @@ player is asked again, Catch or Run. Up to MAX_TRIES swings in all, though
 the player is never shown how many are left; if every one misses, the fish
 gets away and the island is told it was not caught.
 
+Before the net, the fish can be punched to stun it - optional, since the net
+can be swung at a fish never touched. "Punch", or X pressed while the
+question is up, lands one hit: a flash and a big X on the fish
+(game/locations/fishing/punch.py draws them), a shake of the screen, the fish
+knocked back and the punch's sound. Punching works as the net does: each
+hit has a chance of stunning it (STUN_CHANCE, a mythical fish's smaller),
+and the MAX_PUNCHES-th always does. Stunned, it stops still and wobbles with
+stars circling its head, the question is Catch or Run, and the net cannot
+miss it. A miss on a fish not yet stunned starts the punching over.
+
 Input order: the pause overlay first - ESCAPE pauses here, because every
 question in an encounter must be answered and there is nothing to back out
-of - then the conversation, which is the only other thing on screen. While
-the net is in the air nothing is asked, so nothing can be answered twice.
+of - then X for a punch while the question is up, then the conversation,
+which is the only other thing on screen. While the net is in the air
+nothing is asked, so nothing can be answered (or punched) twice.
 """
 
 import math
@@ -48,6 +59,8 @@ from game.shared.audio import (
     get_click_sound,
     get_island_music,
     get_net_sound,
+    get_punch_sound,
+    get_stun_sound,
 )
 from game.shared.dialogue.box import DialogueBox
 from game.shared.particles import ParticleField
@@ -58,6 +71,7 @@ from game.shared.widgets.hints import draw_key_hints
 from game.shared.widgets.menu import draw_dithered_ground, draw_gradient_sky
 from game.locations.fishing.fish import FishArt
 from game.locations.fishing.net import get_net_frames
+from game.locations.fishing.punch import Hit, draw_burst, draw_dizzy_stars, draw_x_mark
 from game.locations.fishing.shapes import ISLAND_TITLE, draw_cloud, draw_sun
 from game.locations.fishing.transitions import Fade
 
@@ -157,6 +171,35 @@ def get_catching_backdrop():
 class CatchingScene(GameplayScene):
     """One fish, met face to face, until it is caught or given up on."""
 
+    # Punching it first, to stun it - the net's own formula: each punch has a
+    # chance of stunning it, and the last of MAX_PUNCHES always does. Stunned,
+    # the net cannot miss. Each press of X while the question is up - or
+    # picking Punch - is one punch. Mashing means pressing again: a press
+    # inside the last punch's cooldown does nothing, and nor does X held
+    # down, which has to come up between punches.
+    PUNCH_KEY = arcade.key.X
+    MAX_PUNCHES = 5               # the fifth punch always stuns it
+    STUN_CHANCE = 0.3             # each punch's chance of stunning an ordinary fish
+    MYTHICAL_STUN_CHANCE = 0.2    # and a mythical one, which is tougher
+    HIT_COOLDOWN = 0.2            # seconds after a punch before another counts
+    # A hit, drawn over the fish (punch.py).
+    BURST_SECONDS = 0.25          # the star-shaped flash and its lines
+    BURST_SIZE = 72               # how far the flash's points reach, px
+    BURST_LINES = (6, 8)          # how many lines fly out of it, at random
+    MARK_SECONDS = 0.35           # the big X where the hit landed
+    MARK_SIZE = 58                # from the X's middle to a stroke's end, px
+    SHAKE_PX = 3                  # how far the screen shakes, px
+    SHAKE_SECONDS = 0.15
+    KNOCKBACK_PX = 22             # the fish knocked back, away from the player...
+    KNOCKBACK_SECONDS = 0.3       # ...and easing back over this long
+    # Stunned: it stops still and wobbles, stars circling over its head.
+    WOBBLE_DEGREES = 8
+    WOBBLE_SPEED = 2.0            # radians a second
+    STUN_STARS = 3
+    STAR_ORBIT = (56, 14)         # the stars' circle: half its width, half its depth, px
+    STAR_SPEED = 3.2              # radians a second round it
+    STAR_SIZE = 15                # a star's points, px
+
     # Where the two of them stand, read off the two sandbars painted into the
     # background (converted from the prototype's 960x620 window the same way
     # as the island's map, see game/locations/fishing/backdrop.py). The fish
@@ -173,6 +216,7 @@ class CatchingScene(GameplayScene):
     BOB_SPEED = 2.2
     AWAY_SECONDS = 1.6    # how long "You got away safely!" stands on its own
 
+    PUNCH_ANSWER = "Punch"
     CATCH_ANSWER = "Catch"
     RUN_ANSWER = "Run"
     YES, NO, OK = "Yes", "No", "OK"
@@ -190,7 +234,7 @@ class CatchingScene(GameplayScene):
     DODGE_HEIGHT = 46
     FLEE_SPEED = 900          # px a second, swimming off after the last miss
 
-    FOOTER = "W/S choose - ENTER answer - MOUSE click an answer - ESCAPE pause"
+    FOOTER = "W/S choose - ENTER answer - X punch - MOUSE click an answer - ESCAPE pause"
 
     # Fallback layout, used only if the catching painting is missing.
     PAINTED_WATER_TOP = 300
@@ -218,6 +262,25 @@ class CatchingScene(GameplayScene):
         self.netted = False         # caught: the net stays down over the fish
         self.dodge_for = 0.0        # seconds left of the hop out of a miss
         self.fleeing = False        # every swing missed: it swims off
+
+        self.offer_box = None       # the Punch / Catch / Run box, while it is up
+        self.hits = 0               # punches landed since it last woke
+        self.stunned = False
+        self.stunned_at = 0.0       # when, so its wobble starts from upright
+        self.hit_cooldown = 0.0     # seconds before another punch counts
+        self.x_held = False         # X down since it was last pressed
+        self.impacts = []           # hits still being drawn (punch.Hit)
+        self.shake_for = 0.0        # seconds left of the screen's shake
+        self.shake = (0.0, 0.0)     # and how far it is out this frame
+        self.knock_for = 0.0        # seconds left of the fish easing back
+        self.punch_sound = get_punch_sound()
+        self.stun_sound = get_stun_sound()    # silent while its file is missing
+        # Knocked back means away from the player: along the line from the
+        # near sandbar to the far one.
+        away_x, away_y = (self.FISH_SPOT[0] - self.MAN_SPOT[0],
+                          self.FISH_SPOT[1] - self.MAN_SPOT[1])
+        length = math.hypot(away_x, away_y)
+        self.away = (away_x / length, away_y / length)
 
         self.shine = fish.shining("big") if mythical else None
         self.fish_sprite = make_sprite(self.shine[0] if self.shine else fish.big,
@@ -253,11 +316,15 @@ class CatchingScene(GameplayScene):
         return f"mythical {self.fish.called}" if self.mythical else self.fish.called
 
     def _offer(self, text):
-        """Catch or Run, under `text` - kept, so that backing out of the
+        """Punch, Catch or Run - or, once the fish is stunned, Catch or Run
+        - under `text`. The text is kept, so that backing out of the
         question, or deciding not to run after all, asks it again as it was
         rather than starting the encounter over."""
         self.question = text
-        self._ask(text, (self.CATCH_ANSWER, self.RUN_ANSWER), self._answered)
+        options = ((self.CATCH_ANSWER, self.RUN_ANSWER) if self.stunned
+                   else (self.PUNCH_ANSWER, self.CATCH_ANSWER, self.RUN_ANSWER))
+        self._ask(text, options, self._answered)
+        self.offer_box = self.dialogue
 
     def _opening(self, _choice=None):
         opening = ("A mythical {0} appeared!" if self.mythical
@@ -265,7 +332,13 @@ class CatchingScene(GameplayScene):
         self._offer(opening.format(self.fish.called))
 
     def _answered(self, choice):
-        if choice == self.CATCH_ANSWER:
+        if choice == self.PUNCH_ANSWER:
+            # The same box goes straight back up, Punch still picked, so
+            # ENTER can be mashed as well as X - the box as it was, rather
+            # than asked again, so its line is not typed out again each hit.
+            self.dialogue = self.offer_box
+            self._punch()
+        elif choice == self.CATCH_ANSWER:
             self._swing()
         elif choice == self.RUN_ANSWER:
             self._really_run()
@@ -285,6 +358,67 @@ class CatchingScene(GameplayScene):
         self._ask(f"Are you sure you want to give up catching "
                   f"the {self.called}?", (self.YES, self.NO), answered)
 
+    # -- punching it --------------------------------------------------------------
+    @property
+    def stun_chance(self):
+        """Each punch's chance of stunning it: a mythical fish is tougher."""
+        return self.MYTHICAL_STUN_CHANCE if self.mythical else self.STUN_CHANCE
+
+    def _menu_idle(self):
+        """Whether the question is on screen and waiting - nothing in the
+        air, nothing decided, the screen not on its way up or down - which
+        is the only time X lands a punch."""
+        return (self.dialogue is not None and self.dialogue is self.offer_box
+                and not self.settled and self.swing_for == 0 and not self.fade.busy)
+
+    def _punch(self):
+        """One hit, if the fish can take one: not stunned already, and the
+        last hit's cooldown over. It lands with a flash and a big X on the
+        fish, a shake of the screen, the fish knocked back and the punch's
+        sound, and stuns it by chance - or for certain, the MAX_PUNCHES-th
+        time. Returns whether it landed."""
+        if self.stunned or self.settled or self.hit_cooldown > 0:
+            return False
+        self.hit_cooldown = self.HIT_COOLDOWN
+        self.hits += 1
+        fish = self.fish_sprite
+        x = fish.center_x + random.uniform(-0.22, 0.22) * fish.width
+        y = fish.center_y + random.uniform(-0.15, 0.2) * fish.height
+        self.impacts.append(Hit(x, y, random.randint(*self.BURST_LINES)))
+        self.particles.burst(x, y, 10, 300, 0.35, 5, (255, 248, 214, 255))
+        self.shake_for = self.SHAKE_SECONDS
+        self.knock_for = self.KNOCKBACK_SECONDS
+        self.punch_sound.play()
+        if self.hits >= self.MAX_PUNCHES or random.random() < self.stun_chance:
+            self._stun()
+        return True
+
+    def _stun(self):
+        """Out cold: it stops still and wobbles, stars round its head, and
+        with nothing left to punch the question is Catch or Run."""
+        self.stunned = True
+        self.stunned_at = self.elapsed
+        self.stun_sound.play()
+        self._offer(f"The {self.called} is stunned!")
+
+    def _catch_chance(self):
+        """The chance a swing holds the fish: its own - or, stunned, every
+        time. A fish out cold cannot slip out of the net."""
+        return 1.0 if self.stunned else self.chance
+
+    def _draw_hits(self):
+        """Over the fish: each hit's flash, then each hit's big X, and -
+        stunned - the stars circling its head."""
+        for hit in self.impacts:
+            draw_burst(hit, hit.age / self.BURST_SECONDS, self.BURST_SIZE)
+        for hit in self.impacts:
+            draw_x_mark(hit, hit.age / self.MARK_SECONDS, self.MARK_SIZE)
+        if self.stunned and self.fish_list:
+            fish = self.fish_sprite
+            draw_dizzy_stars(fish.center_x, fish.center_y + fish.height / 2 + 8,
+                             self.elapsed, self.STUN_STARS, self.STAR_ORBIT,
+                             self.STAR_SPEED, self.STAR_SIZE)
+
     # -- the net ----------------------------------------------------------------
     def _swing(self):
         """The net comes down over the fish. Whether it holds is settled when
@@ -295,7 +429,7 @@ class CatchingScene(GameplayScene):
 
     def _landed(self):
         self.tries_left -= 1
-        if random.random() < self.chance:
+        if random.random() < self._catch_chance():
             self._caught()
         else:
             self._missed()
@@ -314,7 +448,11 @@ class CatchingScene(GameplayScene):
         """The net comes up empty. The fish hops out of it with a splash, and
         either the player has another go - not told how many are left, so
         every swing could be the last - or that was the last one and it is
-        gone."""
+        gone.
+
+        Only a fish not stunned can be missed. The punches it had taken are
+        forgotten: the punching starts over, up to MAX_PUNCHES again."""
+        self.hits = 0
         self.dodge_for = self.DODGE_SECONDS
         self.particles.burst(self.fish_sprite.center_x, self.fish_sprite.center_y - 20,
                              18, 260, 0.55, 6, (215, 240, 255, 255))
@@ -382,6 +520,8 @@ class CatchingScene(GameplayScene):
         get_island_music().stop()
         self.music.start()
         get_click_sound().load()
+        self.punch_sound.load()       # read now, not on the first hit
+        self.stun_sound.load()
         if not self.opened:
             self.opened = True
             self.fade.from_black()
@@ -392,25 +532,51 @@ class CatchingScene(GameplayScene):
         to landing it or letting it go, and no further."""
         self.music.stop()
         self.controls.clear()
+        self.x_held = False
+
+    def _draw_world(self, shaking=False):
+        """The picture: backdrop, the fish, the net, the player, and the
+        hits over the fish. Shaking, the painting is drawn a touch larger,
+        so no edge of it comes away from the canvas as the camera moves."""
+        if self.backdrop:
+            painting = self.backdrop[0]
+            if shaking:
+                painting.scale = 1.0 + 2.0 * (self.SHAKE_PX + 1) / SCREEN_HEIGHT
+            self.backdrop.draw()
+            painting.scale = 1.0
+        else:
+            draw_gradient_sky()
+            draw_sun()
+            draw_cloud(220, 540)
+            draw_dithered_ground()
+            arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0,
+                                              self.PAINTED_WATER_TOP,
+                                              (60, 120, 170, 180))
+        self.fish_list.draw()
+        self._draw_net()
+        self.character.draw_shadow()
+        self.characters.draw(pixelated=True)
+        self.particles.draw()
+        self._draw_hits()
 
     def on_draw(self):
         self.clear()
-        with self.window.canvas_camera.activate():
-            if self.backdrop:
-                self.backdrop.draw()
+        camera = self.window.canvas_camera
+        with camera.activate():
+            shake_x, shake_y = self.shake
+            if shake_x or shake_y:
+                # The picture shakes and the words over it do not: the
+                # camera is moved for the one and put back for the other.
+                home = camera.position
+                camera.position = (home[0] - shake_x, home[1] - shake_y)
+                camera.use()
+                try:
+                    self._draw_world(shaking=True)
+                finally:
+                    camera.position = home
+                    camera.use()
             else:
-                draw_gradient_sky()
-                draw_sun()
-                draw_cloud(220, 540)
-                draw_dithered_ground()
-                arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0,
-                                                  self.PAINTED_WATER_TOP,
-                                                  (60, 120, 170, 180))
-            self.fish_list.draw()
-            self._draw_net()
-            self.character.draw_shadow()
-            self.characters.draw(pixelated=True)
-            self.particles.draw()
+                self._draw_world()
 
             draw_location_title(ISLAND_TITLE)
             draw_key_hints(self.FOOTER)
@@ -439,20 +605,44 @@ class CatchingScene(GameplayScene):
         self.fade.update(dt)
         self.character.update_animation(dt)
         self.particles.update(dt)
+        self._update_hits(dt)
         # The fish rides up and down where it sits. Two sprites stood
         # perfectly still facing each other is a screenshot, not a scene.
         # Out of a net that missed it hops, and after the last miss it swims
-        # off the edge of the picture.
+        # off the edge of the picture. Punched, it is knocked back away from
+        # the player and eases back; stunned, it stops riding the water and
+        # wobbles where it is instead.
         hop = 0.0
         if self.dodge_for > 0:
             hop = math.sin(math.pi * (1 - self.dodge_for / self.DODGE_SECONDS)) * self.DODGE_HEIGHT
-        self.fish_sprite.center_y = (self.FISH_SPOT[1]
-                                     + math.sin(self.elapsed * self.BOB_SPEED)
-                                     * self.BOB_HEIGHT + hop)
+        bob = 0.0 if self.stunned else math.sin(self.elapsed * self.BOB_SPEED) * self.BOB_HEIGHT
+        knock = self.KNOCKBACK_PX * (self.knock_for / self.KNOCKBACK_SECONDS) ** 2
+        self.fish_sprite.center_y = self.FISH_SPOT[1] + bob + hop + knock * self.away[1]
         if self.fleeing:
             self.fish_sprite.center_x += self.FLEE_SPEED * dt
+        else:
+            self.fish_sprite.center_x = self.FISH_SPOT[0] + knock * self.away[0]
+        self.fish_sprite.angle = (
+            math.sin((self.elapsed - self.stunned_at) * self.WOBBLE_SPEED) * self.WOBBLE_DEGREES
+            if self.stunned else 0.0)
         if self.shine and self.fish_list:
             self.fish_sprite.texture = self.shine[FishArt.shine_frame(self.elapsed)]
+
+    def _update_hits(self, dt):
+        """Each hit's flash and X along, gone once both have played; the
+        cooldown down; the screen's shake, smaller as it dies away."""
+        self.hit_cooldown = max(self.hit_cooldown - dt, 0.0)
+        lasts = max(self.BURST_SECONDS, self.MARK_SECONDS)
+        for hit in self.impacts:
+            hit.age += dt
+        self.impacts = [hit for hit in self.impacts if hit.age < lasts]
+        self.knock_for = max(self.knock_for - dt, 0.0)
+        self.shake_for = max(self.shake_for - dt, 0.0)
+        if self.shake_for > 0:
+            reach = self.SHAKE_PX * (0.4 + 0.6 * self.shake_for / self.SHAKE_SECONDS)
+            self.shake = (random.choice((-1.0, 1.0)) * reach, random.uniform(-reach, reach))
+        else:
+            self.shake = (0.0, 0.0)
 
     # -- input ----------------------------------------------------------------
     def on_mouse_motion(self, x, y, dx, dy):
@@ -474,6 +664,12 @@ class CatchingScene(GameplayScene):
     def on_key_press(self, key, modifiers):
         if self.pause.on_key_press(key, modifiers):
             return
+        if key == self.PUNCH_KEY:
+            held, self.x_held = self.x_held, True
+            if self._menu_idle():
+                if not held:          # X held down is not mashing
+                    self._punch()
+                return
         if self.leaving_in > 0:
             self._leave(caught=False)
         elif self.dialogue and not self.fade.busy:
@@ -483,3 +679,8 @@ class CatchingScene(GameplayScene):
                 self.dialogue.skip()
             else:
                 self.dialogue.on_key_press(key)
+
+    def on_key_release(self, key, modifiers):
+        super().on_key_release(key, modifiers)
+        if key == self.PUNCH_KEY:
+            self.x_held = False       # up again: the next press is a hit

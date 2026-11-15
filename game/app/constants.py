@@ -199,47 +199,51 @@ FISHING_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "fishing_obstacles.json")
 # What plays under each of them, on a loop, for as long as the player is
 # there. A mythical fish brings its own track, which is most of what makes
 # meeting one feel different from meeting the tenth mackerel.
+#
+# Every track plays equally loud: about -40 dBFS (RMS) at the Music slider's
+# default, which leaves the footsteps, the sea and the other effects heard
+# over the music rather than buried under it - with the speakers turned well
+# up, the tracks at their old levels drowned the footsteps by 10-15 dB.
+# The files are mastered differently, so their base volumes differ. Measured
+# over each whole track, RMS in dBFS, and the base volume that brings it to
+# -40 (base = 100 * 10 ** ((-40 - dBFS) / 20)):
+#
+#   main_menu          -13.9 ->  5     main_island       -19.6 -> 10
+#   island_scene       -15.5 ->  6     farming_island    -21.2 -> 11
+#   catching_fish      -18.9 ->  9     mythical_fish     -14.1 ->  5
+#   kitchen_afternoon  -14.2 ->  5 (game/locations/kitchen/sounds.py)
+#
+# Music.level is volume/100, so every one of them is an attenuation - no
+# clipping risk.
+MUSIC_SLIDER_DEFAULT = 10    # where the Music slider starts, and the level
+                             # every base volume below is given at
 ISLAND_BGM = os.path.join(str(AUDIO_DIR), "main_menu.mp3")
 CATCHING_BGM = os.path.join(str(AUDIO_DIR), "catching_fish_scene.mp3")
 MYTHICAL_BGM = os.path.join(str(AUDIO_DIR), "mythical_fish_scene.mp3")
-ISLAND_BGM_VOLUME = 10       # 0-100, read the way a device volume slider does
-CATCHING_BGM_VOLUME = 10
-MYTHICAL_BGM_VOLUME = 10
+ISLAND_BGM_VOLUME = 5        # 0-100, read the way a device volume slider does
+CATCHING_BGM_VOLUME = 9
+MYTHICAL_BGM_VOLUME = 5
 
 # Scene 1, the restaurant island. Its own track, distinct from the menu
-# music. Measured the same way as the farm track below (first 30 seconds,
-# RMS): main_menu -13.47 dBFS, main_island -17.09 dBFS, so 3.6 dB quieter.
-# 20 * 10**(3.6/20) = 30 makes the two sound equally loud.
+# music; mastered quieter than it (see the table above).
 RESTAURANT_BGM = os.path.join(str(AUDIO_DIR), "main_island.mp3")
-RESTAURANT_BGM_VOLUME = 30
+RESTAURANT_BGM_VOLUME = 10
 
 # Scene 3's farming island. Its own track rather than the fishing island's,
-# since the two islands are meant to feel like different places.
-#
-# Louder than the other three on purpose: this file is mastered quieter than
-# they are. Measured over the first 30 seconds of each track, RMS in dBFS:
-#
-#   island (fishing)  -13.85     mythical  -13.56
-#   catching          -18.56     farm      -22.71
-#
-# So it sits about 8.9 dB below the island track the player hears in the menu
-# immediately before arriving here. Matching that means multiplying the
-# amplitude by 10**(8.9/20) = 2.8, hence 28 rather than 10. It is still an
-# attenuation - Music.level is volume/100 - so there is no clipping risk.
+# since the two islands are meant to feel like different places. The
+# quietest-mastered file of them all, so the highest base volume.
 FARM_BGM = os.path.join(str(AUDIO_DIR), "farming_island.mp3")
-FARM_BGM_VOLUME = 40
+FARM_BGM_VOLUME = 11
 
 # Scene 2's fishing island (Momoshima). Its own track, like the farm's: the
-# menus and the restaurant keep ISLAND_BGM above, and the island the fishing
-# is done from has the prototype's island_scene.mp3 under it - the "island
-# (fishing)" row of the loudness table above, at the level it was balanced at.
+# menus keep ISLAND_BGM above, and the island the fishing is done from has
+# the prototype's island_scene.mp3 under it.
 FISHING_BGM = os.path.join(str(AUDIO_DIR), "island_scene.mp3")
-FISHING_BGM_VOLUME = 10
+FISHING_BGM_VOLUME = 6
 # The sea under the fishing island's music: waves washing in, looped. The
-# recording is very quiet - about a thirty-seventh of the island track's
-# loudness - so even at full volume it sits some 11 dB under the music at
-# its volume of 10: there to be heard, never over the music. It follows the
-# Music slider with the music, so turning one down turns both.
+# recording is very quiet (-46.5 dBFS), so it plays at full volume, which
+# puts it about 6.5 dB under the music: plainly there, never over it. It
+# follows the Music slider with the music, so turning one down turns both.
 SEA_WAVES_AMBIENCE = os.path.join(str(AUDIO_DIR), "Sea Waves - Sound Effect.mp3")
 SEA_WAVES_VOLUME = 100
 
@@ -252,7 +256,8 @@ CLICK_SFX_VOLUME = 15
 # Each of these has its own volume on the same 0-100 scale. The Settings
 # "Sound" slider scales all sound effects together (game/shared/audio.py's
 # set_sound_volume), keeping the differences between them.
-FOOTSTEP_VOLUME = 40         # grass footsteps under the player
+FOOTSTEP_VOLUME = 63         # grass footsteps under the player, level with the
+                             # music (-40 dBFS over each footfall's first beat)
 VOICE_VOLUME = 40            # animalese speech blips in dialogue
 BOAT_SAIL_VOLUME = 15        # the postman's boat arriving and leaving (Scene 1)
 
@@ -295,6 +300,21 @@ BARN_DOOR_SFX_VOLUME = 45
 NET_SFX = os.path.join(str(SOUND_EFFECT_DIR), "net_catching.mp3")
 NET_SFX_VOLUME = 45
 
+# A punch landing on a hooked fish, once per hit (catching.py's _punch). The
+# file opens on two seconds of silence, so each hit starts PUNCH_SFX_START
+# seconds in, just ahead of the blow. Over its first beat it is about a
+# quarter louder than the net, and it is heard several times in a row, so it
+# is set a few decibels under the net.
+PUNCH_SFX = os.path.join(str(SOUND_EFFECT_DIR), "Punch Sound Effect.mp3")
+PUNCH_SFX_VOLUME = 25
+PUNCH_SFX_START = 2.03
+
+# The moment a punched fish is stunned, once (catching.py's _stun). Until
+# stun.mp3 is added to assets/sound_effect/, the stun is silent: a missing
+# file plays nothing rather than stopping the game.
+STUN_SFX = os.path.join(str(SOUND_EFFECT_DIR), "stun.mp3")
+STUN_SFX_VOLUME = 40
+
 # The swish of the fishing rod coming out - Q, or a cast off the shore
 # (game/locations/fishing/scene.py's _rod_out). A short, sharp clip, a touch
 # under the net on this scale.
@@ -310,16 +330,17 @@ HOP_SFX_VOLUME = 12
 # Footsteps on the fishing island's boards - the pier and the jetty - in place
 # of the grass ones (game/locations/fishing/scene.py's _footstep_sound). Cut
 # to its first footfall like those, which is far louder in its file than the
-# grass one is in its own: at a quarter of FOOTSTEP_VOLUME the two peak about
-# level, the wood a little more solid underfoot.
+# grass one is in its own: at 10 it plays at -40 dBFS, level with the grass
+# footsteps and the music.
 WOOD_STEP_SFX = os.path.join(str(SOUND_EFFECT_DIR), "walking_on_wood.mp3")
 WOOD_STEP_VOLUME = 10
 
 # And on the rest of the island, sand. Its clip opens on a third of a second
 # of silence, so each footfall starts SAND_STEP_START seconds into it, just
-# ahead of the first step. Softer than the boards, a little over the grass.
+# ahead of the first step. At 50 it plays level with the boards, the grass
+# and the music (-40 dBFS).
 SAND_STEP_SFX = os.path.join(str(SOUND_EFFECT_DIR), "walking_on_sand.mp3")
-SAND_STEP_VOLUME = 25
+SAND_STEP_VOLUME = 50
 SAND_STEP_START = 0.34
 
 # The animalese voice library: one recording of every letter A-Z, each a

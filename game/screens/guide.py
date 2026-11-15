@@ -56,6 +56,7 @@ class GuideScene(FrontScene):
         ("Fishing", (
             (("Q",), "", "Take out or put away the rod", "Q"),
             (("Mouse",), "", "Click the sea or a fish", ("Q", "Mouse")),
+            (("X",), "", "Punch a hooked fish to stun it", "X"),
         )),
         ("Your journal", (
             (("M",), "", "Open the island map", "M"),

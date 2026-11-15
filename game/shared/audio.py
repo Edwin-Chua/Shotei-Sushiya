@@ -23,6 +23,7 @@ from game.app.constants import (
     PROJECT_DIR,
     ISLAND_BGM,
     ISLAND_BGM_VOLUME,
+    MUSIC_SLIDER_DEFAULT,
     CATCHING_BGM,
     CATCHING_BGM_VOLUME,
     MYTHICAL_BGM,
@@ -47,6 +48,11 @@ from game.app.constants import (
     BARN_DOOR_SFX_VOLUME,
     NET_SFX,
     NET_SFX_VOLUME,
+    PUNCH_SFX,
+    PUNCH_SFX_VOLUME,
+    PUNCH_SFX_START,
+    STUN_SFX,
+    STUN_SFX_VOLUME,
     ROD_SFX,
     ROD_SFX_VOLUME,
     HOP_SFX,
@@ -202,11 +208,12 @@ class Music:
 
 _MUSIC = {}
 
-# The Settings "Music" slider. It reads in the menu track's own volume (so
-# the default shows 20), and every track is scaled by it relative to its own
-# base volume - which keeps the loudness balancing between the files.
-MUSIC_REFERENCE = ISLAND_BGM_VOLUME
-_music_level = ISLAND_BGM_VOLUME
+# The Settings "Music" slider. It starts at MUSIC_SLIDER_DEFAULT (so the
+# default shows 10), and every track is scaled by it relative to its own
+# base volume, given at that level - which keeps the loudness balancing
+# between the files (game/app/constants.py).
+MUSIC_REFERENCE = MUSIC_SLIDER_DEFAULT
+_music_level = MUSIC_SLIDER_DEFAULT
 
 
 def _apply_level(track):
@@ -470,6 +477,8 @@ _FOOTSTEP = None
 _WOOD_STEP = None
 _SAND_STEP = None
 _NET = None
+_PUNCH = None
+_STUN = None
 _ROD = None
 _HOP = None
 
@@ -549,6 +558,24 @@ def get_net_sound():
     if _NET is None:
         _NET = _effect(NET_SFX, NET_SFX_VOLUME)
     return _NET
+
+
+def get_punch_sound():
+    """A punch landing on a hooked fish, one per hit, loaded once - from
+    just before the blow, past the silence its file opens with."""
+    global _PUNCH
+    if _PUNCH is None:
+        _PUNCH = _effect(PUNCH_SFX, PUNCH_SFX_VOLUME, start=PUNCH_SFX_START)
+    return _PUNCH
+
+
+def get_stun_sound():
+    """A punched fish going dizzy, once per stun, loaded once. Silent while
+    its file is missing, like any other effect."""
+    global _STUN
+    if _STUN is None:
+        _STUN = _effect(STUN_SFX, STUN_SFX_VOLUME)
+    return _STUN
 
 
 def get_rod_sound():

@@ -407,7 +407,7 @@ the farm simulation, including dialogue, journal and collider editing.
 without changing Scene 1. Five rays have different intensity multipliers
 (1.15, 0.70, 0.95, 0.55, 0.80) and independent slow brightness cycles.
 All five remain visible simultaneously, with gentle variation rather than fading away.
-Pale cream shafts have feathered edges, with a soft peach upper-left glow.
+Soft pale-yellow shafts have feathered edges, with a warm golden upper-left glow.
 The full-screen wash, dust and cloud dimmer are disabled; there are no
 drifting cloud shadows. Rays draw over the world and below UI,
 and pause with the farm simulation.
@@ -462,3 +462,14 @@ after 6-12 seconds, then at random 14-28-second gaps. Each call lasts at
 most 2.5 seconds and respects the Sound slider. Calls stop during pause,
 dialogue, journal, brushing and when leaving the barn, so they do not
 overlap the cow-care completion moos.
+
+### Farm objectives
+
+`game/locations/farm/objective.py` selects the next gathering objective from
+actual stock, and reuses KitchenHud's existing sliding OBJECTIVE card without
+changing the kitchen. The farm guides vegetables, paddy harvesting/milling,
+eggs, cow brushing and the captain's return trip. Tasks can be completed in
+any order; collected ingredients skip their prompts. The barn instead guides
+talking to the keeper, brushing, collecting the pending beef and returning
+outside. The card sits at top-left and hides during modal activities, pause
+and editing, while the shared GameState remains the source of progress.

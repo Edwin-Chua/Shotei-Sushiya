@@ -1,25 +1,27 @@
 """
 [Member 2] Scene 2 - Captain Hook, out on the jetty in front of the boat shed.
 
-Everything that is his: the art, cut out of its sheet; where he stands; what
-he says; and the thought bubble with a shimmering fish in it that hangs over
-him until he gets one. The fishing island (game/locations/fishing/scene.py)
-walks the player out to him and runs the conversation.
+Everything that is his: the art, cut out of its sheet (him standing and
+walking each way, and at the tiller of his boat); where he stands; what he
+says; and the boat ticket he trades. The fishing island
+(game/locations/fishing/scene.py) walks the player out to him and runs the
+conversation, and game/locations/fishing/ferry.py walks the two of them
+aboard his boat and sails it.
 
 The story follows the proposal's storyboard, in two scenes:
   - The Captain's Request: the first time the player talks to him, he asks
-    for a Mythical Fish - the one in his thought bubble - in exchange for
-    "something".
+    for a Mythical Fish in exchange for "something".
   - Returning to the Captain: landing a Mythical Fish after that says he has
     been waiting; handing it over to him gets the boat ticket.
+After that, the ticket is passage: he sails the player to whichever island
+they pick on his chart.
 """
 
-import math
 import os
 
 import arcade
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from game.app.constants import CAPTAIN_SHEET, GENERATED_DIR
 from game.shared.art import border_seed, build_texture, flood_from
@@ -27,10 +29,10 @@ from game.shared.art import border_seed, build_texture, flood_from
 SPEAKER = "Captain Hook"
 VOICE = "captain"          # the deep voice in game/shared/dialogue/voice.py
 
-# Where he stands: on the jetty in front of the boat shed's lean-to, facing
-# west along the planks towards whoever walks out to him. Arcade coordinates,
-# y up - the planks run from about y 225 to 312 here.
-JETTY_SPOT = (1750, 262)
+# Where he stands: on the jetty in front of the boat shed's lean-to, between
+# two of the posts along its front edge. Arcade coordinates, y up - the
+# planks run from about y 235 to 318 here.
+JETTY_SPOT = (1712, 275)
 TALK_RADIUS = 160
 
 # -- what he says: the proposal's storyboard, word for word --------------------
@@ -47,60 +49,92 @@ RETURNING = ("The Mythical Fish gleams in your hands, scales flickering every "
 DEAL = "Well now... you actually did it. A deal's a deal."
 
 # Not in the storyboard: asked again with nothing to show him, he says what he
-# is after once more; after the trade there is nothing left to ask for.
+# is after once more; and once the ticket is the player's, he will sail them
+# to whichever island they point to on his chart (ferry.py).
 REMINDER = REQUEST[1]
-TRADED = "A deal's a deal, kid. That ticket's yours."
+PASSAGE = ("Ticket in hand, eh? Then climb aboard, kid. Point to an island on "
+           "my chart, and I'll sail you there.")
 
 TICKET = "Boat Ticket"     # the banner adds "Collected!" itself
 
 # -- his art -------------------------------------------------------------------
-# The sheet is one painting of him standing in profile, 2816x1536, with its
-# transparency flattened onto a checkerboard of two greys (about 56 and 107).
-# His beard is grey as well, so the shared key_checkerboard() - which takes
-# only the lighter squares, and anything light and grey touching them - would
-# leave the dark squares and take the beard. Here the background is whatever
-# is the checkerboard's own grey AND can be reached from the sheet's edge
-# without crossing him.
-CHECK_CHROMA = 14          # max(r,g,b) - min(r,g,b): the squares are neutral
-CHECK_VALUES = (38, 126)   # ...and between these two greys
-CUT_SHRINK = 4             # keyed at a quarter size: 0.2s rather than 12
+# The sheet (CAPTAIN_SHEET, 2400x1792) is three rows of drawings on a plain
+# grey of about 76: ten of him facing the camera - five from the front, then
+# five from behind - ten walking west in profile, and four of him at the
+# tiller of his sailing boat, heading east. It is a JPEG, so the grey wanders
+# a little and smears into the edges of each drawing. Background is anything
+# within SHEET_TOLERANCE of the grey that can be reached from the edge of the
+# drawing's own box, plus any enclosed pocket of very nearly the exact grey -
+# the gap between an arm and his coat, the sky inside the boat's rigging.
+SHEET_GREY = (76, 76, 76)
+SHEET_TOLERANCE = 22
+POCKET_TOLERANCE = 14
+SHEET_SHRINK = 2           # keyed at half size: still twice what is drawn, and quick
 HEIGHT = 94                # px on the canvas, boots to cap - a head over the player
+# The sailing cutscene draws its boat this tall (game/screens/sailing.py), so
+# his boat is cut to it and drawn one to one.
+BOAT_HEIGHT = 112
 
-_TEXTURE = None
+# His walk each way he can face, as (row, first drawing, drawings) on the
+# sheet: five from the front, five from behind, ten in profile. Walking east
+# is his westward walk mirrored.
+WALKS = {"south": (0, 0, 5), "north": (0, 5, 5), "west": (1, 0, 10)}
+# The drawing of each walk he stands in. From the front and from behind the
+# first is him stood still; every profile is mid-stride, so the profile is
+# the one he turns to when somebody is beside him rather than how he waits.
+STANDING = {"south": 0, "north": 0, "west": 3, "east": 3}
+BOAT_ROW = 2
+
+_TEXTURES = None
+_WALKS = None
+_BOAT_FRAMES = None
 
 
-def _cut_out():
-    """Him alone, HEIGHT pixels tall, or None if the sheet has no figure."""
-    sheet = Image.open(CAPTAIN_SHEET).convert("RGB")
-    # Nearest-neighbour, so the checkerboard's greys stay exactly themselves.
-    small = sheet.resize((sheet.width // CUT_SHRINK, sheet.height // CUT_SHRINK),
-                         Image.NEAREST)
-    pixels = np.asarray(small).astype(np.int16)
-    neutral = (pixels.max(axis=2) - pixels.min(axis=2)) <= CHECK_CHROMA
-    value = pixels.mean(axis=2)
-    checker = neutral & (value >= CHECK_VALUES[0]) & (value <= CHECK_VALUES[1])
-    figure = ~flood_from(checker, border_seed(checker.shape))
-    rows, cols = np.nonzero(figure)
-    if not len(rows):
-        return None
-    # The one shape nearest the middle is him; anything else left on the
-    # sheet - the little sparkle down in one corner - is not.
-    middle = np.argmin((rows - figure.shape[0] / 2) ** 2
-                       + (cols - figure.shape[1] / 2) ** 2)
-    seed = np.zeros(figure.shape, dtype=bool)
-    seed[rows[middle], cols[middle]] = True
-    figure = flood_from(figure, seed)
-    rows, cols = np.nonzero(figure)
-    box = (cols.min(), rows.min(), cols.max() + 1, rows.max() + 1)
-    alpha = np.where(figure, 255, 0).astype(np.uint8)
-    cut = Image.fromarray(np.dstack([np.asarray(small), alpha])).crop(box)
-    # Shrunk with its alpha premultiplied, so no grey creeps in round his
+def _runs(flags, shortest):
+    """(start, end) of each run of True in a row of flags, if long enough."""
+    runs, start = [], None
+    for index, flag in enumerate(list(flags) + [False]):
+        if flag and start is None:
+            start = index
+        elif not flag and start is not None:
+            if index - start >= shortest:
+                runs.append((start, index))
+            start = None
+    return runs
+
+
+def _sheet():
+    """The sheet at half size, as pixels, and every drawing's box on it, row
+    by row: found from where the drawings are rather than from fixed
+    numbers, so a sheet drawn a little differently still cuts."""
+    sheet = Image.open(CAPTAIN_SHEET).convert("RGB").reduce(SHEET_SHRINK)
+    pixels = np.asarray(sheet).astype(np.int16)
+    drawn = np.abs(pixels - SHEET_GREY).max(axis=2) > SHEET_TOLERANCE
+    rows = []
+    for top, bottom in _runs(drawn.sum(axis=1) > 2, 20):
+        spans = _runs(drawn[top:bottom].sum(axis=0) > 1, 20)
+        rows.append([(left, top, right, bottom) for left, right in spans])
+    return pixels, rows
+
+
+def _cut(pixels, box, height):
+    """One drawing alone, `height` pixels tall."""
+    left, top, right, bottom = box
+    pad = 3
+    crop = pixels[max(top - pad, 0):bottom + pad, max(left - pad, 0):right + pad]
+    away = np.abs(crop - SHEET_GREY).max(axis=2)
+    background = flood_from(away <= SHEET_TOLERANCE, border_seed(away.shape))
+    background |= away <= POCKET_TOLERANCE
+    alpha = np.where(background, 0, 255).astype(np.uint8)
+    cut = Image.fromarray(np.dstack([crop.astype(np.uint8), alpha]))
+    cut = cut.crop(cut.getchannel("A").getbbox())
+    # Shrunk with its alpha premultiplied, so no grey creeps in round the
     # edges, and then the edge made hard again: he is pixel art.
-    width = max(1, round(cut.width * HEIGHT / cut.height))
-    cut = cut.convert("RGBa").resize((width, HEIGHT), Image.LANCZOS).convert("RGBA")
-    pixels = np.asarray(cut).copy()
-    pixels[..., 3] = np.where(pixels[..., 3] >= 110, 255, 0)
-    return Image.fromarray(pixels)
+    width = max(1, round(cut.width * height / cut.height))
+    cut = cut.convert("RGBa").resize((width, height), Image.LANCZOS).convert("RGBA")
+    out = np.asarray(cut).copy()
+    out[..., 3] = np.where(out[..., 3] >= 110, 255, 0)
+    return Image.fromarray(out)
 
 
 # A stand-in if the sheet is missing or has nothing on it: cap, beard, coat
@@ -124,67 +158,72 @@ _STAND_IN_PALETTE = {"N": (34, 48, 92, 255), "Y": (232, 184, 72, 255),
                      "K": (28, 32, 52, 255), "B": (16, 16, 20, 255)}
 
 
+FACINGS = ("south", "north", "west", "east")
+
+
+def _cut_on_foot():
+    """Every drawing of him on foot, cut out of the sheet once per run and
+    kept: his walk each way (WALKS), and from those, how he stands
+    (STANDING). A stand-in captain for all of it if the sheet is missing or
+    will not cut."""
+    global _TEXTURES, _WALKS
+    try:
+        pixels, rows = _sheet()
+        walks = {facing: [_cut(pixels, rows[row][drawing], HEIGHT)
+                          for drawing in range(first, first + count)]
+                 for facing, (row, first, count) in WALKS.items()}
+        walks["east"] = [ImageOps.mirror(image) for image in walks["west"]]
+        walks["south"][STANDING["south"]].save(os.path.join(GENERATED_DIR,
+                                                            "captain_hook.png"))
+        _WALKS = {facing: [arcade.Texture(image, hash=f"captain-hook-{facing}-{step}")
+                           for step, image in enumerate(images)]
+                  for facing, images in walks.items()}
+    except Exception as unusable:   # missing, unreadable, or not his three rows
+        print(f"{os.path.basename(CAPTAIN_SHEET)} not usable ({unusable}) - "
+              "drawing a stand-in captain.")
+        stand_in = build_texture("captain_stand_in", _STAND_IN,
+                                 _STAND_IN_PALETTE, scale=8)
+        _WALKS = {facing: [stand_in] for facing in FACINGS}
+    _TEXTURES = {facing: frames[min(STANDING[facing], len(frames) - 1)]
+                 for facing, frames in _WALKS.items()}
+
+
+def get_captain_textures():
+    """Him standing, facing each of FACINGS."""
+    if _TEXTURES is None:
+        _cut_on_foot()
+    return _TEXTURES
+
+
+def get_captain_walk():
+    """His walk, facing each of FACINGS: a list of drawings, one per stride."""
+    if _WALKS is None:
+        _cut_on_foot()
+    return _WALKS
+
+
 def get_captain_texture():
-    """His sprite, cut out of the sheet once per run and kept."""
-    global _TEXTURE
-    if _TEXTURE is None:
-        figure = _cut_out() if os.path.isfile(CAPTAIN_SHEET) else None
-        if figure is None:
-            print("captain_hook.png not usable - drawing a stand-in captain.")
-            _TEXTURE = build_texture("captain_stand_in", _STAND_IN,
-                                     _STAND_IN_PALETTE, scale=8)
-        else:
-            path = os.path.join(GENERATED_DIR, "captain_hook.png")
-            figure.save(path)
-            _TEXTURE = arcade.load_texture(path)
-    return _TEXTURE
+    """Him facing out from the jetty, stood still - how he waits until
+    somebody comes up to him."""
+    return get_captain_textures()["south"]
 
 
-# -- the thought he is having ---------------------------------------------------
-# The storyboard's picture of what he wants: a cloud over his head with the
-# fish in it. Kept up until he has one, so a player who has not spoken to him
-# yet can see from the beach that the captain on the jetty is after something.
-BUBBLE = (255, 255, 250, 240)
-BUBBLE_EDGE = (74, 50, 36, 255)
-BUBBLE_SIZE = (132, 88)    # width, height of the cloud
-BUBBLE_LIFT = 110          # from the top of his cap to the cloud's middle,
-                           # clear of the "Hold E" prompt floating over him
-BUBBLE_BOB = 2.5           # how far it drifts up and down
-BUBBLE_SPEED = 1.8
-
-
-def _cloud(cx, cy, width, height, colour, grow):
-    """A cloud of puffs round an oval, each puff `grow` px bigger than its
-    drawing: drawn once in the outline colour and grown, then again in
-    white, it comes out outlined only round the outside."""
-    arcade.draw_ellipse_filled(cx, cy, width * 0.78 + grow * 2, height * 0.7 + grow * 2,
-                               colour)
-    for i in range(9):
-        angle = math.tau * i / 9 + 0.3
-        arcade.draw_circle_filled(cx + math.cos(angle) * width * 0.34,
-                                  cy + math.sin(angle) * height * 0.28,
-                                  height * 0.3 + grow, colour)
-
-
-def draw_thought(head_x, head_y, fish, elapsed):
-    """The cloud over his head, rising from (head_x, head_y), with the fish
-    texture `fish` swimming in it."""
-    bob = math.sin(elapsed * BUBBLE_SPEED) * BUBBLE_BOB
-    cx, cy = head_x, head_y + BUBBLE_LIFT + bob
-    width, height = BUBBLE_SIZE
-    # The trail of little puffs from his head up to the cloud's underside.
-    underside = cy - height * 0.55
-    for share, radius in ((0.25, 5), (0.65, 8)):
-        x, y = head_x - 4, head_y + 10 + (underside - head_y - 10) * share
-        arcade.draw_circle_filled(x, y, radius + 3, BUBBLE_EDGE)
-        arcade.draw_circle_filled(x, y, radius, BUBBLE)
-    _cloud(cx, cy, width, height, BUBBLE_EDGE, 3)
-    _cloud(cx, cy, width, height, BUBBLE, 0)
-    # The fish, as big as fits inside with room round it, facing the way he does.
-    room_w, room_h = width * 0.62, height * 0.5
-    zoom = min(room_w / fish.width, room_h / fish.height)
-    arcade.draw_texture_rect(fish, arcade.XYWH(cx, cy, fish.width * zoom,
-                                               fish.height * zoom))
+def get_captain_boat(facing_right=True):
+    """His sailing boat, one drawing per frame, BOAT_HEIGHT tall and facing
+    the way asked - or [] if the sheet will not give it, in which case the
+    sailing cutscene keeps its own boat."""
+    global _BOAT_FRAMES
+    if _BOAT_FRAMES is None:
+        try:
+            pixels, rows = _sheet()
+            _BOAT_FRAMES = [_cut(pixels, box, BOAT_HEIGHT) for box in rows[BOAT_ROW]]
+        except Exception as unusable:
+            print(f"his boat on {os.path.basename(CAPTAIN_SHEET)} is not usable "
+                  f"({unusable}) - the usual boat sails instead.")
+            _BOAT_FRAMES = []
+    return [arcade.Texture(frame if facing_right else ImageOps.mirror(frame),
+                           hash=f"captain-boat-{index}-{facing_right}")
+            for index, frame in enumerate(_BOAT_FRAMES)]
 
 
 # -- the boat ticket --------------------------------------------------------------

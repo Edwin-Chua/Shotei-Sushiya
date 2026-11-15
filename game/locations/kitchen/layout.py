@@ -63,16 +63,6 @@ SERVE_STAND = (760, 518)          # north-west of the table, facing it
 DISH_SPOTS = ((821, 435), (913, 375), (1005, 315))   # along the long axis
 PARENT_SEATS = {"mum": (999, 446), "dad": (1089, 386)}   # the two cushions
 
-# -- light -------------------------------------------------------------------
-LANTERNS = (
-    (342, 387),                           # entrance post, lit by hand at dusk
-    (57, 657),                            # left wall, by the railing
-    (711, 952), (1022, 952), (1128, 952), # back wall
-    (511, 990), (1755, 948),              # the neighbours' houses
-)
-ENTRANCE_LANTERN = LANTERNS[0]
-SHOJI_WINDOW = (120, 580, 245, 750)  # left-wall shoji (left, bottom, right, top): sunbeam source
-
 # Every point the boots must be able to reach. Used by
 # tools/check_kitchen.py and tests/test_kitchen_layout.py.
 WALK_TARGETS = {

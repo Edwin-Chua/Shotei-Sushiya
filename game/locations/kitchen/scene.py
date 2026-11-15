@@ -99,7 +99,6 @@ class KitchenScene(GameplayScene):
     ANCHOR_INK = (255, 214, 96)
     STAND_INK = (255, 255, 255)
     SPOT_INK = (120, 230, 160)
-    LANTERN_INK = (255, 150, 70)
     FEET_INK = (90, 240, 255)
     GLOW = (255, 220, 130)
 
@@ -950,10 +949,6 @@ class KitchenScene(GameplayScene):
         arcade.draw_circle_outline(*layout.PASS_ANCHOR, 12, self.SPOT_INK, 2)
         for x, y in layout.DISH_SPOTS:
             arcade.draw_circle_outline(x, y, 9, self.SPOT_INK, 2)
-        for x, y in layout.LANTERNS:
-            arcade.draw_circle_outline(x, y, 16, self.LANTERN_INK, 2)
-        left, bottom, right, top = layout.SHOJI_WINDOW
-        arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, self.LANTERN_INK, 2)
 
         feet_x, feet_y = self.character.feet
         arcade.draw_lrbt_rectangle_outline(

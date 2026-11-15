@@ -61,17 +61,22 @@ CUT_SHRINK = 2              # keyed at half size: this 1024x1536 sheet is
                             # already smaller than Captain Hook's
                             # 2816x1536, so quartering it (his CUT_SHRINK)
                             # would start to round off the moustache.
-HEIGHT = 144                # px on the canvas, boots to hat - 96 (matched
-                            # to the actual cropped figure's own 2.29:1
-                            # height:width, and to FarmIslandScene's note
-                            # that the player stands about 96 tall) scaled
-                            # by BarnCharacter.SCALE = 1.5: the player was
-                            # enlarged 1.5x inside the barn
-                            # (game/locations/farm/barn_character.py), so his
-                            # own height grows by the same factor to stay an
-                            # ordinary farmer beside him, not a head taller
-                            # the way Captain Hook stands over you on the
-                            # jetty. NPC (game/shared/world/npc.py) has no
+HEIGHT = 180                # px on the canvas, boots to hat. 96 (matched to
+                            # the actual cropped figure's own 2.29:1
+                            # height:width, and to FarmIslandScene's note that
+                            # the player stands about 96 tall) scaled by
+                            # BarnCharacter.SCALE = 1.5 gives the 144 that
+                            # merely matches the enlarged player - asked for
+                            # explicitly afterwards to read as a clearly
+                            # larger, more prominent character standing by
+                            # the centre window (see BARN_KEEPER_AT in
+                            # barn.py), not just an ordinary farmer sized the
+                            # same as him, so this goes a further 1.25x past
+                            # that parity point. Checked by eye against the
+                            # room's own furniture (the hay bales, the
+                            # barrel, the stall fences): big enough to be the
+                            # room's obvious second figure without dwarfing
+                            # them. NPC (game/shared/world/npc.py) has no
                             # scale knob of its own - it draws the texture at
                             # its own pixel size - so this is the one place
                             # his on-screen size is set.
@@ -151,12 +156,12 @@ def get_barn_keeper_texture():
         figure = _cut_out() if os.path.isfile(BARN_KEEPER_SHEET) else None
         if figure is None:
             print("barn_keeper.png not usable - drawing a stand-in barn keeper.")
-            # scale=12 (not the grid's usual TEX_SCALE): the stand-in is 12
-            # rows tall, so this draws it 144px tall - the same HEIGHT the
-            # real cut-out art is now scaled to above, so the fallback stays
-            # proportionate to the barn's enlarged player too.
+            # scale = HEIGHT / 12 (not the grid's usual TEX_SCALE): the
+            # stand-in is 12 rows tall, so this draws it HEIGHT px tall -
+            # the same height the real cut-out art is scaled to above, so
+            # the fallback stays proportionate whatever HEIGHT is set to.
             _TEXTURE = build_texture("barn_keeper_stand_in", _STAND_IN,
-                                     _STAND_IN_PALETTE, scale=12)
+                                     _STAND_IN_PALETTE, scale=HEIGHT // 12)
         else:
             path = os.path.join(GENERATED_DIR, "barn_keeper.png")
             figure.save(path)

@@ -95,6 +95,7 @@ import arcade
 
 from game.gameplay import GameplayScene
 
+from game.app.travel import enter_barn
 from game.locations.farm.animals import Hen, Rooster, WanderingAnimal, action_set
 from game.locations.farm.backdrop import get_farm_backdrop
 from game.shared.art import make_sprite
@@ -1073,9 +1074,7 @@ class FarmIslandScene(GameplayScene):
         """Hand off to the barn's interior, remembering where to put the
         player back when he leaves."""
         get_barn_door_sound().play()
-        from game.locations.farm.barn import BarnInteriorScene
-        self.window.show_view(
-            BarnInteriorScene(self.state, return_to=self.character.feet))
+        enter_barn(self)
 
     def _use_rice_mill(self):
         """Hold E completed at the mill's forecourt: one paddy_rice becomes

@@ -32,8 +32,9 @@ import arcade
 
 from game.gameplay import GameplayScene
 
+from game.app.travel import leave_barn
 from game.shared.art import make_sprite
-from game.shared.audio import get_click_sound, get_farm_music
+from game.shared.audio import get_barn_door_sound, get_click_sound, get_farm_music
 from game.app.constants import BACKGROUNDS_DIR, SCREEN_HEIGHT, SCREEN_WIDTH
 from game.app.render import make_canvas_camera
 from game.shared.player.controls import JUMP, ROD
@@ -89,18 +90,33 @@ class BarnInteriorScene(GameplayScene):
     # entry, and where he is stood back at when leaving is decided.
     ENTRY_AT = (SCREEN_WIDTH / 2, WALK_AREA[1] + 40)
 
-    # Where he stands: to one side of the room, clear of the doorway the player
-    # walks in through (EXIT_ZONE) and the spot he appears at (ENTRY_AT) - just
-    # past the right-hand stall's fence post, on the open aisle floor rather
-    # than inside its fenced hay pen, the way a farmhand would stand out of
-    # the main walking line rather than square in the middle of the room.
+    # Where he stands: on the open aisle floor directly below the back wall's
+    # centre window, between the two stalls rather than inside either one.
+    # Measured the same way WALK_AREA above was - stretch inside_barn.png to
+    # the full 1920x1080 canvas exactly as __init__ does, then read the
+    # actual pixel colours back - rather than trusted to WALK_AREA's own
+    # rectangle, because that rectangle is a simplified bound and the art
+    # under the centre window is drawn with the same back-wall perspective
+    # WALK_AREA's own comment warns about: a point inside the rectangle there
+    # can still land on the wall instead of the floor if picked by eye alone.
+    # Canvas (960, 560) - directly under the window's own centre, which
+    # samples to the warm wood-plank brown (~(165, 77, 19)) rather than the
+    # wall's red or the window's sky-blue - converts to this Arcade y via
+    # SCREEN_HEIGHT - 560 = 520; x is unchanged since the canvas is only
+    # flipped vertically. At that spot he clears the hay stack and the
+    # barrel+pitchfork (both well to the sides, against the wall above the
+    # floor line) and both stalls' fences (their nearest posts are roughly
+    # 120px further out on either side at this depth) by a comfortable
+    # margin, and clears ENTRY_AT (960, 140) and EXIT_ZONE (centred on y 100)
+    # by 380 Arcade-space px on the y axis alone - well past the ~150px
+    # margin his original spot kept.
     # This is the only Barn-Keeper-related constant BarnInteriorScene itself
     # declares: his interaction radius (TALK_RADIUS) is a property of the
     # character, not the room, so it lives in barn_keeper.py next to his
     # other lookup constants and is imported from there (see the __init__
     # additions below) - the same split captain.py/FishIslandScene keep for
     # JETTY_SPOT vs. TALK_RADIUS.
-    BARN_KEEPER_AT = (1150, 430)
+    BARN_KEEPER_AT = (960, 520)
 
     FOOT_HALF_WIDTH = 15
     FOOT_AHEAD = 9
@@ -262,10 +278,8 @@ class BarnInteriorScene(GameplayScene):
 
     # -- leaving -----------------------------------------------------------
     def _leave(self):
-        get_click_sound().play()
-        from game.locations.farm.scene import FarmIslandScene
-        self.window.show_view(FarmIslandScene(self.state,
-                                              spawn_at=self.return_to))
+        get_barn_door_sound().play()
+        leave_barn(self)
 
     # -- input ----------------------------------------------------------------
     def on_key_press(self, key, modifiers):

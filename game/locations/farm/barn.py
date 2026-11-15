@@ -37,7 +37,6 @@ from game.shared.audio import get_click_sound, get_farm_music
 from game.app.constants import BACKGROUNDS_DIR, SCREEN_HEIGHT, SCREEN_WIDTH
 from game.app.render import make_canvas_camera
 from game.shared.player.controls import JUMP, ROD
-from game.shared.player.character import DirectionalCharacter
 from game.shared.player.art import get_character_art
 from game.app.session import GameState
 from game.shared.interaction import HoldPrompt
@@ -45,6 +44,7 @@ from game.shared.journal.hotkeys import Journal
 from game.shared.text import draw_location_title
 from game.shared.widgets.hints import draw_key_hints
 
+from game.locations.farm.barn_character import BarnCharacter
 from game.locations.farm.barn_keeper import (
     ACCEPT_OPTION, BEEF_LABEL, DECLINE_OPTION, OFFER, REPEAT, SPEAKER,
     TALK_RADIUS, THANKS, VOICE, beef_texture, get_barn_keeper_texture,
@@ -133,7 +133,7 @@ class BarnInteriorScene(GameplayScene):
                   "showing a plain floor instead.")
 
         art = get_character_art(self.state.character)
-        self.character = DirectionalCharacter(art, *self.ENTRY_AT)
+        self.character = BarnCharacter(art, *self.ENTRY_AT)
         self.characters = arcade.SpriteList()
         self.characters.append(self.character)
         self.character.place_feet(*self.ENTRY_AT)

@@ -17,9 +17,11 @@ What tells them apart is shape: a fish is one big blob, a letter is a
 speck, a rule is a line one pixel thick. So each cell is broken into its
 separate blobs and the ones that are not fish-shaped are dropped.
 
-The mythical ones: any species can turn up wearing a rainbow, rarely. It is
-the same drawing with a band of colour sliding across it - not a tenth fish
-to draw - so every species has a mythical form for free, and the sheet never
+The mythical ones: any species can turn up wearing a rainbow. One is always
+somewhere in the sea (FishIslandScene._next_fish), and any other fish put in
+is one now and then (MYTHICAL_CHANCE). It is the same drawing with a band of
+colour sliding across it - not another fish to draw - so every species has a
+mythical form for free, and the sheet never
 has to grow to add one. The band is three cosines a third of a cycle apart,
 one per colour channel, screened over the fish's own colours and masked to
 its own shape. Screened rather than painted over, so the shading underneath

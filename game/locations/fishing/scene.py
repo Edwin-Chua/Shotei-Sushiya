@@ -13,10 +13,11 @@ game/locations/fishing/backdrop.py.
 What is here (ported from the fishing prototype, run.py):
   - the shared player, controls and pause overlay from game/shared/
   - the shoal (game/locations/fishing/fish.py): nine species cut from the fish
-    sheet and the white tuna drawn on its own, swimming the open sea - always
-    at least one white tuna among them, for the kitchen - any of them
-    occasionally mythical: a rainbow sheen sliding along it that can be
-    spotted from the beach.
+    sheet and the white tuna drawn on its own, swimming the open sea. Every
+    one of the ten kinds is always in the water, and so is at least one
+    mythical fish: a rainbow sheen sliding along it that can be spotted from
+    the beach. Hook the last of a kind, or the last mythical one, and another
+    swims in.
   - two ways to fish, both only from the shore and only as far out as the
     line reaches (CAST_REACH) - further than that is too far, and says so:
       * blind: click the sea while standing near the shore, choose "Fishing
@@ -29,8 +30,7 @@ What is here (ported from the fishing prototype, run.py):
     after which the fish gets away.
   - landing a fish adds it to the shared inventory - Inventory.add_fish(),
     which counts it in .sushi_fish and, for the kitchen's salmon, red tuna
-    and white tuna, by kind too; or .mythical_fish for a rainbow one - and
-    landing a mythical one puts another in the sea.
+    and white tuna, by kind too; or .mythical_fish for a rainbow one.
   - sea swells (game/locations/fishing/waves.py) over the backdrop's own
     animated surf, and splashes from the shared ParticleField.
   - every boat ties up at the jetty: the player lands at the head of its
@@ -170,11 +170,12 @@ class FishIslandScene(GameplayScene):
     SUSHI_FISH = (("salmon", "salmon"), ("red_tuna", "red tuna"),
                   ("white_tuna", "white tuna"))
 
-    SHOAL_SIZE = 16              # every species in the water at once, some twice
-    # The kitchen slices a white tuna (game/locations/kitchen/stations/
-    # counter.py), so one is always swimming somewhere: while none is in the
-    # water, the next fish put in is one.
-    ALWAYS_SWIMMING = "white_tuna"
+    # Fish in the water: every one of the ten kinds and a mythical one,
+    # always (see _next_fish), and the rest any kind at all. The kitchen
+    # slices a salmon, a red tuna and a white tuna, Captain Hook wants a
+    # mythical one, and the fish storage records every kind, so none of them
+    # may run out.
+    SHOAL_SIZE = 16
     CATCH_POSE_SECONDS = 1.5     # how long the catch is held up for
     # How close a click has to be to hook a fish. The prototype's 30 window
     # pixels, in canvas pixels: the 1280x720 window shows the canvas at 2/3.
@@ -407,19 +408,20 @@ class FishIslandScene(GameplayScene):
         return random.choice((0.0, math.pi)) + random.uniform(-0.9, 0.9)
 
     def _spawn_fish(self, mythical=None):
-        """One fish into the water, mythical every so often.
+        """One fish into the water: whatever the sea is short of (_next_fish).
 
         Whether it shines is settled here, when it is put in the sea, rather
         than when it is hooked: a rainbow in the water is something the
         player can spot from the beach and go after, and that is worth far
         more than a surprise sprung on them after the decision.
 
-        `mythical` left alone rolls for it; set, it says so outright, which
-        is how landing one puts another in the water."""
-        art = self._next_species()
-        heading = self._fish_heading()
+        `mythical` set says outright which it is, of any kind - F2's rainbow
+        beside the player."""
         if mythical is None:
-            mythical = random.random() < MYTHICAL_CHANCE
+            art, mythical = self._next_fish()
+        else:
+            art = random.choice(self.shoal)
+        heading = self._fish_heading()
         fish = make_sprite(art.facing(heading, 0 if mythical else None),
                            *self._random_sea_point())
         fish.art = art
@@ -428,15 +430,25 @@ class FishIslandScene(GameplayScene):
         fish.speed = random.uniform(*self.FISH_SPEED)
         self.fish_list.append(fish)
 
-    def _next_species(self):
-        """Any species at random, unless the ALWAYS_SWIMMING one has none of
-        its kind left in the water - the first fish of the day, or the one
-        to swim in after the last of them was hooked."""
-        for art in self.shoal:
-            if (art.name == self.ALWAYS_SWIMMING
-                    and not any(fish.art is art for fish in self.fish_list)):
-                return art
-        return random.choice(self.shoal)
+    def _next_fish(self):
+        """(species, mythical) for the next fish into the water.
+
+        While no mythical fish is swimming, a mythical one, of any kind.
+        Then, while a kind has no plain fish of its own in the water (a
+        rainbow salmon is no salmon to the kitchen), a plain one of that
+        kind. Only then any kind at all, mythical every so often.
+
+        Every hooked fish is replaced at once (_hook), so whatever the player
+        takes out of the sea - the last salmon, the last rainbow - swims back
+        in, and a hunt does not end the moment it succeeds. The water starts
+        with a mythical one, then the ten kinds, then the rest at random."""
+        if not any(fish.mythical for fish in self.fish_list):
+            return random.choice(self.shoal), True
+        swimming = {fish.art.name for fish in self.fish_list if not fish.mythical}
+        missing = [art for art in self.shoal if art.name not in swimming]
+        if missing:
+            return random.choice(missing), False
+        return random.choice(self.shoal), random.random() < MYTHICAL_CHANCE
 
     # -- the arcade view ------------------------------------------------------
     def on_show_view(self):
@@ -614,7 +626,6 @@ class FishIslandScene(GameplayScene):
                 if species:
                     caught_as = MYTHICAL + species
                     inventory.fish_caught[caught_as] = inventory.fish_caught.get(caught_as, 0) + 1
-                self._restock_mythical()
                 # Returning to the Captain: this is what he asked for.
                 back_to_the_captain = (self.state.captain_met
                                        and not self.state.captain_unlocked)
@@ -629,18 +640,6 @@ class FishIslandScene(GameplayScene):
         self.window.show_view(self)
         if back_to_the_captain:
             self._talk((RETURNING,), speaker=None, then=self._lower_catch)
-
-    def _restock_mythical(self):
-        """Landing a mythical one puts another somewhere in the sea.
-
-        They are what the player is out here for, and a hunt that ends the
-        moment it succeeds is a hunt nobody goes on twice. An ordinary fish
-        makes way for it, so the water holds the same number it always did
-        rather than filling up with rainbows one catch at a time."""
-        ordinary = [fish for fish in self.fish_list if not fish.mythical]
-        if len(self.fish_list) >= self.SHOAL_SIZE and ordinary:
-            self.fish_list.remove(random.choice(ordinary))
-        self._spawn_fish(mythical=True)
 
     # -- Captain Hook ---------------------------------------------------------
     def _talk(self, lines, then=None, speaker=SPEAKER):

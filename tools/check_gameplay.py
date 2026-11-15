@@ -5,13 +5,16 @@ Previews are written to generated_assets/architecture-preview/.
 """
 from pathlib import Path
 import math
+import random
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import arcade
+import numpy as np
+from PIL import Image
 
-from game.app.constants import GENERATED_DIR, SCREEN_HEIGHT
+from game.app.constants import ARCHIPELAGO_MAP, GENERATED_DIR, SCREEN_HEIGHT
 from game.app.session import GameState
 from game.app.window import GameWindow
 from game.locations.farm.barn import BarnInteriorScene
@@ -37,6 +40,7 @@ from game.shared.audio import (
     get_wood_step_sound,
 )
 from game.shared.journal.documents import MAP, MENU, DocumentPopup
+from tools.map_fishing_island import ART, PAINTING_BOX
 
 
 def check_pause(window, scene):
@@ -78,6 +82,8 @@ def check_guide_rows(guide, scene):
     assert ("Take out or put away the rod" in shown) == isinstance(scene, FishIslandScene), name
     assert ("Hold to run" in shown) == ("Hold SHIFT to run" in scene.FOOTER), name
     assert ("Open the island map" in shown) == (" M map" in scene.FOOTER), name
+    # X punches a hooked fish, and only face to face with one.
+    assert ("Punch a hooked fish to stun it" in shown) == isinstance(scene, CatchingScene), name
     assert 0 < guide.spacing <= 1.0, (name, guide.spacing)
 
 
@@ -128,7 +134,17 @@ def run_until(window, scene, frames, done):
 
 
 def white_tuna_swimming(island):
-    return any(fish.art.name == "white_tuna" for fish in island.fish_list)
+    return any(fish.art.name == "white_tuna" and not fish.mythical for fish in island.fish_list)
+
+
+def missing_from_the_sea(island):
+    """Every kind with no plain fish of its own in the water, and "mythical"
+    if no rainbow one is swimming either. Empty when the sea is complete."""
+    plain = {fish.art.name for fish in island.fish_list if not fish.mythical}
+    missing = [art.name for art in island.shoal if art.name not in plain]
+    if not any(fish.mythical for fish in island.fish_list):
+        missing.append("mythical")
+    return missing
 
 
 def check_fishing(window, island, out):
@@ -142,6 +158,7 @@ def check_fishing(window, island, out):
     assert island._can_stand(*island.character.feet)
     assert "white_tuna" in [art.name for art in island.shoal]
     assert len(island.fish_list) == island.SHOAL_SIZE == 16, len(island.fish_list)
+    assert not missing_from_the_sea(island), missing_from_the_sea(island)
     run_until(window, island, 30, lambda: not island.fade.busy)
     island.on_draw()
     arcade.get_image().save(out / "fishing.png")
@@ -153,12 +170,12 @@ def check_fishing(window, island, out):
     island.on_key_release(arcade.key.Q, 0)
     del rod_sound.play
     assert island.character.rod_out and len(rod_sounds) == 1, rod_sounds
-    # The first fish of the day is the white tuna the kitchen slices. Left
-    # the only one in the water, hooking it puts another one in.
-    fish = island.fish_list[0]
-    assert fish.art.name == "white_tuna", fish.art.name
+    # The white tuna the kitchen slices is always in the water. Left the
+    # only plain one there, hooking it puts another one in.
+    fish = next(fish for fish in island.fish_list
+                if fish.art.name == "white_tuna" and not fish.mythical)
     for twin in [other for other in island.fish_list
-                 if other.art is fish.art and other is not fish]:
+                 if other.art is fish.art and not other.mythical and other is not fish]:
         island.fish_list.remove(twin)
 
     # The line reaches CAST_REACH from the boots and no further. A fish out
@@ -210,11 +227,13 @@ def check_fishing(window, island, out):
     catching.on_draw()
     arcade.get_image().save(out / "catching.png")
     check_pause(window, catching)
-    assert catching.dialogue.options == [catching.CATCH_ANSWER, catching.RUN_ANSWER]
+    assert catching.dialogue.options == [catching.PUNCH_ANSWER, catching.CATCH_ANSWER,
+                                         catching.RUN_ANSWER]
     # Catch swings the net; whether it holds is a roll. Pinned here, since
-    # this checks the flow - check_net_misses() takes the other branch.
+    # this checks the flow - check_net_misses() takes the other branch. No
+    # punches first: stunning the fish is optional.
     catching.chance = 1.0
-    catching.dialogue.picked = 0
+    catching.dialogue.picked = catching.dialogue.options.index(catching.CATCH_ANSWER)
     catching.on_key_press(arcade.key.ENTER, 0)
     assert catching.swing_for > 0 and catching.dialogue is None
     run_until(window, catching, 90, lambda: catching.settled)
@@ -252,7 +271,7 @@ def check_net_misses(window, island):
     catching.chance = 0.0
     for left in range(catching.MAX_TRIES - 1, -1, -1):
         catching.dialogue.skip()
-        catching.dialogue.picked = 0
+        catching.dialogue.picked = catching.dialogue.options.index(catching.CATCH_ANSWER)
         catching.on_key_press(arcade.key.ENTER, 0)
         run_until(window, catching, 90,
                   lambda: catching.swing_for == 0 and catching.dialogue is not None)
@@ -264,6 +283,135 @@ def check_net_misses(window, island):
     assert catching.fleeing and catching.settled and not catching.dialogue.options
     run_until(window, catching, 240, lambda: window.current_view is island)
     assert (state.inventory.sushi_fish, state.inventory.mythical_fish) == before
+
+
+def check_punch_and_stun(window, island, out):
+    """Punching a hooked fish before the net, on the net's own formula: each
+    punch stuns it by chance (a mythical fish's smaller) and the fifth always
+    does. Punch is the first answer and X mashes it: a punch counts once per
+    press - not for X held down, nor inside the last one's cooldown - and
+    lands with its flash and X, a shake of the screen, the fish knocked back
+    and its sound. A net that misses a fish not yet stunned starts the
+    punching over. Stunned: still, wobbling, stars over its head, Catch or
+    Run only, the stun heard once - and the net cannot miss it. The dice are
+    pinned throughout (random.random), so every branch is taken."""
+    window.show_view(island)
+    island._meet(island.shoal[0], False)
+    run_until(window, island, 120, lambda: window.current_view is not island)
+    catching = window.current_view
+    assert isinstance(catching, CatchingScene)
+    run_until(window, catching, 60, lambda: not catching.fade.busy)
+    assert "X punch" in catching.FOOTER
+    assert catching.dialogue.options == [catching.PUNCH_ANSWER, catching.CATCH_ANSWER,
+                                         catching.RUN_ANSWER]
+    assert catching.MAX_PUNCHES == catching.MAX_TRIES == 5
+    assert 0 < catching.MYTHICAL_STUN_CHANCE < catching.STUN_CHANCE < 1
+
+    def cool_down(scene):
+        for _ in range(round(scene.HIT_COOLDOWN * 60) + 1):
+            scene.on_update(1 / 60)
+
+    def mash(scene):
+        scene.on_key_press(arcade.key.X, 0)
+        scene.on_key_release(arcade.key.X, 0)
+
+    def pick(scene, answer):
+        scene.dialogue.skip()
+        scene.dialogue.picked = scene.dialogue.options.index(answer)
+        scene.on_key_press(arcade.key.ENTER, 0)
+
+    punches, stuns = [], []
+    punch, stun = catching.punch_sound, catching.stun_sound
+    punch.play = lambda *args, **kwargs: punches.append(args)     # heard, not played
+    stun.play = lambda *args, **kwargs: stuns.append(args)
+    roll = random.random
+    try:
+        random.random = lambda: 0.999999      # no punch lucky, no swing landing
+        start = catching.fish_sprite.center_x
+        catching.on_key_press(arcade.key.X, 0)
+        assert catching.hits == 1 and len(punches) == 1 and len(catching.impacts) == 1
+        catching.on_update(1 / 60)
+        assert catching.fish_sprite.center_x > start              # knocked away from the player
+        assert catching.shake != (0.0, 0.0) and not catching.stunned
+        catching.on_draw()
+        arcade.get_image().save(out / "catching_punch.png")
+        catching.on_key_press(arcade.key.X, 0)          # still held down: no punch
+        catching.on_key_release(arcade.key.X, 0)
+        mash(catching)                                  # inside the cooldown: no punch
+        assert catching.hits == 1 and len(punches) == 1, (catching.hits, punches)
+        cool_down(catching)
+        mash(catching)
+        assert catching.hits == 2 and len(punches) == 2 and not catching.stunned
+        # A net that misses a fish not yet stunned starts the punching over.
+        pick(catching, catching.CATCH_ANSWER)
+        run_until(window, catching, 90,
+                  lambda: catching.swing_for == 0 and catching.dialogue is not None)
+        assert catching.hits == 0 and not catching.stunned
+        assert catching.dialogue.options == [catching.PUNCH_ANSWER, catching.CATCH_ANSWER,
+                                             catching.RUN_ANSWER]
+        assert catching.dialogue.text == f"Missed! The {catching.called} slipped out of the net."
+        # Picking Punch hits as X does, and puts the same box straight back.
+        cool_down(catching)
+        box = catching.dialogue
+        pick(catching, catching.PUNCH_ANSWER)
+        assert catching.hits == 1 and catching.dialogue is box
+        for hit in range(2, catching.MAX_PUNCHES):
+            cool_down(catching)
+            mash(catching)
+            assert catching.hits == hit and not catching.stunned, hit
+        cool_down(catching)
+        mash(catching)                                  # however unlucky, the fifth stuns
+        assert catching.hits == catching.MAX_PUNCHES and catching.stunned and len(stuns) == 1
+        assert catching.dialogue.options == [catching.CATCH_ANSWER, catching.RUN_ANSWER]
+        assert catching.dialogue.text == f"The {catching.called} is stunned!"
+        # Stunned: no riding the water, a slow wobble, and no more punches.
+        for _ in range(round(catching.KNOCKBACK_SECONDS * 60) + 2):
+            catching.on_update(1 / 60)
+        heights, angles = set(), set()
+        for _ in range(60):
+            catching.on_update(1 / 60)
+            heights.add(round(catching.fish_sprite.center_y, 3))
+            angles.add(round(catching.fish_sprite.angle, 2))
+        assert heights == {catching.FISH_SPOT[1]}, heights
+        assert len(angles) > 10 and max(map(abs, angles)) <= catching.WOBBLE_DEGREES, angles
+        mash(catching)
+        assert catching.hits == catching.MAX_PUNCHES and len(stuns) == 1
+        catching.on_draw()
+        arcade.get_image().save(out / "catching_stunned.png")
+        # Stunned, the net cannot miss - not with no chance of its own and
+        # the unluckiest roll there is.
+        catching.chance = 0.0
+        assert catching._catch_chance() == 1.0
+        pick(catching, catching.CATCH_ANSWER)
+        run_until(window, catching, 90, lambda: catching.settled)
+        assert catching.netted and catching.tries_left == catching.MAX_TRIES - 2
+
+        # A lucky first punch stuns at once.
+        lucky = CatchingScene(island.state, island.shoal[0], island)
+        window.show_view(lucky)
+        run_until(window, lucky, 60, lambda: not lucky.fade.busy)
+        random.random = lambda: 0.0
+        mash(lucky)
+        assert lucky.stunned and lucky.hits == 1
+        # A mythical fish is tougher: a roll that would stun an ordinary one
+        # does not stun it - though its fifth punch still does.
+        mythical = CatchingScene(island.state, island.shoal[0], island, mythical=True)
+        assert mythical.stun_chance == mythical.MYTHICAL_STUN_CHANCE
+        window.show_view(mythical)
+        run_until(window, mythical, 60, lambda: not mythical.fade.busy)
+        between = (mythical.MYTHICAL_STUN_CHANCE + mythical.STUN_CHANCE) / 2
+        random.random = lambda: between
+        for hit in range(1, mythical.MAX_PUNCHES):
+            cool_down(mythical)
+            mash(mythical)
+            assert mythical.hits == hit and not mythical.stunned, hit
+        cool_down(mythical)
+        mash(mythical)
+        assert mythical.stunned and len(stuns) == 3
+    finally:
+        random.random = roll
+        del punch.play, stun.play
+    window.show_view(island)
 
 
 def check_fishing_run_and_journal(window, island, out):
@@ -446,6 +594,44 @@ def check_fish_storage(window, island, out):
     assert not hasattr(DocumentPopup, "_draw_catch"), "the checklist still lists the catch"
 
 
+def check_shoal_restocks(island):
+    """Every kind of fish, and a mythical one, is always in the sea. A fresh
+    sea starts with all of them, and hooking the last of any of them - a
+    kind, or the last rainbow - puts another of it in, the water keeping its
+    number."""
+    assert len(island.shoal) == 10, [art.name for art in island.shoal]
+    for _ in range(40):                       # whatever the dice say
+        island.fish_list.clear()
+        for _ in range(island.SHOAL_SIZE):
+            island._spawn_fish()
+        assert not missing_from_the_sea(island), missing_from_the_sea(island)
+    for kind in [art.name for art in island.shoal] + ["mythical"]:
+        def same(fish):
+            return fish.mythical if kind == "mythical" else (
+                fish.art.name == kind and not fish.mythical)
+        last, *spare = [fish for fish in island.fish_list if same(fish)]
+        for fish in spare:                    # leave it the last of its kind
+            island.fish_list.remove(fish)
+        count = len(island.fish_list)
+        island._hook(last)
+        island.met, island.mark_for = None, 0.0
+        assert last not in island.fish_list and len(island.fish_list) == count, kind
+        assert len([fish for fish in island.fish_list if same(fish)]) == 1, kind
+        assert not missing_from_the_sea(island), (kind, missing_from_the_sea(island))
+
+
+def check_map_art():
+    """Momoshima on the archipelago map is drawn a map pixel to a pixel, like
+    the farm and the restaurant, not in the two-pixel blocks that blurred it.
+    In blocks, nearly every pixel matches the one beside it in its block."""
+    image = np.asarray(Image.open(ARCHIPELAGO_MAP).convert("RGB")).astype(int)
+    left, top, right, bottom = PAINTING_BOX
+    painting = image[top:bottom, left:right]
+    pairs = painting[:, 0:-1:ART] == painting[:, 1::ART]
+    alike = pairs.all(axis=2).mean()
+    assert alike < 0.6, f"{alike:.0%} of Momoshima's pixels repeat in pairs - blocky again"
+
+
 def check_fishing_dev_keys(window, island):
     """F1-F6 on the fishing island: each does its job and draws."""
     window.show_view(island)
@@ -615,6 +801,14 @@ def check_captain(window, island, out):
 
 def main():
     window = GameWindow()
+    # One process here holds every island's art at once - the restaurant's
+    # and the fishing island's backdrops stay cached, and the farm adds
+    # eighteen full-canvas overlays (about 28 megapixels) - which comes to
+    # more than an 8192x8192 texture atlas fits. Grown mid-run, from inside
+    # one of arcade's repacks, the atlas fails to get its 16384 framebuffer
+    # on this machine's driver, though the GPU has gigabytes free. Grown
+    # here, before anything is in it, it works.
+    window.ctx.default_atlas.resize((16384, 16384))
     try:
         out = Path(GENERATED_DIR) / "architecture-preview"
         out.mkdir(parents=True, exist_ok=True)
@@ -622,7 +816,7 @@ def main():
         # From the title screen the Controls guide lists every control.
         everything = guide_rows(GuideScene(state))
         assert {"Take out or put away the rod", "Hold to run", "Open the island map",
-                "Back out of a question"} <= everything, everything
+                "Back out of a question", "Punch a hooked fish to stun it"} <= everything, everything
         title = TitleScene(state)
         window.show_view(title)
         title.taken(title.START)
@@ -672,10 +866,13 @@ def main():
         check_pause(window, fishing)
         check_fishing(window, fishing, out)
         check_net_misses(window, FishIslandScene(state))
+        check_punch_and_stun(window, FishIslandScene(state), out)
         check_fishing_run_and_journal(window, FishIslandScene(state), out)
         check_captain(window, FishIslandScene(state), out)
         check_fishing_dev_keys(window, FishIslandScene(state))
         check_island_colliders(FishIslandScene(state))
+        check_shoal_restocks(FishIslandScene(state))
+        check_map_art()
         check_island_ambience(window, FishIslandScene(state))
         check_fish_storage(window, FishIslandScene(state), out)
         check_runs(window, FishIslandScene(state))
@@ -715,10 +912,12 @@ def main():
         assert window.current_view.state is state
         print("PASS: title/character/restaurant, modal Escape, pause/settings/guide return, "
               "documents, fishing island/white tuna/jetty landing/rod sound/encounter/catch log, net misses "
-              "and getaway, fishing run/sand and wood steps/checklist/map, Captain Hook's "
+              "and getaway, punching a fish to stun it (X mashed, cooldown, a chance a punch "
+              "and the fifth for certain, a mythical one tougher, a stunned one never missed), fishing run/sand and wood steps/checklist/map, Captain Hook's "
               "trade (clicked through), the walk aboard and his boat to the farm, the "
               "objective card, "
-              "fishing F1-F6, island colliders (palms, house, shed), fish storage, sea ambience, solid "
+              "fishing F1-F6, island colliders (palms, house, shed), every kind and a mythical "
+              "fish always in the sea, Momoshima sharp on the map, fish storage, sea ambience, solid "
               "wave crests and wind in the palms and grass, "
               "farm/barn, Shift runs and Space hops with its sound in "
               "restaurant/fishing/farm/barn/kitchen, "

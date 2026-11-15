@@ -74,6 +74,7 @@ python -m dev.run_farm          # or: uv run python -m dev.run_farm
 | `Space` | Hop |
 | Hold `E` | Interact (talk, open doors, use stations) |
 | `Q` | Toggle fishing rod (where enabled) |
+| `X` (mash) | Punch a hooked fish to stun it before the net (fishing encounter) |
 | `M` | Open the map (after the restaurant's delivery: restaurant, fishing island, farm) |
 | `Tab` / `I` | Open the ingredient checklist (after the restaurant's delivery: restaurant, fishing island, farm) |
 | `Esc` | Close the current popup, or open the pause menu |

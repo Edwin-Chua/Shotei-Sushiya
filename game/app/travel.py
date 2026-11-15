@@ -144,6 +144,22 @@ def leave_kitchen(scene):
     through_door(scene, build)
 
 
+def enter_barn(scene):
+    """The farm's barn door -> the barn interior (Scene 3's barn)."""
+    def build(state):
+        from game.locations.farm.barn import BarnInteriorScene
+        return BarnInteriorScene(state, return_to=scene.character.feet)
+    through_door(scene, build)
+
+
+def leave_barn(scene):
+    """The barn's own doorway -> back outside, at the farm's barn doors."""
+    def build(state):
+        from game.locations.farm.scene import FarmIslandScene
+        return FarmIslandScene(state, spawn_at=scene.return_to)
+    through_door(scene, build)
+
+
 def focus(scene):
     """The player's middle on screen (canvas coordinates), for the iris."""
     character = getattr(scene, "character", None)

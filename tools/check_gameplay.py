@@ -216,11 +216,15 @@ def main():
         farm.on_draw()
         arcade.get_image().save(out / "farm.png")
         farm._enter_barn()
+        doorway = window.current_view
+        run_until(window, doorway, 120, lambda: isinstance(window.current_view, BarnInteriorScene))
         barn = window.current_view
         assert isinstance(barn, BarnInteriorScene) and barn.state is state
         check_pause(window, barn)
         barn.on_draw()
         barn._leave()
+        doorway = window.current_view
+        run_until(window, doorway, 120, lambda: isinstance(window.current_view, FarmIslandScene))
         assert isinstance(window.current_view, FarmIslandScene)
         assert window.current_view.state is state and state.inventory.eggs == 2
 

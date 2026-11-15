@@ -493,7 +493,7 @@ class DocumentPopup:
             ("onion", "Onion", "Grow in the plot", 1, "plant/onion.png"),
             ("corn", "Corn", "Grow in the plot", 1, "plant/corn.png"),
             ("eggs", "Eggs", "Collect from the hens", 2, "animal/egg.png"),
-            ("beef", "Beef", "Reward from the Barn Keeper", 1, "kitchen/beef.png"),
+            ("beef", "Beef", "Brush cows for the Barn Keeper", 1, "kitchen/beef.png"),
         )),
     )
     ROW_H = 76

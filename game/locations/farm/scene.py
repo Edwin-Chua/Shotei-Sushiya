@@ -39,6 +39,12 @@ What is here:
     strip in front of its doors, to switch to game/locations/farm/barn.py. Leaving
     there returns here with the player stood back at the same doors, via
     spawn_at, rather than back at his original spawn point.
+  - the Barn Keeper, inside the barn (game/locations/farm/barn_keeper.py,
+    built as a game/shared/world/npc.py NPC the same way Captain Hook is):
+    hold E near him and choose Brush the cows to open the care popup.
+    Brush both cows to completion to receive one state.inventory.beef;
+    cancelling gives no reward. Returning after completion gets a short
+    acknowledgement instead of the offer again.
   - collecting eggs: walk up to a hen and hold E to add one to
     state.inventory.eggs and play the "Egg Collected!" banner
     (game/shared/widgets/collection.py). Each Hen has her own ready/cooldown state
@@ -71,9 +77,9 @@ What is deliberately NOT here yet:
   - canopy art for the other trees. One test tree is wired up
     (tree_overlay.png); the rest are collision-only until their art exists.
     Attaching it is an F4 job, not a code change - select the tree, press O.
-  - minigames for the stations (plot, rice mill, coop, barn, cattle) - the
-    rice mill's direct grind interaction above is done, but nothing here
-    is a minigame yet.
+  - additional minigames for the plot, rice mill and coop. The rice mill
+    currently processes paddy directly; the barn has its own interactive
+    brushing minigame in cow_care.py.
   - collision on the rocks and crates. Draw them in with F4.
 
 Launched directly by run_farm.py, and constructed with the shared GameState
@@ -88,10 +94,17 @@ import arcade
 
 from game.gameplay import GameplayScene
 
+from game.app.travel import enter_barn
 from game.locations.farm.animals import Hen, Rooster, WanderingAnimal, action_set
 from game.locations.farm.backdrop import get_farm_backdrop
 from game.shared.art import make_sprite
-from game.shared.audio import get_click_sound, get_farm_music, get_water_sound, get_rice_mill_sound
+from game.shared.audio import (
+    get_click_sound,
+    get_farm_music,
+    get_water_sound,
+    get_rice_mill_sound,
+    get_barn_door_sound,
+)
 from game.shared.world.collision import ColliderLayer
 from game.shared.world.overlays import OverlayLibrary
 from game.app.constants import (
@@ -871,9 +884,7 @@ class FarmIslandScene(GameplayScene):
         crop = tile.harvest()
         if crop is None:
             return
-        current = getattr(self.state.inventory, crop.inventory_field)
-        setattr(self.state.inventory, crop.inventory_field, current + 1)
-        self.state.inventory.add_crop(crop.key)    # by kind, for the checklist
+        self.state.inventory.add_crop(crop.key)
         self.collection_popup.show(harvested_texture(crop.key), crop.label)
 
     def _toggle_mask(self):
@@ -1059,10 +1070,8 @@ class FarmIslandScene(GameplayScene):
     def _enter_barn(self):
         """Hand off to the barn's interior, remembering where to put the
         player back when he leaves."""
-        get_click_sound().play()
-        from game.locations.farm.barn import BarnInteriorScene
-        self.window.show_view(
-            BarnInteriorScene(self.state, return_to=self.character.feet))
+        get_barn_door_sound().play()
+        enter_barn(self)
 
     def _use_rice_mill(self):
         """Hold E completed at the mill's forecourt: one paddy_rice becomes
@@ -1093,7 +1102,7 @@ class FarmIslandScene(GameplayScene):
             # line rather than a real chicken's reaction, the same
             # "Rooster"/"Hen" nameplate convention _try_flavor_line uses.
             self._say("Rice Mill", "barn_keeper",
-                     "Nothing to grind yet! Bring some paddy first.")
+                     "Nothing to grind yet! Bring some paddy here.")
             return
         self.state.inventory.paddy_rice -= 1
         self.state.inventory.processed_rice += 1

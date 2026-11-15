@@ -17,17 +17,15 @@ class Inventory:
     # Scene 3 (Farming Island)
     paddy_rice: int = 0         # Raw harvested paddy
     processed_rice: int = 0     # Processed rice from the station
-    vegetables: int = 0         # Harvested farm vegetables
     eggs: int = 0               # Collected from the chicken coop
     beef: int = 0               # Reward from the barn keeper
 
-    # Collected by kind, for the ingredient checklist and the kitchen, which
-    # cooks from these (one of each fish, one of each vegetable). The combined
-    # counts above (sushi_fish, vegetables) are kept by the islands as they
-    # were. Use add_fish / add_crop.
+    # Specific fish stock is shared by the checklist and kitchen.
+    # The fishing island also maintains its existing sushi_fish total.
     salmon: int = 0
     red_tuna: int = 0
     white_tuna: int = 0
+    # Actual vegetable stock: harvesting adds here and cooking consumes here.
     carrot: int = 0
     onion: int = 0
     corn: int = 0
@@ -53,10 +51,11 @@ class Inventory:
             setattr(self, kind, getattr(self, kind) + 1)
 
     def add_crop(self, key):
-        """A vegetable harvested: counted by kind (the combined `vegetables`
-        count is added by the farm itself)."""
-        if key in self.CROP_KINDS:
-            setattr(self, key, getattr(self, key) + 1)
+        """Record one harvested crop, including raw paddy."""
+        kind = "paddy_rice" if key == "paddy" else key
+        if key != "paddy" and key not in self.CROP_KINDS:
+            raise ValueError(f"Unknown crop: {key}")
+        setattr(self, kind, getattr(self, kind) + 1)
 
 
 @dataclass
@@ -76,7 +75,7 @@ class GameState:
     # Scene 2 & 3 Island Progression
     captain_met: bool = False       # Heard Captain Hook ask for a Mythical Fish
     captain_unlocked: bool = False  # Traded ticket with Captain Hook
-    cattle_cared: bool = False      # Fed and brushed cattle for Barn Keeper
+    cattle_cared: bool = False      # Brushed both cows for Barn Keeper
 
     # Full Inventory
     inventory: Inventory = field(default_factory=Inventory)

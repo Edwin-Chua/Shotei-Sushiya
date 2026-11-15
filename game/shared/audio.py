@@ -41,6 +41,13 @@ from game.app.constants import (
     WATER_SFX_VOLUME,
     RICE_MILL_SFX,
     RICE_MILL_SFX_VOLUME,
+    NET_SFX,
+    NET_SFX_VOLUME,
+    WOOD_STEP_SFX,
+    WOOD_STEP_VOLUME,
+    SAND_STEP_SFX,
+    SAND_STEP_VOLUME,
+    SAND_STEP_START,
     FOOTSTEP_VOLUME,
     VOICE_VOLUME,
     BOAT_SAIL_VOLUME,
@@ -282,7 +289,7 @@ class SoundEffect:
     Missing file, no sound card, no codec: as with the music, the game runs
     quietly rather than not at all."""
 
-    def __init__(self, path, volume, speed=1.0):
+    def __init__(self, path, volume, speed=1.0, start=0.0):
         self.path = path
         self._volume = 0
         self.sound = None
@@ -295,6 +302,11 @@ class SoundEffect:
         # short, fire-and-forget clip that needs to feel snappier than the
         # source file was recorded.
         self.speed = speed
+        # Seconds into the file each play begins, for a clip with silence
+        # ahead of the moment it is meant to mark (the sand footsteps' opens
+        # on a third of a second of it). Skipped to as it starts playing
+        # rather than trimmed off the file, the way stop_after cuts the end.
+        self.start = start
 
     @property
     def volume(self):
@@ -344,6 +356,8 @@ class SoundEffect:
             return
         try:
             player = sound.play(volume=self.level, speed=self.speed)
+            if self.start and player is not None:
+                player.seek(self.start)
         except Exception:
             # A click that will not play is not worth interrupting the
             # game for, and it is one of many - so it is not worth a line
@@ -437,6 +451,9 @@ _COLLECTED = None
 _WATER = None
 _RICE_MILL = None
 _FOOTSTEP = None
+_WOOD_STEP = None
+_SAND_STEP = None
+_NET = None
 
 
 def get_footstep_sound():
@@ -445,6 +462,22 @@ def get_footstep_sound():
     if _FOOTSTEP is None:
         _FOOTSTEP = _effect(str(AUDIO_DIR / 'footstep_grass.mp3'), FOOTSTEP_VOLUME)
     return _FOOTSTEP
+
+
+def get_wood_step_sound():
+    """Footsteps on boards - the fishing island's pier and jetty - loaded once."""
+    global _WOOD_STEP
+    if _WOOD_STEP is None:
+        _WOOD_STEP = _effect(WOOD_STEP_SFX, WOOD_STEP_VOLUME)
+    return _WOOD_STEP
+
+
+def get_sand_step_sound():
+    """Footsteps on sand - the fishing island's beach - loaded once."""
+    global _SAND_STEP
+    if _SAND_STEP is None:
+        _SAND_STEP = _effect(SAND_STEP_SFX, SAND_STEP_VOLUME, start=SAND_STEP_START)
+    return _SAND_STEP
 
 
 def get_click_sound():
@@ -482,3 +515,11 @@ def get_rice_mill_sound():
     if _RICE_MILL is None:
         _RICE_MILL = _effect(RICE_MILL_SFX, RICE_MILL_SFX_VOLUME, speed=1.5)
     return _RICE_MILL
+
+
+def get_net_sound():
+    """The swish of the catching net, one per swing at a fish, loaded once."""
+    global _NET
+    if _NET is None:
+        _NET = _effect(NET_SFX, NET_SFX_VOLUME)
+    return _NET

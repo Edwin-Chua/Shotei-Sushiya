@@ -471,7 +471,10 @@ class DocumentPopup:
         return (
             ("Fishing Island", (
                 ("Sushi fish", inv.sushi_fish),
-                ("Mythical Fish (Captain's trade)", inv.mythical_fish),
+                # Still ticked once it has been handed to Captain Hook for
+                # the boat ticket, rather than unticking itself at the trade.
+                ("Mythical Fish (Captain's trade)",
+                 inv.mythical_fish + (1 if self.state.captain_unlocked else 0)),
             )),
             ("Farming Island", (
                 ("Rice (processed)", inv.processed_rice),

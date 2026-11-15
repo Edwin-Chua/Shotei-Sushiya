@@ -9,9 +9,11 @@ fishing island and the farm, then returns to her kitchen to cook a feast.
 
 **Current state:** the title screens and the restaurant opening (Scene 1) are playable,
 and the restaurant's travel map sails to the fishing island (Scene 2), where the
-fishing, the catching encounter and Captain Hook's trade on the jetty are playable. The
-farm (Scene 3) is playable through a developer launcher. The kitchen (Scene 4) is not
-finished yet. See
+fishing, the catching encounter and Captain Hook's trade on the jetty are playable; once
+he has his fish, the two of them walk down to his boat and he sails the player on to the
+island they pick on his chart. The
+farm (Scene 3) is playable, and also through a developer launcher. The kitchen (Scene 4)
+is not finished yet. See
 [docs/project_structure.md](docs/project_structure.md#3-current-implementation-status).
 
 ## Requirements
@@ -57,7 +59,7 @@ python -m dev.run_fishing       # or: uv run python -m dev.run_fishing
 
 ## Run the farm directly
 
-The farm is not yet reachable through the normal story flow. Launch it directly:
+Skip the earlier scenes and start on the farm:
 
 ```powershell
 python -m dev.run_farm          # or: uv run python -m dev.run_farm
@@ -69,15 +71,17 @@ python run_farm.py              # older shortcut, same thing
 | Key | Action |
 | --- | --- |
 | `W` `A` `S` `D` | Walk |
+| Hold `Shift` while walking | Run |
 | `Space` | Hop |
 | Hold `E` | Interact (talk, open doors, use stations) |
 | `Q` | Toggle fishing rod (where enabled) |
-| `M` | Open the map (restaurant, after the delivery) |
-| `Tab` / `I` | Open the ingredient checklist (restaurant, after the delivery) |
+| `M` | Open the map (after the restaurant's delivery: restaurant, fishing island, farm) |
+| `Tab` / `I` | Open the ingredient checklist (after the restaurant's delivery: restaurant, fishing island, farm) |
 | `Esc` | Close the current popup, or open the pause menu |
 | `F11` / `Alt+Enter` | Toggle fullscreen |
-| `F1` | Show the terrain mask (restaurant and farm, debugging) |
-| `F4` | Collider editor (restaurant and farm, development) |
+| `F1` | Show the terrain mask (restaurant, farm and fishing island, debugging) |
+| `F4` | Collider editor (restaurant, farm and fishing island, development) |
+| `F2` `F3` `F5` `F6` | Fishing island developer keys: a mythical fish nearby, colliders, effects off, object labels |
 
 ## Tests and checks
 

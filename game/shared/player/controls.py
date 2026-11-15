@@ -1,6 +1,6 @@
 """
-Player movement controls - WASD to walk, SPACE to hop, Q to toggle the rod,
-E to interact with whatever is in front of him.
+Player movement controls - WASD to walk (Shift held with them to run), SPACE
+to hop, Q to toggle the rod, E to interact with whatever is in front of him.
 
 Kept as its own module so this input scheme can be dropped into any scene that
 needs player movement, without dragging the rest of a scene's own logic
@@ -33,7 +33,8 @@ Usage:
     def on_update(self, dt):
         controls.update(dt)              # counts up interact_seconds
         dx, dy = controls.direction
-        self.fisherman.walk(dx, dy, dt, can_stand=self._can_stand)
+        self.fisherman.walk(dx, dy, dt, can_stand=self._can_stand,
+                            running=controls.running)
 """
 
 import arcade
@@ -53,6 +54,10 @@ MAP_KEY = arcade.key.M
 JUMP_KEY = arcade.key.SPACE
 ROD_KEY = arcade.key.Q       # take the rod out, or put it away again
 INTERACT_KEY = arcade.key.E  # held down to talk to whatever is in reach
+# Either Shift, held with the walk keys, runs. Held, like the walk keys, so
+# kept track of the same way: down from its press until its release, and
+# dropped with them by clear().
+RUN_KEYS = (arcade.key.LSHIFT, arcade.key.RSHIFT)
 
 # What on_key_press() hands back for the keys that are not movement.
 JUMP = "jump"
@@ -75,12 +80,14 @@ class PlayerControls:
     the keyboard, not of the thing being talked to."""
 
     def __init__(self, walk_keys=WALK_KEYS, jump_key=JUMP_KEY, rod_key=ROD_KEY,
-                 interact_key=INTERACT_KEY):
+                 interact_key=INTERACT_KEY, run_keys=RUN_KEYS):
         self.walk_keys = walk_keys
         self.jump_key = jump_key
         self.rod_key = rod_key
         self.interact_key = interact_key
+        self.run_keys = run_keys
         self.held_keys = set()
+        self.run_held = set()
         self.interact_held = False
         self.interact_seconds = 0.0
 
@@ -94,6 +101,9 @@ class PlayerControls:
         conversations start on a hold, and both are the same key."""
         if key in self.walk_keys:
             self.held_keys.add(key)
+            return None
+        if key in self.run_keys:
+            self.run_held.add(key)
             return None
         if key in CHECKLIST_KEYS:
             return CHECKLIST
@@ -114,6 +124,7 @@ class PlayerControls:
 
     def on_key_release(self, key):
         self.held_keys.discard(key)
+        self.run_held.discard(key)
         if key == self.interact_key:
             self.interact_held = False
             self.interact_seconds = 0.0
@@ -136,8 +147,15 @@ class PlayerControls:
         down when the first line appears, and left running it would complete
         again the instant the conversation closed."""
         self.held_keys.clear()
+        self.run_held.clear()
         self.interact_held = False
         self.interact_seconds = 0.0
+
+    @property
+    def running(self):
+        """Whether a Shift key is held: walking, the player runs. Handed to
+        DirectionalCharacter.walk() along with the direction."""
+        return bool(self.run_held)
 
     @property
     def direction(self) -> tuple[int, int]:

@@ -1,8 +1,14 @@
-"""The shoal - assets/items/fish/fish.jpeg - and its mythical sheen.
+"""The shoal - assets/items/fish/fish.jpeg, and the white tuna drawn on its
+own - and its mythical sheen.
 
 Nine species drawn in a labelled 3x3 grid, flattened onto a checkerboard by
 the same JPEG export as the character sheets, so key_checkerboard() gets the
 transparency back the same way.
+
+The tenth, the white tuna (assets/items/fish/white_tuna.png), is a drawing of
+its own on a clear background, many times the sheet's size. It is shrunk to
+the length of the sheet's tuna and given the same hard pixel edge, and from
+there it goes through everything the sheet's fish do.
 
 The cutting is different though. These cells are captioned and ruled off
 from each other, and neither the caption nor the rule is anything colour
@@ -28,7 +34,7 @@ import arcade
 import numpy as np
 from PIL import Image
 
-from game.app.constants import FISH_SHEET, PROJECT_DIR, SCALED_DIR
+from game.app.constants import FISH_SHEET, PROJECT_DIR, SCALED_DIR, WHITE_TUNA_ART
 from game.shared.art import build_texture, components, key_checkerboard
 
 FISH_SHEET_NATIVE = (320, 176)   # the sheet's real resolution, before scaling
@@ -58,6 +64,13 @@ FISH_CAPTION_BAND = 0.80
 FISH_SPECIES = ("stingray", "lionfish", "brown_grouper",
                 "blue_tang", "neon_tetra_school", "yellow_tang",
                 "tuna", "salmon", "mackerel")
+
+# Fish drawn on their own rather than on the sheet: the name, the drawing
+# (facing west, head on the left), and how long to cut it in the sheet's own
+# pixels before it is scaled like the rest. The white tuna is cut as long as
+# the sheet's tuna, 85 pixels nose to tail.
+LONE_FISH = (("white_tuna", WHITE_TUNA_ART, 85),)
+LONE_FISH_EDGE = 128         # alpha at or over this is fish, the rest is clear
 
 MYTHICAL_CHANCE = 1 / 12     # how often one turns up, per fish
 SHINE_FRAMES = 8             # drawings the sheen is baked into
@@ -252,6 +265,41 @@ def load_fish_sheet():
     return shoal
 
 
+def _lone_fish_cutout(path, length):
+    """A fish drawn on its own, `length` pixels nose to tail, facing west.
+
+    Shrunk with its alpha premultiplied, the same reason _fish_sized gives,
+    and then the soft edge made hard: the sheet's fish have a cut-out edge,
+    and a fish with a blurred outline among them would look out of focus."""
+    drawing = Image.open(path).convert("RGBA")
+    drawing = drawing.crop(drawing.getchannel("A").getbbox())
+    size = (length, max(1, round(drawing.height * length / drawing.width)))
+    cut = np.asarray(drawing.convert("RGBa").resize(size, Image.LANCZOS)
+                     .convert("RGBA")).copy()
+    cut[..., 3] = np.where(cut[..., 3] >= LONE_FISH_EDGE, 255, 0)
+    return Image.fromarray(cut)
+
+
+def load_lone_fish():
+    """The fish in LONE_FISH, each ready to swim either way like the sheet's.
+    One whose drawing is missing or unreadable is left out of the water."""
+    shoal = []
+    for name, path, length in LONE_FISH:
+        try:
+            west = _lone_fish_cutout(path, length)
+        except (OSError, ValueError, TypeError) as unusable:
+            print(f"{os.path.relpath(path, PROJECT_DIR)} not usable ({unusable}) - "
+                  f"no {name.replace('_', ' ')} in the sea.")
+            continue
+        shoal.append(FishArt(
+            name,
+            _fish_texture(west.transpose(Image.FLIP_LEFT_RIGHT), f"{name}_east"),
+            _fish_texture(west, f"{name}_west"),
+            _fish_texture(west, f"{name}_big", FISH_CATCH_SCALE),
+            west))
+    return shoal
+
+
 def texture_fish(scale=3, mirrored=False):
     """The stand-in fish, used only if the fish sheet is missing. Drawn
     smaller than the default TEX_SCALE: on the island map a fish has to read
@@ -283,7 +331,8 @@ _FISH_ART = None
 
 def get_fish_art():
     """Load the shoal once and reuse it - the island is rebuilt every in-game
-    day, and re-keying the sheet each time would be wasted work."""
+    day, and re-keying the sheet each time would be wasted work. The sheet's
+    nine species, then the white tuna."""
     global _FISH_ART
     if _FISH_ART is None:
         shoal = load_fish_sheet()
@@ -292,5 +341,5 @@ def get_fish_art():
                   "using the procedural fish.")
             shoal = [FishArt("fish", texture_fish(), texture_fish(mirrored=True),
                              texture_fish(scale=3 * FISH_CATCH_SCALE, mirrored=True))]
-        _FISH_ART = shoal
+        _FISH_ART = shoal + load_lone_fish()
     return _FISH_ART

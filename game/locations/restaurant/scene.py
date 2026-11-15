@@ -92,7 +92,7 @@ def _smoothstep(t):
 class Scene1RestaurantScene(GameplayScene):
     """Shotei's island on the morning the letter arrives."""
 
-    FOOTER = ("WASD walk - SPACE hop - Hold E to interact - M map - "
+    FOOTER = ("WASD walk - Hold SHIFT to run - SPACE hop - Hold E to interact - M map - "
               "TAB/I checklist - F1 mask - F4 edit mask - ESCAPE pause")
 
     SEA = (38, 122, 150)
@@ -617,7 +617,8 @@ class Scene1RestaurantScene(GameplayScene):
         self.elapsed += dt
         self.controls.update(dt)
         dx, dy = self.controls.direction
-        self.character.walk(dx, dy, dt, can_stand=self._can_stand)
+        self.character.walk(dx, dy, dt, can_stand=self._can_stand,
+                            running=self.controls.running)
         self.character.update_animation(dt)
 
         self._update_boat(dt)

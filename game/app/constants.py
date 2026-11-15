@@ -120,10 +120,18 @@ FISHERMEN = {
 
 DEFAULT_FISHERMAN = "male"
 FISH_SHEET = os.path.join(str(ITEMS_DIR), "fish", "fish.jpeg")
+# A fish drawn on its own rather than on the sheet, and swimming with it:
+# the white tuna the kitchen slices - see game/locations/fishing/fish.py.
+WHITE_TUNA_ART = os.path.join(str(ITEMS_DIR), "fish", "white_tuna.png")
 
-# Captain Hook, who stands on the fishing island's jetty: one painting of him
-# in profile, on a checkerboard - see game/locations/fishing/captain.py.
-CAPTAIN_SHEET = os.path.join(str(CHARACTERS_DIR), "captain", "captain_hook.png")
+# Captain Hook, who stands on the fishing island's jetty: a sheet of him from
+# the front, from behind, in profile and sailing his boat, on a plain grey -
+# see game/locations/fishing/captain.py.
+CAPTAIN_SHEET = os.path.join(str(CHARACTERS_DIR), "captain_hook", "captain_hook.jpeg")
+
+# The catching net: four drawings of one swing, on a checkerboard - see
+# game/locations/fishing/net.py.
+NET_SHEET = os.path.join(str(ITEMS_DIR), "net", "catching_net.png")
 
 # The two places: the island he fishes from, and where a fish is met face
 # to face once it is on the line.
@@ -172,6 +180,11 @@ FARM_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "farm_obstacles.json")
 # game/shared/art.py's RestaurantBackdrop: boxes that block, and "walkable" boxes
 # that open the ground back up. Written by the F4 editor (CTRL+S).
 SCENE1_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "scene1_obstacles.json")
+
+# Scene 2's hand-drawn collision edits, on top of the fishing island's painted
+# mask and its OBSTACLES (game/locations/fishing/backdrop.py). Written by the
+# F4 editor (CTRL+S); there is no file until the first save.
+FISHING_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "fishing_obstacles.json")
 
 # What plays under each of them, on a loop, for as long as the player is
 # there. A mythical fish brings its own track, which is most of what makes
@@ -251,6 +264,26 @@ WATER_SFX_VOLUME = 45
 # ambience even sped up and cut short.
 RICE_MILL_SFX = os.path.join(str(SOUND_EFFECT_DIR), "grain_sieve_machine_sound.mp3")
 RICE_MILL_SFX_VOLUME = 70
+
+# The swish of the catching net, once per swing at a fish
+# (game/locations/fishing/catching.py). On the same scale as the splash above.
+NET_SFX = os.path.join(str(SOUND_EFFECT_DIR), "net_catching.mp3")
+NET_SFX_VOLUME = 45
+
+# Footsteps on the fishing island's boards - the pier and the jetty - in place
+# of the grass ones (game/locations/fishing/scene.py's _footstep_sound). Cut
+# to its first footfall like those, which is far louder in its file than the
+# grass one is in its own: at a quarter of FOOTSTEP_VOLUME the two peak about
+# level, the wood a little more solid underfoot.
+WOOD_STEP_SFX = os.path.join(str(SOUND_EFFECT_DIR), "walking_on_wood.mp3")
+WOOD_STEP_VOLUME = 10
+
+# And on the rest of the island, sand. Its clip opens on a third of a second
+# of silence, so each footfall starts SAND_STEP_START seconds into it, just
+# ahead of the first step. Softer than the boards, a little over the grass.
+SAND_STEP_SFX = os.path.join(str(SOUND_EFFECT_DIR), "walking_on_sand.mp3")
+SAND_STEP_VOLUME = 25
+SAND_STEP_START = 0.34
 
 # The animalese voice library: one recording of every letter A-Z, each a
 # flat 0.15 seconds long, in one file. game/shared/dialogue/voice.py cuts letters out of it

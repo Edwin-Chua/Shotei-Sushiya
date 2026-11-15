@@ -40,7 +40,7 @@ STATION_ANCHORS = {
 HANGIRI_OPENING = (743, 686, 41, 25)
 HANGIRI_RICE_DEPTH = 7
 STAND_SPOTS = {
-    "kama": (910, 660),
+    "kama": (922, 642),
     "hangiri": (650, 575),        # on the grey mat in front of the platform
     "counter": (1270, 580),       # behind the counter, between stove and counter
     "stove_gyudon": (1340, 680),  # on the stove mats

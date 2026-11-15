@@ -30,7 +30,7 @@ from game.locations.kitchen.fx import presets
 from game.locations.kitchen.scene import KitchenScene
 from game.locations.kitchen.stations import base as station_base
 from game.locations.kitchen.stations import kama_rules
-from game.locations.kitchen.stations.demo import ClickTargetStep, PracticeStation
+from tools.kitchen_practice import ClickTargetStep, PracticeStation
 from game.locations.kitchen.stations.counter import BOARD, SLOTS, MouldStep, SliceStep
 from game.locations.kitchen.stations.fried_rice import PlateStep, TossStep
 from game.locations.kitchen.stations.gyudon import BEEF_PLATE, SPOTS, EggStep, SlideStep

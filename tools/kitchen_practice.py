@@ -1,7 +1,8 @@
-"""A practice station with two tiny steps.
+"""A practice station with two tiny steps, for the kitchen checks.
 
-It stands in at every station spot until the real cooking stations exist,
-so the whole evening can be played through in cooking order.
+It is no longer at any spot in the game: tools/check_kitchen.py puts it at
+a station spot to test the station framework (zoom, steps, stars, summary)
+on its own, apart from any real cooking station.
 """
 
 import math

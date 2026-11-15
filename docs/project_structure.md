@@ -167,8 +167,7 @@ Shotei-Sushiya/
 │               ├── gyudon.py       # Gyudon stove: sear and flip the beef, crack the egg, tip it into the bowl
 │               ├── gyudon_rules.py # Beef doneness, the egg needle and the pan tilt (pure)
 │               ├── fried_rice.py   # Fried-rice stove: add the ingredients in order, toss on the beat
-│               ├── fried_rice_rules.py  # Adding order, toss scoring and golden progress (pure)
-│               └── demo.py         # Practice station, kept for the station-framework checks
+│               └── fried_rice_rules.py  # Adding order, toss scoring and golden progress (pure)
 ├── dev/
 │   ├── collider_editor.py          # F4 editor used by restaurant and farm
 │   ├── run_farm.py                 # Direct farm launcher
@@ -185,6 +184,7 @@ Shotei-Sushiya/
 │   ├── check_about.py              # About navigation and render checks
 │   ├── check_gameplay.py           # Cross-screen/location navigation checks
 │   ├── check_kitchen.py            # Kitchen checks and previews, one function per phase
+│   ├── kitchen_practice.py         # Practice station the checks use to test the station framework
 │   └── make_kitchen_fx_textures.py # Writes assets/effects/kitchen/particles.png (stdlib only)
 ├── tests/
 │   ├── test_architecture.py        # Imports, boundaries, paths, session isolation

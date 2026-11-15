@@ -41,6 +41,8 @@ from game.app.constants import (
     WATER_SFX_VOLUME,
     RICE_MILL_SFX,
     RICE_MILL_SFX_VOLUME,
+    BARN_DOOR_SFX,
+    BARN_DOOR_SFX_VOLUME,
     NET_SFX,
     NET_SFX_VOLUME,
     WOOD_STEP_SFX,
@@ -450,6 +452,7 @@ _CLICK = None
 _COLLECTED = None
 _WATER = None
 _RICE_MILL = None
+_BARN_DOOR = None
 _FOOTSTEP = None
 _WOOD_STEP = None
 _SAND_STEP = None
@@ -515,6 +518,14 @@ def get_rice_mill_sound():
     if _RICE_MILL is None:
         _RICE_MILL = _effect(RICE_MILL_SFX, RICE_MILL_SFX_VOLUME, speed=1.5)
     return _RICE_MILL
+
+
+def get_barn_door_sound():
+    """The creak under Hold E at the barn doors, loaded once."""
+    global _BARN_DOOR
+    if _BARN_DOOR is None:
+        _BARN_DOOR = _effect(BARN_DOOR_SFX, BARN_DOOR_SFX_VOLUME)
+    return _BARN_DOOR
 
 
 def get_net_sound():

@@ -10,7 +10,8 @@ setting.
 
 import os
 
-from game.app.constants import AUDIO_DIR, CLICK_SFX, RICE_MILL_SFX, SOUND_EFFECT_DIR, WATER_SFX
+from game.app.constants import (AUDIO_DIR, CLICK_SFX, COLLECTED_SFX, RICE_MILL_SFX,
+                                SOUND_EFFECT_DIR, WATER_SFX)
 from game.shared.audio import (MUSIC_REFERENCE, LoopingSoundEffect, SoundEffect,
                                get_catching_music, get_farm_music, get_island_music,
                                get_music, get_mythical_music, music_volume,
@@ -29,7 +30,7 @@ PANEL_DUCK = 0.5
 DUCK_SECONDS = 0.3
 # The base volume of an effect whose loudness below is 1.0. A loudness of 1.4
 # plays at 1.4 times this. Volumes stop at 100.
-SFX_BASE = 56
+SFX_BASE = 70
 
 # name: (loudness against the click, stand-in file, stand-in speed, cut after s)
 ONE_SHOTS = {
@@ -41,6 +42,21 @@ ONE_SHOTS = {
     "rice_scoop": (1.8, CLICK_SFX, 0.8, None),     # a quiet file, so pushed up
     "fan_whoosh": (1.0, None, 1.0, None),
     "knife_slice": (1.2, CLICK_SFX, 1.3, None),
+    "rice_press": (1.4, CLICK_SFX, 0.8, None),
+    "plate_place": (1.4, CLICK_SFX, 0.9, None),
+    "sizzle_burst": (1.4, WATER_SFX, 1.6, 0.6),     # a quiet file, so pushed up
+    "oil_pop": (1.0, CLICK_SFX, 1.5, None),
+    "egg_crack": (1.2, CLICK_SFX, 1.2, None),
+    "cough": (1.0, None, 1.0, None),
+    "taiko_ka": (1.4, CLICK_SFX, 1.2, None),        # a very quiet file, so pushed up
+    "taiko_don": (0.9, CLICK_SFX, 0.6, None),
+    "pan_toss": (1.4, CLICK_SFX, 0.9, None),        # a quiet file, so pushed up
+    "flame_burst": (0.9, None, 1.0, None),
+    "star_ding": (1.4, CLICK_SFX, 1.0, None),        # a quiet file, so pushed up
+    "jingle_dish_complete": (0.8, COLLECTED_SFX, 1.0, None),
+    "stamp_thump": (1.2, CLICK_SFX, 0.6, None),
+    "badge_reveal": (0.8, None, 1.0, None),
+    "fanfare_feast_rank": (0.8, None, 1.0, None),
 }
 # The kitchen's own files that run longer than their moment, cut after s.
 OWN_CUTS = {
@@ -52,6 +68,7 @@ LOOPS = {
     "water_pour": (1.3, WATER_SFX),
     "boil_loop": (1.0, None),       # silent until boil_loop.wav exists
     "lid_rattle": (1.2, CLICK_SFX),
+    "sizzle_loop": (1.4, None),     # a quiet file, so pushed up
 }
 # The other scenes' tracks. Nothing stops them when a scene changes, so the
 # kitchen stops them itself on the way in.

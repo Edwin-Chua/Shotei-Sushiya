@@ -5,6 +5,18 @@
 **Depends on:** Phases 01–11.
 **Requirement IDs:** S4-F16, S4-F25, S4-A07.
 
+> **As built (2026-11-15).**
+> - **Files.** `story.py` (every line, the player's name, voice and pronouns; tested in `tests/test_kitchen_story.py`), `bubbles.py` (`SpeechBubble`, `Emote`), `parents.py` (`Parent`, `Family`).
+> - **Scope cut.** There is no intro, no dusk and no lanterns (phases 13 and 14 are dropped), so finishing the three dishes now leads straight to the `serve` stage, the dusk hint is gone, and `--stage dusk` became `--stage serve`. The greeting heart from both parents fires 1.5 s after arriving instead of in an intro.
+> - **Stand-ins.** Missing sheets show as black boxes with their names (`mum_sheet`, `dad_sheet`), and a missing emote sheet as a black box with the emote's name, rather than drawn silhouettes and glyphs. The speech bubbles themselves are drawn in code, like the rest of the interface.
+> - **Frames.** Each sheet's six cells are cropped to the one box round all of them, so the body does not drift between frames and every frame sits on the same seat line.
+> - **Depth.** The player and both parents are drawn back to front, each followed by the furniture in front of them, so the table covers the parents' laps as it covers the player.
+> - **Where bubbles go.** Over a parent's head with no panel open; while a panel is open, a small bubble with the speaker's name at the panel's top right, drawn after the panel. Emotes stay over the heads, under the panel's dimming.
+> - **Talking.** "Hold E - Talk" appears within 130 px of the serve spot or a parent, when no station is nearer. The hint's speaker follows proposal §10.3 (Mum, Dad, Mum, Mum) rather than alternating.
+> - **Placeholders removed.** The kama's temptation bubble and the gyudon's cough bubble are gone; the stations only emit `lid_bait`, `lid_lifted_early` and `beef_charred`, and the parents answer.
+> - **Feast lines.** The feast reactions, rank lines, Itadakimasu and Gochisōsama are already in `story.py`, ready for Phase 15.
+> - **The door stays shut (added 2026-11-15).** Once the first station is finished (`progress.cooking_started`), holding E at the entrance no longer leaves: a hungry parent calls the player back with the next line of `story.LEAVING` (six lines, taking turns, getting hungrier), or of `LEAVING_WITH_FOOD_READY` once the feast is waiting to be served. Before any cooking the door works as before. The kitchen's progress lives only in the scene, so leaving would have lost it.
+
 ## Read first
 
 - `docs/kitchen/README.md`

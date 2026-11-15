@@ -32,7 +32,7 @@ Phases build on each other, so do them in order. Each one ends with something yo
 3. **Real session state.** Use the `GameState` passed into the scene. Never create mock inventories or ad-hoc globals for progress the game must keep. Scene-local timers, sprites and particles stay inside the scene.
 4. **Placeholder-first assets.**
    - Every file path goes through the kitchen manifests: `game/locations/kitchen/art.py` for images, `sounds.py` for audio (Phase 17; before that, use the shared `SoundEffect` directly with manifest paths).
-   - A missing image draws a procedural stand-in; a missing sound stays silent.
+   - A missing image shows as a plain black box with its name (`art.stand_in_image`); never draw a stand-in object in code. List the picture with a full prompt in `assets_needed.md` instead. A missing sound stays silent.
    - Never crash on a missing asset. Print one line, as the existing code does.
 5. **Pixel art stays crisp.** Scale with nearest-neighbour (`SpriteList.draw(pixelated=True)`, Pillow `Image.NEAREST`). Never smooth-scale sprites.
 6. **Coordinates.** The canvas is 1920×1080 with y up (Arcade). Painted-map JSON uses image coordinates with y down at the image's reference size and the backdrop's cover-crop; convert the way `game/shared/world/backdrop.py` does.
@@ -102,11 +102,13 @@ Put files at the exact paths in `assets_needed.md` / `audio_needed.md`. The mani
 | 10 | [Gyudon](phases/phase_10_gyudon.md) | ☐ |
 | 11 | [Fried rice and rhythm engine](phases/phase_11_fried_rice.md) | ☐ |
 | 12 | [Parents](phases/phase_12_parents.md) | ☐ |
-| 13 | [Intro sequence](phases/phase_13_intro.md) | ☐ |
-| 14 | [Lighting arc and lanterns](phases/phase_14_lighting_lanterns.md) | ☐ |
+| 13 | [Intro sequence](phases/phase_13_intro.md) | dropped |
+| 14 | [Lighting arc and lanterns](phases/phase_14_lighting_lanterns.md) | dropped |
 | 15 | [Serving and feast](phases/phase_15_serving_feast.md) | ☐ |
-| 16 | [Credits and ending](phases/phase_16_credits.md) | ☐ |
-| 17 | [Audio pass](phases/phase_17_audio.md) | ☐ |
-| 18 | [Art swap and tuning](phases/phase_18_art_swap.md) | ☐ |
-| 19 | [Game integration](phases/phase_19_integration.md) | ☐ |
-| 20 | [Demo polish](phases/phase_20_demo_polish.md) | ☐ |
+| 16 | [Credits and ending](phases/phase_16_credits.md) | dropped |
+| 17 | [Audio pass](phases/phase_17_audio.md) | trimmed |
+| 18 | [Art swap and tuning](phases/phase_18_art_swap.md) | as art arrives |
+| 19 | [Game integration](phases/phase_19_integration.md) | dropped |
+| 20 | [Demo polish](phases/phase_20_demo_polish.md) | dropped |
+
+**Scope cut (2026-11-15):** the kitchen keeps one music track all evening and never turns dark, so there is no intro (13), no lighting arc or lanterns (14) and no music crossfades or day-to-night ambience (17). Finishing the three dishes goes straight to serving. What is left of 17 (the dish jingle and the rank fanfare) goes into 15; 18 happens a piece at a time as art is delivered; 19 is already covered by the front-door travel to and from Scene 1, and 20 is not needed. Phase 15 (serving and feast) is built, and 16 (credits) is dropped too: Finish on the scorecard goes back to the title. Nothing is left to build; what remains is fitting delivered art.

@@ -85,7 +85,7 @@
    - Seeds a `GameState`:
      - `character` (female unless `--male`)
      - `has_letter`, `has_map`, `has_menu` = `True`
-     - inventory `processed_rice=1`, `sushi_fish=3`, `beef=1`, `eggs=2`, `vegetables=3`
+     - inventory `processed_rice=1`, `sushi_fish=3`, `beef=1`, `eggs=2`, `carrot=1`, `onion=1`, `corn=1`
    - `--stage` and `--no-shaders` are accepted now and print "available from Phase 03 / 05" until then.
    - Uses `GameWindow`, like `dev/run_farm.py`.
 9. **Check tool** — `tools/check_kitchen.py`

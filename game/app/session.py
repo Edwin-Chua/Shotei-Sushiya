@@ -17,9 +17,18 @@ class Inventory:
     # Scene 3 (Farming Island)
     paddy_rice: int = 0         # Raw harvested paddy
     processed_rice: int = 0     # Processed rice from the station
-    vegetables: int = 0         # Harvested farm vegetables
     eggs: int = 0               # Collected from the chicken coop
     beef: int = 0               # Reward from the barn keeper
+
+    # Specific fish stock is shared by the checklist and kitchen.
+    # The fishing island also maintains its existing sushi_fish total.
+    salmon: int = 0
+    red_tuna: int = 0
+    white_tuna: int = 0
+    # Actual vegetable stock: harvesting adds here and cooking consumes here.
+    carrot: int = 0
+    onion: int = 0
+    corn: int = 0
 
     # Scene 4 (Culinary Preparations & Completed Dishes)
     hangiri_cooled_rice: bool = False
@@ -27,6 +36,26 @@ class Inventory:
     dish_nigiri_sushi: int = 0
     dish_gyudon: int = 0
     dish_fried_rice: int = 0
+
+    # Fishing island species (game.locations.fishing.fish.FISH_SPECIES) that
+    # are checklist ingredients, and the field each counts towards.
+    FISH_KINDS = {"salmon": "salmon", "tuna": "red_tuna", "white_tuna": "white_tuna"}
+    CROP_KINDS = ("carrot", "onion", "corn")
+
+    def add_fish(self, species=None):
+        """One fish landed: always a sushi fish, and counted by kind too
+        when it is one of the checklist's fish."""
+        self.sushi_fish += 1
+        kind = self.FISH_KINDS.get(species)
+        if kind:
+            setattr(self, kind, getattr(self, kind) + 1)
+
+    def add_crop(self, key):
+        """Record one harvested crop, including raw paddy."""
+        kind = "paddy_rice" if key == "paddy" else key
+        if key != "paddy" and key not in self.CROP_KINDS:
+            raise ValueError(f"Unknown crop: {key}")
+        setattr(self, kind, getattr(self, kind) + 1)
 
 
 @dataclass
@@ -46,7 +75,7 @@ class GameState:
     # Scene 2 & 3 Island Progression
     captain_met: bool = False       # Heard Captain Hook ask for a Mythical Fish
     captain_unlocked: bool = False  # Traded ticket with Captain Hook
-    cattle_cared: bool = False      # Fed and brushed cattle for Barn Keeper
+    cattle_cared: bool = False      # Brushed both cows for Barn Keeper
 
     # Full Inventory
     inventory: Inventory = field(default_factory=Inventory)

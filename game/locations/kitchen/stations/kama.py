@@ -21,7 +21,8 @@ from game.locations.kitchen import events as ev
 from game.locations.kitchen.fire import jet_cells
 from game.locations.kitchen.fx import presets
 from game.locations.kitchen.fx.fire import PixelFire
-from game.locations.kitchen.panel import AQUA, BAND, CREAM, GOLD, INK, draw_label, ease_out_back
+from game.locations.kitchen.panel import (BAND, CREAM, GOLD, INK, RANGE_BAD, RANGE_BEST, RANGE_OKAY,
+                                          draw_label, ease_out_back)
 from game.locations.kitchen.stations import kama_rules as rules
 from game.locations.kitchen.stations.base import StationPanel, Step
 
@@ -90,10 +91,7 @@ def kama_textures():
     rim."""
     if "kama_body" not in _textures:
         for key, name in (("kama_body", "kama_open"), ("kama_lid", "kama_lid")):
-            if art.exists(name):
-                image = Image.open(art.path(name)).convert("RGBA")
-            else:
-                image = art.stand_in_image(name, KamaPot.CANVAS)
+            image = Image.open(art.path(name)).convert("RGBA")
             size = (round(image.width * KamaPot.SCALE), round(image.height * KamaPot.SCALE))
             _textures[key] = arcade.Texture(image.resize(size, Image.NEAREST),
                                             hash=f"kitchen-kama-{key}")
@@ -475,7 +473,8 @@ def draw_knuckle_gauge(context, level):
         return bottom + (top - bottom) * value / 100
 
     arcade.draw_lrbt_rectangle_filled(left - 6, right + 6, bottom - 6, top + 6, BAND)
-    for reach, colour in ((rules.WATER_GREAT, (*AQUA, 90)), (rules.WATER_PERFECT, (*GOLD, 150))):
+    arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, (*RANGE_BAD, 110))
+    for reach, colour in ((rules.WATER_GREAT, RANGE_OKAY), (rules.WATER_PERFECT, RANGE_BEST)):
         arcade.draw_lrbt_rectangle_filled(left, right, at_level(rules.WATER_TARGET - reach),
                                           at_level(rules.WATER_TARGET + reach), colour)
     if level > 0:
@@ -640,7 +639,7 @@ class HeatStep(KamaStep):
         draw_label(english, x, y - 36, CREAM, 18)
 
     def _draw_timeline(self):
-        """The rhyme as a strip: time across, flame up. The gold boxes are
+        """The rhyme as a strip: time across, flame up. The green boxes are
         where the flame should be; the line is where it has been."""
         left, bottom = self.context.at(0.50, 0.68)
         right, top = self.context.at(0.95, 0.78)
@@ -656,7 +655,7 @@ class HeatStep(KamaStep):
             alpha = 190 if index == self.rhyme.phase else 90
             arcade.draw_lrbt_rectangle_filled(at_time(start), at_time(end), at_flame(low),
                                               max(at_flame(high), at_flame(low) + 4),
-                                              (*GOLD, alpha))
+                                              (*RANGE_BEST, alpha))
             if index:
                 arcade.draw_line(at_time(start), bottom, at_time(start), top, CREAM, 1)
         points = [(at_time(t), at_flame(f)) for t, f in self.trail]
@@ -665,7 +664,7 @@ class HeatStep(KamaStep):
         now = at_time(self.rhyme.time)
         arcade.draw_line(now, bottom - 6, now, top + 6, GOLD, 3)
         low, high = self.rhyme.band
-        colour = GOLD if low <= self.flame <= high else WARNING
+        colour = RANGE_BEST if low <= self.flame <= high else RANGE_BAD
         arcade.draw_circle_filled(now, at_flame(self.flame), 9, colour)
         arcade.draw_circle_outline(now, at_flame(self.flame), 9, INK, 2)
 
@@ -674,7 +673,6 @@ class RestStep(KamaStep):
     id = "kama_rest"
     title = "Let it rest"
     instruction = "Never lift the lid! Let the rice rest"
-    LINES = {1: ("Mum", "Just a little peek?"), 2: ("Dad", "Is it ready yet? It smells ready!")}
     EARLY_SECONDS = 1.0     # the lid popping off, before the stars
     REVEAL_SECONDS = 1.6    # the lid sliding away and the rice turning glossy
 
@@ -685,7 +683,6 @@ class RestStep(KamaStep):
     def on_start(self):
         self.rest = rules.RestTemptation()
         self.rattle = 0.0           # seconds of hard rattle left
-        self.bubble = None          # [speaker, line, seconds left]
         self.ending = None          # "early" or "reveal"
         self.ending_time = 0.0
         self.glinted = False
@@ -719,10 +716,6 @@ class RestStep(KamaStep):
 
         self.rattle = max(0.0, self.rattle - dt)
         pot.jitter = 7.0 if self.rattle > 0 else 0.0
-        if self.bubble is not None:
-            self.bubble[2] -= dt
-            if self.bubble[2] <= 0:
-                self.bubble = None
         self.context.heat = ([(pot.x - 170, pot.y - 40, 340, 330, 1.4 * pot.boil)]
                              if pot.boil > 0.05 and self.ending is None else [])
         if fx is not None and self.ending is None:
@@ -731,9 +724,9 @@ class RestStep(KamaStep):
                                 pot.lid_top - 10, count=1)
 
     def _bait(self, number):
-        """The lid rattles hard and someone tempts you to peek."""
+        """The lid rattles hard, and the parents at the table tempt you to
+        peek (they listen for lid_bait)."""
         self.rattle = 0.6
-        self.bubble = [*self.LINES[number], 2.4]
         sounds.play("lid_rattle")
         self.context.events.emit(ev.LID_BAIT, which=number)
         if self.fx is not None:
@@ -742,7 +735,6 @@ class RestStep(KamaStep):
     def _lift_early(self):
         self.rest.lift()
         self.ending, self.ending_time = "early", 0.0
-        self.bubble = None
         self.pot.cooked = 0.45      # not quite done
         sounds.play("steam_hiss")
         self.context.events.emit(ev.LID_LIFTED_EARLY, station=self.context.station_id)
@@ -751,7 +743,6 @@ class RestStep(KamaStep):
 
     def _reveal(self):
         self.ending, self.ending_time = "reveal", 0.0
-        self.bubble = None
         sounds.play("steam_hiss")
         self.context.events.emit(ev.RICE_COOKED, station=self.context.station_id)
         if self.fx is not None:
@@ -780,7 +771,7 @@ class RestStep(KamaStep):
 
     # -- drawing -------------------------------------------------------------------
     def draw(self):
-        pot, context = self.pot, self.context
+        pot = self.pot
         pot.draw(self.fx is not None)
         if self.ending is None:
             self._draw_countdown()
@@ -788,17 +779,6 @@ class RestStep(KamaStep):
                 y = pot.lid_top + 50
                 arcade.draw_lrbt_rectangle_filled(pot.x - 140, pot.x + 140, y - 24, y + 24, BAND)
                 draw_label("[E] Lift lid?", pot.x, y, GOLD, 26)
-        if self.bubble is not None:
-            speaker, line, _left = self.bubble
-            _left_edge, _bottom, right, top = context.area
-            box_right, box_top = right - 40, top - 90
-            box_left, box_bottom = box_right - 640, box_top - 80
-            arcade.draw_triangle_filled(box_left + 60, box_bottom, box_left + 100, box_bottom,
-                                        box_left + 40, box_bottom - 30, CREAM)
-            arcade.draw_lrbt_rectangle_filled(box_left, box_right, box_bottom, box_top, CREAM)
-            arcade.draw_lrbt_rectangle_outline(box_left, box_right, box_bottom, box_top, INK, 3)
-            draw_label(f'{speaker}: "{line}"', (box_left + box_right) / 2,
-                       (box_bottom + box_top) / 2, INK, 20)
 
     def _draw_countdown(self):
         x, y = self.context.at(*COUNTDOWN)

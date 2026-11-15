@@ -23,7 +23,7 @@ Each member owns one location package. The table below describes the planned cou
 | :--- | :--- | :--- | :--- | :--- |
 | **Scene 1: Home Restaurant (Adventure Opening)** | Member 1 | **The Call to Adventure:** Shōtei is at her restaurant. A postman arrives at the shore by boat, delivers the parents' letter, island map, and ingredient checklist parcel. | • Top-down restaurant & dock navigation<br>• Postman boat arrival animation<br>• Letter opening & parcel unboxing popup UI<br>• Quest journal initialization | • Warm morning restaurant lighting & window sunbeams<br>• Water ripples around postman's docking boat<br>• UI parcel pop/unfold scale animations<br>• Typewriter dialogue audio + Shōtei/Postman Animalese voice blips |
 | **Scene 2: Momoshima Island (Fishing & Dock Captain)** | Member 2 | **The Seafood Harvest:** Shōtei arrives at Momoshima Island. Captain Hook demands the rare rainbow "Mythical Fish" in exchange for a travel ticket. | • Shoreline exploration & rod casting<br>• Fishing choice: Manual aiming vs. Random shallows<br>• Hook minigame: Catch or Run (release)<br>• Netting minigame: 5 swing attempts to secure catch<br>• Trade Mythical Fish $\rightarrow$ Boat Ticket with Captain Hook | • Dynamic ocean wave crests, foam, and surf lines<br>• Mythical Fish rainbow shimmering shader/palette effect<br>• Water splashes, bite alert ripples, sand step particles<br>• Reel tension audio, splash sounds & Captain Hook deep voice blips |
-| **Scene 3: Farming Island (Agriculture & Livestock)** | Member 3 | **The Land's Bounty:** Shōtei arrives by boat at the farm jetty to collect rice, vegetables, eggs, and fresh beef. | • Farmland seed planting & crop growth timer<br>• Sickle vegetable harvesting<br>• Rice station: input paddy $\rightarrow$ output processed rice<br>• Chicken coop egg gathering<br>• Barn Keeper quest: feed & brush cattle $\rightarrow$ rewarded with Fresh Beef | • Falling leaf / wind breeze environmental particles<br>• Crop growth animation & soil dust puffs<br>• Machine spinning/grinding visual effect for rice station<br>• Chicken clucking, cattle mooing & sickle swish audio FX |
+| **Scene 3: Farming Island (Agriculture & Livestock)** | Member 3 | **The Land's Bounty:** Shōtei arrives by boat at the farm jetty to collect rice, vegetables, eggs, and fresh beef. | • Farmland seed planting & crop growth timer<br>• Sickle vegetable harvesting<br>• Rice station: input paddy $\rightarrow$ output processed rice<br>• Chicken coop egg gathering<br>• Barn Keeper quest: brush both cows $\rightarrow$ rewarded with Fresh Beef | • Falling leaf / wind breeze environmental particles<br>• Crop growth animation & soil dust puffs<br>• Machine spinning/grinding visual effect for rice station<br>• Chicken clucking, cattle mooing & sickle swish audio FX |
 | **Scene 4: Kitchen Preparation & Feast (The Culmination)** | Member 4 | **The Homecoming Feast:** Shōtei returns to her restaurant kitchen to cook 3 signature dishes and serve her visiting parents. | • **Foundation:** Boil rice in traditional Kama pot $\rightarrow$ transfer to Hangiri tub $\rightarrow$ fan cooling minigame<br>• **Dish 1 (Nigiri Sushi):** Cutting board sashimi slicing $\rightarrow$ hand-moulding over rice<br>• **Dish 2 (Gyudon):** Sizzle beef in pan $\rightarrow$ crack egg $\rightarrow$ bowl plating<br>• **Dish 3 (Fried Rice):** Wok toss egg, vegetables & rice<br>• Serve completed dishes to parents | • Cutting board knife slash trails & fluid splatter particles<br>• Realistic steam rising from Kama pot & Hangiri tub<br>• Hot pan sizzling smoke & simmering heat distortion<br>• Sizzling, chopping, fan whoosh audio & victory dining fanfare |
 
 ---
@@ -36,9 +36,9 @@ This guide describes the code that exists in the repository after the feature/lo
 | --- | --- |
 | Front screens | Title, character selection, settings, guide, and About are implemented. |
 | Restaurant / Scene 1 | Opening story, postman delivery, documents, player exploration, effects, and departure interaction are implemented. Scene 1 remains in progress. |
-| Fishing / Scene 2 | `FishIslandScene` is implemented, ported from the fishing prototype (`run.py`): island walking on the painted shoreline mask, fishing blind from the shore or hooking a visible fish with the rod out, both only as far out as the line reaches (`CAST_REACH`, 280 px from the boots; further out, or away from the shore, the player is told it is too far, and inland the float hangs off the rod) - the fish sheet's nine species and a white tuna drawn on its own (`items/fish/white_tuna.png`), at least one white tuna always in the water for the kitchen - rare mythical (rainbow) fish, the iris into the `CatchingScene` encounter (Catch / Run), and a day loop. Landed fish go to `state.inventory.sushi_fish` / `mythical_fish`. The restaurant's travel map sails here. Captain Hook stands on the jetty in front of the boat shed (`captain.py`, cut from his sprite sheet: standing and walking each way, turning to the player, and sailing his boat): holding E by him plays the proposal's storyboard (Enter or a left click moves each line on) - his request for a Mythical Fish, the narration once one is landed, and the trade for the boat ticket (`state.inventory.boat_ticket`, `state.captain_met` / `captain_unlocked`). After the trade, holding E by him opens his chart - the shared travel map, as at the restaurant's dock - and once an island is picked and "Set sail" said, the two of them walk down the gangplank into his boat moored below the jetty (whichever stands nearer goes first), and his own boat sails the player from his jetty to that island (`ferry.py`). Catching is the netting minigame (`net.py`): each Catch swings the net, which can miss, and after five misses the fish gets away; the player is not shown how many swings are left. An objective card (`objective.py`, the restaurant's design) leads through the trade, three sushi fish and then his boat. Shift with WASD runs (as in every walking scene), footsteps sound of wood on the pier and the jetty (`walking_on_wood.mp3`, over the backdrop's `PLANKS`, which also cover the gangplank and the boat's deck) and of sand on the beach (`walking_on_sand.mp3`), and M / Tab/I open the map (view only) and the ingredient checklist. The island uses the shared keycap hint bar and has developer keys F1-F6. Its painting (`island.jpeg`) also backs the front screens and is copied onto the archipelago map; after repainting it, `python tools/map_fishing_island.py` redraws the map's copy. |
-| Farm / Scene 3 | Exploration, poultry/egg collection, crops, rice mill, and barn interior are implemented and accessible with the developer launcher. This is not yet connected through Scene 2. |
-| Kitchen / Scene 4 | Phases 01–08 are built and reachable with `python -m dev.run_kitchen` (`--stage` starts part-way through). The walkable painted kitchen has floor and furniture collision, the player at 1.5x and depth pieces. Its stations zoom into close-up panels that score 1–3 stars. They are played in cooking order (rice, then the three dishes in any order, then dusk) with an objective, a dish tracker and a pantry HUD. Ingredients come from and go back to the shared inventory; Tab opens the checklist. Pixel particles and juice (F5) and a shader layer (F6: heat haze, bloom, grade, panel blur) are in. The kama is the first real station: pour rice and water, follow the "choro-choro, pappa" heat rhyme, then resist lifting the lid. The hangiri follows: carry the rice into the hangiri and the ohitsu without spilling, season it, and fan it to skin-warm while the steam blows sideways; "Rice ready!" then opens the dishes. At the cutting counter you slice three fish blocks by swiping the knife along dashed lines (the moulding follows in phase 09). Practice minigames stand in at the stoves until theirs arrive. Story and navigation follow phases 09–20. The approved design, asset and audio request lists, and the build plan are in [`docs/kitchen/`](kitchen/README.md). |
+| Fishing / Scene 2 | `FishIslandScene` is implemented, ported from the fishing prototype (`run.py`): island walking on the painted shoreline mask, fishing blind from the shore or hooking a visible fish with the rod out, both only as far out as the line reaches (`CAST_REACH`, 280 px from the boots; further out, or away from the shore, the player is told it is too far, and inland the float hangs off the rod) - the fish sheet's nine species and a white tuna drawn on its own (`items/fish/white_tuna.png`), at least one white tuna always in the water for the kitchen - rare mythical (rainbow) fish, the iris into the `CatchingScene` encounter (Catch / Run), and a day loop. Landed fish go to the shared inventory: a rainbow one to `mythical_fish`, any other through `Inventory.add_fish()` to `sushi_fish`, and the checklist's three by kind too (`salmon`, `red_tuna` for the sheet's tuna, `white_tuna`). The restaurant's travel map sails here. Captain Hook stands on the jetty in front of the boat shed (`captain.py`, cut from his sprite sheet: standing and walking each way, turning to the player, and sailing his boat): holding E by him plays the proposal's storyboard (Enter or a left click moves each line on) - his request for a Mythical Fish, the narration once one is landed, and the trade for the boat ticket (`state.inventory.boat_ticket`, `state.captain_met` / `captain_unlocked`). After the trade, holding E by him opens his chart - the shared travel map, as at the restaurant's dock - and once an island is picked and "Set sail" said, the two of them walk down the gangplank into his boat moored below the jetty (whichever stands nearer goes first), and his own boat sails the player from his jetty to that island (`ferry.py`). Catching is the netting minigame (`net.py`): each Catch swings the net, which can miss, and after five misses the fish gets away; the player is not shown how many swings are left. An objective card (`objective.py`, the restaurant's design) leads through the trade, then the three fish the kitchen slices (a salmon, a red tuna and a white tuna), then his boat. Shift with WASD runs (as in every walking scene), footsteps sound of wood on the pier and the jetty (`walking_on_wood.mp3`, over the backdrop's `PLANKS`, which also cover the gangplank and the boat's deck) and of sand on the beach (`walking_on_sand.mp3`), and M / Tab/I open the map (view only) and the ingredient checklist. The island uses the shared keycap hint bar and has developer keys F1-F6. Its painting (`island.jpeg`) also backs the front screens and is copied onto the archipelago map; after repainting it, `python tools/map_fishing_island.py` redraws the map's copy. |
+| Farm / Scene 3 | Exploration, poultry/egg collection, crops, rice mill, and barn interior are implemented and accessible with the developer launcher. The Barn Keeper offers a brushing minigame (`cow_care.py`): brush both cows to earn one beef. This is not yet connected through Scene 2. |
+| Kitchen / Scene 4 | Phases 01–12 and 15 are built and reachable with `python -m dev.run_kitchen` (`--stage` starts part-way through, `--station` opens a station panel directly). The walkable painted kitchen has floor and furniture collision, the player at 1.5x and depth pieces. Its stations zoom into close-up panels that score 1–3 stars. They are played in cooking order (rice, then the three dishes in any order, then dusk) with an objective and a dish tracker; Tab opens the ingredient checklist. Ingredients come from and go back to the shared inventory (the kitchen never tops it up; only the developer launcher does); Tab opens the checklist. Pixel particles and juice (F5) and a shader layer (F6: heat haze, bloom, grade, panel blur) are in. The kama is the first real station: pour rice and water, follow the "choro-choro, pappa" heat rhyme, then resist lifting the lid. The hangiri follows: carry the rice into the hangiri and the ohitsu without spilling, season it, and fan it to skin-warm while the steam blows sideways; "Rice ready!" then opens the dishes. At the cutting counter each fish is cut from whole to block to slices by swiping the knife along dashed lines, then pressed onto rice on the beat of approach rings into nigiri; the platter waits at the pass. At the gyudon stove three slices of beef brown in the pan and are flipped before they char, the sauce hits the pan in a burst of steam, an egg is cracked on a sweeping needle and sets from clear to white, and the pan is tipped into a bowl of rice; the gyudon waits steaming at the pass. At the fried-rice stove the ingredients go in by the recipe card (the vegetables burst into dice), then the pan is tossed to a taiko beat played on the game's own clock: good tosses turn the rice golden and Perfect ones throw up a flare of flame. Mum and Dad sit at the dining table: they react to the kitchen through its event bus (hearts, notes, the kama temptations, a cough at charred beef) and give the stage's hint when E is held near them; once cooking has started they call the player back from the door, so the evening is not lost by walking out. With all three dishes done the player picks the feast up from the pass on a tray and serves it at the table: the meal plays by itself ("Itadakimasu!", the parents taste each dish and react to its stars, the Happiness meter fills), then a scorecard stamps the Feast Rank, turns over the four badges and ends with Finish, back to the title (the game is played once through, with no replaying the kitchen on its own); the intro, the dusk lighting and lanterns, the music crossfades, the credits and phases 19–20 were dropped. The approved design, asset and audio request lists, and the build plan are in [`docs/kitchen/`](kitchen/README.md). |
 | Persistence | One in-memory `GameState` carries inventory and flags between views. Disk saves and restoration of local crop/story progress are not implemented. |
 
 ## 4. Directory layout
@@ -48,7 +48,6 @@ Code is organized by reusable feature and location. Package directories contain 
 ```text
 Shotei-Sushiya/
 ├── main.py                         # Normal game launcher
-├── run_farm.py                     # Compatibility wrapper for dev.run_farm
 ├── pyproject.toml                  # Project dependencies / uv configuration
 ├── uv.lock
 ├── requirements.txt
@@ -109,7 +108,8 @@ Shotei-Sushiya/
 │       │   │                       # delivery movement, effects, interactions
 │       │   ├── story.py            # Dialogue and document beat definitions
 │       │   ├── art.py              # Postman, boat, waterfall sheet slicing
-│       │   └── backdrop.py         # Restaurant terrain configuration
+│       │   ├── lighting.py         # Morning wash and moving sunbeams
+│       │   └── backdrop.py         # Restaurant terrain configuration and wave settings
 │       ├── fishing/
 │       │   ├── scene.py            # FishIslandScene: walking, casting, shoal,
 │       │   │                       # day loop, inventory on landing a fish
@@ -128,6 +128,7 @@ Shotei-Sushiya/
 │       │   ├── barn.py             # Barn interior view
 │       │   ├── farming.py          # Crop state, growth, planting and harvest
 │       │   ├── animals.py          # Wandering poultry and egg cooldowns
+│       │   ├── barn_keeper.py       # Barn Keeper NPC: cattle-care quest, one-shot brushing reward
 │       │   ├── colliders.py        # Farm-specific footprints/interaction zones
 │       │   ├── backdrop.py         # Farm terrain configuration
 │       │   └── art.py              # Egg collection artwork
@@ -144,6 +145,12 @@ Shotei-Sushiya/
 │           ├── events.py           # Small event bus (stations announce, others listen)
 │           ├── scoring.py          # StepResult, dish stars, feast rank, badges
 │           ├── progress.py         # Cooking order (stages) and the Pantry on the shared inventory
+│           ├── story.py            # Everything the family says, for either player (pure)
+│           ├── parents.py          # Mum and Dad at the table: frames, reactions to events, hints
+│           ├── bubbles.py          # Speech bubbles and emotes over the parents
+│           ├── feast.py            # The tray, the meal at the table and the Happiness meter
+│           ├── scorecard.py        # Dish stars, Happiness, the rank stamp, badges, Finish
+│           ├── rhythm.py           # The beat clock for the fried rice's toss: drums and judging (pure)
 │           ├── hud.py              # Objective, dish tracker, rice left, pantry strip
 │           ├── banner.py           # "Gyudon complete!" banner (subclass of CollectionPopup)
 │           ├── presenter.py        # F5 effects, F6 shaders, F7 next station, F8 finish step
@@ -158,15 +165,19 @@ Shotei-Sushiya/
 │               ├── kama_rules.py   # Kama water, heat and rest scoring (pure)
 │               ├── hangiri.py      # Hangiri: split the rice, season it and fan it
 │               ├── hangiri_rules.py  # Hangiri split, vinegar and fan scoring (pure)
-│               ├── counter.py      # Cutting counter: slicing the fish blocks
-│               ├── counter_rules.py  # Swipe judging, cut lines and slice scoring (pure)
-│               └── demo.py         # Practice station at spots whose station is not built yet
+│               ├── counter.py      # Cutting counter: slicing the fish, moulding the nigiri
+│               ├── counter_rules.py  # Swipe judging, cut lines, approach rings and scoring (pure)
+│               ├── gyudon.py       # Gyudon stove: sear and flip the beef, crack the egg, tip it into the bowl
+│               ├── gyudon_rules.py # Beef doneness, the egg needle and the pan tilt (pure)
+│               ├── fried_rice.py   # Fried-rice stove: add the ingredients in order, toss on the beat
+│               └── fried_rice_rules.py  # Adding order, toss scoring and golden progress (pure)
 ├── dev/
 │   ├── collider_editor.py          # F4 editor used by restaurant and farm
 │   ├── run_farm.py                 # Direct farm launcher
 │   ├── run_fishing.py              # Direct fishing island launcher
 │   ├── run_travel.py               # Sailing cutscene test (default Scene 1 -> farm)
-│   └── run_kitchen.py              # Direct kitchen launcher (seeded pantry, --male)
+│   ├── scene1_lab.py               # Scene 1 with every visual effect on a switch
+│   └── run_kitchen.py              # Direct kitchen launcher (seeded pantry, --stage, --station, --male)
 ├── tools/
 │   ├── slice_settings_sheet.py     # CLI wrapper around settings_art
 │   ├── farm_grid.py                # Map reference grid
@@ -177,13 +188,17 @@ Shotei-Sushiya/
 │   ├── check_about.py              # About navigation and render checks
 │   ├── check_gameplay.py           # Cross-screen/location navigation checks
 │   ├── check_kitchen.py            # Kitchen checks and previews, one function per phase
+│   ├── kitchen_practice.py         # Practice station the checks use to test the station framework
 │   └── make_kitchen_fx_textures.py # Writes assets/effects/kitchen/particles.png (stdlib only)
 ├── tests/
 │   ├── test_architecture.py        # Imports, boundaries, paths, session isolation
 │   ├── test_kitchen_layout.py      # Kitchen floor, reachability and depth data (no window)
 │   ├── test_kitchen_stations.py    # Station timing, step results, event bus (no window)
-│   ├── test_kitchen_steps.py       # Kama water, heat-rhyme and rest scoring (no window)
+│   ├── test_kitchen_steps.py       # Every station's rules and scoring (no window)
 │   ├── test_kitchen_fire.py        # Gas-flame fire simulation (no window)
+│   ├── test_kitchen_sounds.py      # Every kitchen sound played has an entry in sounds.py
+│   ├── test_kitchen_rhythm.py      # Beat times, judging windows, misses, combo, pausing (no window)
+│   ├── test_kitchen_story.py       # Every line formats for both players; hints by stage (no window)
 │   └── test_kitchen_progress.py    # Kitchen scoring, cooking order, pantry (no window)
 ├── assets/                        # Authored media and saved level data
 │   ├── audio/
@@ -256,9 +271,7 @@ Run commands from the repository root with the project environment activated (or
 python main.py
 python -m dev.run_fishing
 python -m dev.run_farm
-# Existing shortcut still works:
-python run_farm.py
-python -m dev.run_kitchen          # add --male for Iketei
+python -m dev.run_kitchen          # --stage dishes / --station gyudon / --male
 python -m dev.run_travel           # sail to the farm (or: fishing, home, --from)
 
 python -m unittest discover -s tests -v
@@ -307,7 +320,7 @@ Generated previews are in `generated_assets/about-preview/` and `generated_asset
 | Fishing prototype `run.py`: `components`, `ParticleEmitter`, `player_controls.py` | `game/shared/art.py`, `game/shared/particles.py` (`ParticleField`), `game/shared/player/controls.py` |
 | Fishing prototype `asset/` folder | `assets/`: `background/` → `backgrounds/`, `bgm/` → `audio/`, `character/` → `characters/`, `fish/` and `net/` → `items/`; `logo/` and `sound_effect/` keep their names. The sliced `poses/` folders are not kept, since `game/shared/player/art.py` cuts the poses from the sheets at runtime |
 
-Old `core`, `ui`, and `scenes` Python modules are removed; update imports when merging older teammate branches. Class names and the public `main.py` / `run_farm.py` launch commands are retained.
+Old `core`, `ui`, and `scenes` Python modules are removed; update imports when merging older teammate branches. Class names and the public `main.py` launch command are retained.
 
 ## 9. Coursework Assessment Criteria Alignment
 
@@ -325,3 +338,34 @@ Old `core`, `ui`, and `scenes` Python modules are removed; update imports when m
 2. **Never Commit Media via Default Git:** Keep large raw video/heavy binary files out of the main repository, or configure Git LFS properly.
 3. **Keep `.venv/` and `generated_assets/` ignored:** Never push local virtual environments or runtime generated caches.
 4. **Merge to `main` via PR / Review:** Before merging scene branches into `main`, test scene transitions using the shared `GameState`.
+
+### Barn Keeper and cow care
+
+Accepting Brush the cows opens `game/locations/farm/cow_care.py`.
+The modal uses `assets/backgrounds/barn_cow_care.png`, the existing cow
+sprites, and `assets/items/animal/brush.png`. Hold and drag on each cow to
+brush; moving strokes produce dust and sparkles and loop
+`assets/sound_effect/brushing_4x.wav` (4x gain from the original `brushing.mp3`,
+with peak limiting). The sound stops on release, idle,
+leaving the coat, completion, closing, or hiding the scene. Each completed
+cow celebrates with hearts and `cow_moo.mp3`, then fades into the next.
+After both cows are brushed, the final celebration closes the popup. The
+Barn Keeper thanks the player first; dismissing that dialogue grants the
+beef and starts the collection banner. There is no feeding step.
+Only full completion grants one beef and sets `GameState.cattle_cared`.
+Esc cancels without reward; reopening starts over. Barn movement pauses
+while the modal is open. The brushing window has no lower action buttons.
+
+### Farm ingredient inventory
+
+Farm stock uses `carrot`, `onion`, `corn`, `paddy_rice` and `processed_rice`.
+There is no combined vegetable counter. `Inventory.add_crop(key)` records
+one named harvest; `paddy` increments `paddy_rice`. The rice mill consumes
+one `paddy_rice` and produces one `processed_rice`. The kama consumes only
+processed rice, leaving raw paddy untouched. Fried rice consumes one carrot,
+one onion and one corn. The ingredient checklist reads live stock; the kitchen uses main's updated HUD.
+
+The kitchen consumes the collected stock without topping it up; only the
+developer launcher seeds pantry minimums. Main's kitchen cooks from the
+individual salmon/red_tuna/white_tuna counters. The fishing island still
+records its existing sushi_fish total alongside those counters.

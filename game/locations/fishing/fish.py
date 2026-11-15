@@ -65,6 +65,12 @@ FISH_SPECIES = ("stingray", "lionfish", "brown_grouper",
                 "blue_tang", "neon_tetra_school", "yellow_tang",
                 "tuna", "salmon", "mackerel")
 
+# What to call a species where the sheet's caption is not the word the rest
+# of the game uses: its TUNA is the red tuna (the bluefin) of the ingredient
+# checklist and the kitchen's cutting counter. The name stays "tuna", which
+# the shared inventory's FISH_KINDS counts towards red_tuna.
+SPOKEN_NAMES = {"tuna": "red tuna"}
+
 # Fish drawn on their own rather than on the sheet: the name, the drawing
 # (facing west, head on the left), and how long to cut it in the sheet's own
 # pixels before it is scaled like the rest. The white tuna is cut as long as
@@ -155,6 +161,8 @@ class FishArt:
     def called(self):
         """The species as a person would say it - the sheet's file-name form
         is not something to put in front of anybody."""
+        if self.name in SPOKEN_NAMES:
+            return SPOKEN_NAMES[self.name]
         if self.name.endswith("_school"):
             return "shoal of " + self.name[: -len("_school")].replace("_", " ")
         return self.name.replace("_", " ")

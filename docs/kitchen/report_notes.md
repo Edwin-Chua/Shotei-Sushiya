@@ -215,7 +215,7 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - **Game feel:** every cut has juice droplets in the fish's colour, the knife sound pitched a few percent up or down, and a 3 px shake for 0.12 s. A Perfect adds a 50 ms freeze-frame (hit-stop), a glint and a "Perfect!" pop.
   - **The block is really cut:** the block picture is split along the cut lines with polygon masks (Pillow), and the strips slide 8 px apart with an ease-out, so the cut you made is the cut you see.
   - **Food transformation, twice:** after the head, tail and back cuts, the head and tail slide away while the body crossfades into a clean block (whole fish to saku); a fully cut block then crossfades into its plate of slices, which slides into its place in a row.
-  - **Difficulty ramp:** relaxed (every line shown), then sequential (one line at a time), then timed (a ring per line; a line left to run out is cut for you and only scores Good).
+  - **Difficulty ramp:** relaxed (every line shown), then sequential (one line at a time), then sequential with more lines (the white tuna). A timer ring per line was tried on the white tuna and removed, since it was the only block that had one.
   - **Scoring:** the line grades averaged, one star off for three or more misses; Knife Master needs every line Perfect and no miss.
 - **Effect → brief category:** particles (juice droplets, glints), motion (slash trail, strips sliding, block arriving, slices moving), game feel (shake, hit-stop, pop text), transformation (block to slices), sound (pitched knife slice).
 - **Files:**
@@ -228,3 +228,118 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - **Lines moving with the strips:** after a cut the strips slide apart, so the uncut lines are drawn, and judged, where their strip has moved to.
   - **The last cut not opening up:** the strips stopped sliding the moment the block began turning into slices; they now keep sliding while they fade.
 - **Numbers:** clean strokes along every line score 19 Perfects: 9 fillet cuts and 10 slices (Knife Master). Strokes swinging 22 px either side of the line grade Great, 40 px Good. Three short swipes cost a star.
+
+## Phase 09 — Cutting counter: Mould and Nigiri complete (2026-11-14)
+
+- **What was built:** the second half of the counter visit. For each fish a ball of sushi rice pops onto the board. An approach ring closes on it twice; press Space (or click) as it touches the rice. Then drag that fish's slices onto the ball, and it squashes, turns into a nigiri and slides onto the geta. With all three on the board, "Nigiri Sushi complete!" shows the platter, the dish tracker fills in, and the platter waits at the pass on the map.
+- **Techniques:**
+  - **Approach-ring timing:** each ring takes 1.2 s, then 1.0 s, then 0.85 s to close, so the rhythm tightens piece by piece. A press within 0.06 s of the beat is Perfect, within 0.13 s Great, anything else Good; a ring left 0.2 s past the beat scores Good on its own, so the visit never stalls.
+  - **Judging at the moment of input:** the step keeps its own clock, moved on once a frame; a press adds the time since that frame, so it is judged when it happened rather than up to a frame late.
+  - **Squash and stretch:** every press squashes the rice (1.2 wide, 0.8 tall, springing back over 0.15 s) with a puff of grains; the topped piece squashes and stretches as it becomes a nigiri, then slides onto the geta with a soft placing sound.
+  - **Ingredients to dish:** fish to slices (Phase 08), then rice plus slices to nigiri, then three nigiri to a platter composited from the geta and the sushi pictures with Pillow.
+  - **Map state that persists:** the finished platter is drawn at the pass from the evening's progress, glinting now and then (no steam: sushi is served cool), and stays drawn in front of the player even when he walks behind the counter.
+  - **Dish stars:** the nigiri's stars are the rice quality (kama and hangiri), the slice and the mould averaged, rounding halves up.
+- **Effect → brief category:** particles (rice puffs, glints), motion (approach rings, squash and stretch, slides), transformation (rice and slices to nigiri, nigiri to platter), sound (press, placing).
+- **Files:**
+  - `game/locations/kitchen/stations/counter.py` (`MouldStep`, the platter), `stations/counter_rules.py` (`ApproachRing`, `MouldScore`)
+  - `scene.py`, `layout.py`, `progress.py`, `stations/base.py`, `art.py` (updated)
+  - `tests/test_kitchen_steps.py`, `tests/test_kitchen_progress.py`, `tools/check_kitchen.py` (phase 09 check)
+- **Screenshots:** `09_mould_ring.png`, `09_nigiri_done.png`, `09_map_pass.png`
+- **Problems and fixes:**
+  - **Fish used twice:** once the slice step used up the fish, the counter's own consume still took them too. Now the slice takes the fish and the finished counter only turns the slices into the nigiri.
+  - **A press right on the edge:** 3.06 - 3.0 is 0.06000000000000005 in floating point, so a press exactly on the Perfect edge scored Great; the windows now allow a hair's breadth.
+  - **The platter hidden behind the counter:** the counter is re-drawn over the player when he stands behind it, which would cover the platter too, so the platter is drawn again after it.
+- **Numbers:** six presses on the beat give 3 stars; two rings left to run out, two pressed 0.2 s off and two 0.1 s off give 1 star, and with 3-star rice and slicing the nigiri comes out at 2 stars.
+
+## Phase 10 — Stove: Gyudon (2026-11-14)
+
+- **What was built:** the gyudon stove, three steps around one frying pan. Drag three slices of beef from the plate into the pan; each browns at its own pace and is flipped with a click when its ring reaches the gold, or it chars and flips itself. The sauce jug then slides in, and pouring it gives the biggest burst of steam so far. Next an egg hovers over the pan: press Space as the needle crosses the middle and it drops in, its white setting from clear to opaque. Last, the empty bowl fills with rice; drag the pan over it, hold until the tilt reaches the gold and let go, and everything slides along an arc into the bowl, which pops into the gyudon. "Gyudon complete!" follows, and the bowl waits steaming at the pass.
+- **Techniques:**
+  - **Browning by colour multiply:** every slice is the same raw picture multiplied by a colour worked out from its doneness: white (raw) to (150, 95, 70) by 0.85, then on towards (60, 40, 35) when charred. The side facing up browns at half the rate; the flip squashes the slice flat (scale y 1 → 0 → 1 over 0.25 s) and the seared side appears at the middle of it. The sauce then multiplies everything by a darker glaze.
+  - **A doneness model per slice:** 0.22 a second. A flip in the gold zone (0.70–0.88) scores 3, at 0.55–0.70 or 0.88–0.95 it scores 2; at 1.0 the slice chars, flips itself, scores 1, puffs black smoke and fires `beef_charred`. The second side then cooks for 2 s. The step's stars are the three flips averaged.
+  - **Sound that follows the state:** the sizzle loop's volume is the share of slices still cooking; the sauce makes it surge and die back over 1.5 s.
+  - **An event spike:** the sauce hitting the pan bursts 60 steam-jet particles and 30 steam puffs, shakes the screen and fires `sauce_poured`, which the scene answers with a bloom flash.
+  - **The egg white setting:** the white is an uneven pixel blob drawn in code (a circle whose edge is wobbled by three sine waves of random phase), tinted from clear blue at alpha 120 to opaque white over 2 s while tiny bubbles rise on it. A Perfect crack keeps the yolk round; a poor one smears it.
+  - **Timing on a steady needle:** the needle crosses the bar at a constant speed, there and back in 1.1 s. Within 0.08 of the middle is Perfect, within 0.20 Great. The press is judged at the moment it happened, as with the mould's rings.
+  - **Tilt and a Bézier arc:** holding the pan over the bowl tips it from level to full over 1.6 s (0.55–0.75 scores 3; past 0.90 the sauce splashes). On release the slices and the egg fly as one group along a quadratic Bézier curve with ease-in, shrinking into the bowl, and the bowl pops into the gyudon (scale 0.6 → 1.12 → 1.0) with glints.
+  - **Pixel fire and heat haze:** the kama's cellular-automaton flame burns under the pan, and the shader's heat shimmer sits over the burner while it is lit.
+- **Effect → brief category:** transformation (beef browning and charring, the egg white setting, ingredients into the finished bowl), steam and smoke (sizzle smoke, black smoke, the sauce explosion, steam at the pass), particles (oil spits, sauce drops, shell bits, bubbles), glow (bloom flash), heat (flames, heat haze), motion (flip squash, flying shell halves, the Bézier slide, the pop), sound (a sizzle that follows the pan, the crack, oil pops).
+- **Files:**
+  - `game/locations/kitchen/stations/gyudon.py`, `stations/gyudon_rules.py` (new)
+  - `scene.py`, `layout.py`, `art.py`, `sounds.py`, `events.py` (updated)
+  - `tests/test_kitchen_steps.py`, `tools/check_kitchen.py` (phase 10 check)
+- **Screenshots:** `10_sear.png`, `10_egg.png`, `10_gyudon_done.png`, `10_map_pass.png`
+- **Problems and fixes:**
+  - **Rings that would overlap:** a ring drawn round each slice would run into its neighbours' rings, since the three slices lie close together, so each ring is a small gauge floating above its slice instead.
+  - **Bowls that would change size:** the empty bowl, the bowl of rice and the gyudon are different heights (rice and toppings stick up), so scaling them all to one height would shrink the bowl as it filled. All three are scaled to one width and stand on the same base line.
+  - **Pouring over the handle:** the pan's handle points right, so the bowl went to the left of the burner, where tipping the pan pours over its far lip.
+  - **A pendulum needle is unfair:** a swinging needle is fastest through the middle, which would leave under two frames for a Perfect, so the needle moves at a steady speed.
+  - **A late crack:** `egg_crack.wav` starts with almost half a second of silence, so the crack sounds late until the file is trimmed.
+- **Numbers:** three flips in the gold, a dead-centre crack and a 0.65 tilt give 3 stars each and a 3-star gyudon, with Sunny Side Up. One flip late (0.92), one early (0.40) and one left to char give the sear 1 star; a crack 0.5 off and a 0.95 tilt (which splashes) give 1 each; with 3-star rice the gyudon comes out at 2 stars.
+
+## Phase 11 — Stove: Golden Fried Rice and the rhythm engine (2026-11-14)
+
+- **What was built:** the fried-rice stove, two steps around one pan. First the ingredients are dragged from a mixed-up tray into the pan in the order on the recipe card (oil, egg, rice, then the vegetables in any order); a wrong one bounces back with a "Hmm...". Then the pan is tossed to a taiko beat: markers slide to a line beside the pan and Space (or a click) tosses it. Good tosses turn the rice golden and Perfect ones throw up a flare of flame. The rice is tipped onto a plate, "Golden Fried Rice complete!" follows, and with all three dishes done the evening moves on to dusk.
+- **Techniques:**
+  - **One beat clock for sound and judging:** the clock only moves on when the game updates it. Each frame it hands out the beats whose time has come, and their drums are played then (`taiko_ka` for the 4-beat count-in, `taiko_don` for the 12 toss beats, at 100 BPM). Presses are judged against the same clock, so the drums and the windows cannot drift apart, and pausing the game pauses the beat.
+  - **Judging at the moment of input:** a press is timed at the clock's time at the last update plus the real time since (capped at a frame), so it is judged when it happened rather than up to a frame late.
+  - **Windows and combo:** within 0.06 s of a beat is Perfect (3), 0.12 s Great (2), 0.20 s Good (1); further off a press is ignored, and a beat left alone past 0.20 s is a Miss (0) and breaks the combo. The step's stars come from the mean value (2.6 or more 3 stars, 1.8 or more 2); hitting all twelve is a full combo and earns Golden Touch.
+  - **No hit-stop during the beat:** the freeze-frame used elsewhere would steal time from the beat, so it is off for the toss.
+  - **Colour progress to golden:** each beat adds 1.0, 0.8, 0.6 or 0 twelfths of "golden"; the rice is the same pixel picture multiplied by a colour lerped from (245, 240, 230) to (235, 185, 90), and golden sparkles come faster as it fills.
+  - **Sprite to particles:** a vegetable dropped in the pan vanishes into 14 dice of its colour that bounce and settle, and diced cubes then show in the rice; the egg splats into scrambled bits the same way.
+  - **The flare:** a Perfect throws additive flame particles and sparks off the far rim, flashes the bloom, shakes the screen 4 px, plays a burst of flame and turns the gas up for a moment; three Perfects in a row get a "Wok hei!".
+  - **Toss physics:** each toss jerks the pan up 18 px over 0.12 s, and grains and dice arc up and bounce back down onto the pan's floor; a Miss spills a few grains over the rim.
+- **Effect → brief category:** transformation (vegetables into dice, white rice to golden, ingredients to the plated dish), particles (dice, grains, flare, sparks, sparkles), glow (bloom flashes), heat (flames, heat haze), motion (pan jerks, markers, ingredients bouncing back, the plate popping), sound (drums on the beat, tosses, flame bursts).
+- **Files:**
+  - `game/locations/kitchen/rhythm.py`, `stations/fried_rice.py`, `stations/fried_rice_rules.py` (new)
+  - `scene.py`, `layout.py`, `art.py`, `sounds.py`, `stations/base.py` (updated)
+  - `tests/test_kitchen_rhythm.py` (new), `tests/test_kitchen_steps.py`, `tools/check_kitchen.py` (phase 11 check)
+- **Screenshots:** `11_add.png`, `11_toss_flare.png`, `11_fried_done.png`, `11_map_pass.png`
+- **Problems and fixes:**
+  - **Combo order:** a press could arrive after a beat had passed but before the frame that marks it missed; the press now counts any beats it skipped as missed first, so the combo always breaks in order.
+  - **Floating-point edges:** a drum can be triggered a hair (10^-15 s) before its beat because the clock allows a tiny tolerance at the edges, so the check accepts that.
+  - **A very quiet count-in:** `taiko_ka.wav` peaks at only 3 % of full volume, so the count-in clicks are faint even at the highest setting until the file is louder.
+- **Numbers:** a full combo of Perfects gives 3 stars and fully golden rice; with one wrong ingredient (2 stars) and 3-star rice the fried rice comes out at 3 stars. Four Perfects, four Greats, two Goods and two misses give 22/12 = 1.83, 2 stars.
+
+## Phase 12 — Parents (2026-11-15)
+
+- **What was built:** Mum and Dad sit on the two cushions at the dining table and breathe. They react to what happens in the kitchen: a heart from each on arriving, a note now and then for a three-star step, hearts and cheering for a finished dish, the kama's "Just a little peek?" temptations, a cough at charred beef, a hungry look when nothing has happened for a while. Holding E near the table opens a hint for the current stage, in the speaker's own voice. Finishing the three dishes now leads straight to serving (the dusk and lanterns were dropped).
+- **Techniques:**
+  - **Event-driven reactions (the observer pattern):** the parents subscribe to the kitchen's event bus (`lid_bait`, `beef_charred`, `dish_completed`...). The stations only announce what happened; the temptation and cough bubbles they used to draw were removed, and no station code had to learn about the parents.
+  - **Animalese voices:** each parent's lines are typed out with blips from the shared voice library at their own pitch (Mum 1.15, Dad 0.95), every second letter, as the dialogue box does.
+  - **Speech-bubble UI:** a rounded bubble with a tail, wrapped once before it types so words never jump lines, popping in (scale 0 → 1.1 → 1 over 0.2 s) and fading out; drawn after the room's shaders, so the grade and the blur behind a panel never dim it. While a panel is open, lines appear as a small named bubble at its corner, "heard from the table".
+  - **Sprite-sheet slicing:** the 3 × 2 sheets (idle, eat, happy by two frames) are cut and cropped to one shared box, so the body stays put between frames and the seat line never moves; the shared NPC class gives the footprint, the breathing bob and the reach.
+  - **Depth with several figures:** the player and the parents are drawn back to front, each followed by the furniture in front of them, so the table covers the parents' laps as it covers the player.
+- **Effect → brief category:** motion (breathing, pop-in bubbles and emotes), sound (Animalese voices, the cough), animated UI (typing bubbles, emotes).
+- **Files:**
+  - `game/locations/kitchen/story.py`, `bubbles.py`, `parents.py` (new)
+  - `scene.py`, `progress.py`, `art.py`, `stations/kama.py`, `stations/gyudon.py`, `dev/run_kitchen.py` (updated)
+  - `tests/test_kitchen_story.py` (new), `tests/test_kitchen_progress.py`, `tools/check_kitchen.py` (phase 12 check)
+- **Screenshots:** `12_parents.png`, `12_hint_dialogue.png`, `12_table_bubble.png`
+- **Problems and fixes:**
+  - **Lines with nobody to say them:** the kama and the gyudon drew their own stand-in bubbles; once the parents existed these were removed, so each line is said once, by the right parent.
+  - **A drifting body:** trimming each frame to its own picture would shift the body whenever an arm moved, so all six frames are cropped to the same box.
+  - **Progress lost by walking out:** the kitchen's progress lives in the scene, and the front door builds a new kitchen each time, so leaving mid-evening would have thrown it away. Once cooking has started the door stays shut instead, and the parents call the player back with a different joke each try ("If you go out now, I'm eating the soy sauce. Straight from the bottle.").
+- **Numbers:** the greeting fires 1.5 s after arriving, emotes last 1.5 s, a bubble stays 2.5 s after its line has typed out, a three-star step gets a note half the time, and the hungry look comes after 30–45 s with nothing happening.
+
+## Phase 15 — Serving, feast and scorecard (2026-11-15)
+
+- **What was built:** the evening's payoff. With the three dishes cooked, the player picks them up from the pass on a tray held over their head and carries it to the table. Holding E there starts the meal, which plays by itself: the dishes pop onto the table, "Itadakimasu!", then for each dish the camera pans over, the parents eat, its stars pop up one by one with rising dings, a parent reacts to how good it is, hearts rise and the Happiness meter fills. After "Gochisōsama deshita!" the scorecard shows each dish's stars and the Happiness, stamps the Feast Rank on with a thump and turns over the four hidden badges, and Finish, which ends the game.
+- **Techniques:**
+  - **The dining experience as the reward:** every result from the evening is played back to the player in a short scene instead of a table of numbers; the reactions are chosen by each dish's stars, so a burnt gyudon gets Dad's "Crispy edges! I, uh, like it crispy."
+  - **A camera tour:** the camera eases in to the table (zoom 1.0 → 1.4 over 0.8 s, smoothstep) and pans to each dish in 0.6 s, by tweening the target and the zoom of the room's camera.
+  - **Staged reveals:** stars popping in one at a time with dings at 1.0 / 1.12 / 1.26 speed, a meter filling a segment every 0.25 s with a sparkle, the rank stamp falling from twice its size (accelerating, then a 6 px shake, a dust puff and a fanfare), badges turning over by scaling x from 0 to 1, 0.2 s apart, with a shine sweeping across the earned ones.
+  - **A timeline of cues:** the meal is a list of beats, each with timed cues; F8 fires a beat's remaining cues at once, so skipping keeps every result.
+  - **Variable rewards:** the four badges stay hidden as "???" with a hint until earned; the game is played once through, so a missed badge is a reason to play the whole game again.
+  - **Carrying with depth:** the tray is drawn as part of the player, anchored to the boots and the sprite's height rather than the walking bob, so furniture in front of the player covers it too; the hot dishes on it steam.
+- **Effect → brief category:** animated transitions (camera tour, pops, the stamp drop, badge flips), particles (petals, hearts, sparkles, steam, dust), sound (dings rising in pitch, the dish jingle, the stamp and fanfare), UI (the meter and the scorecard).
+- **Files:**
+  - `game/locations/kitchen/feast.py`, `scorecard.py` (new)
+  - `scene.py`, `progress.py`, `camera.py`, `presenter.py`, `banner.py`, `sounds.py`, `art.py`, `dev/run_kitchen.py` (updated)
+  - `tests/test_kitchen_progress.py`, `tools/check_kitchen.py` (phase 15 check)
+- **Screenshots:** `15_tray.png`, `15_itadakimasu.png`, `15_tasting.png`, `15_scorecard.png`
+- **Problems and fixes:**
+  - **Badges never earned on a skipped evening:** the presenter's shortcuts used to record one made-up step per station, which matches no badge rule; they now record every real step, so the presenter run shows all four badges.
+  - **Two sounds for one banner:** the shared banner plays an item chime, which would clash with the dish jingle, so the kitchen's banner plays only the jingle.
+  - **Dishes under the table:** the table is redrawn over anyone behind it, which would cover the dishes on it, so the dishes are drawn again after it.
+- **Numbers:** rice 3 with nigiri, gyudon and fried rice at 2 stars each gives Happiness 6/9, a Hearty Dinner; three-star everything gives 9/9, Legendary Feast and all four badges. The meal takes about 33 s.

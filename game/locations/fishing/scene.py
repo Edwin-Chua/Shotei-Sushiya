@@ -27,9 +27,10 @@ What is here (ported from the fishing prototype, run.py):
     (game/locations/fishing/catching.py): Catch or Run. Catch swings the net
     (game/locations/fishing/net.py), which can miss - up to five swings,
     after which the fish gets away.
-  - landing a fish adds it to the shared inventory - state.inventory
-    .sushi_fish, or .mythical_fish for a rainbow one - and landing a
-    mythical one puts another in the sea.
+  - landing a fish adds it to the shared inventory - Inventory.add_fish(),
+    which counts it in .sushi_fish and, for the kitchen's salmon, red tuna
+    and white tuna, by kind too; or .mythical_fish for a rainbow one - and
+    landing a mythical one puts another in the sea.
   - sea swells (game/locations/fishing/waves.py) over the backdrop's own
     animated surf, and splashes from the shared ParticleField.
   - the day's catch: once TARGET_CATCH fish are landed, ENTER starts a new
@@ -47,7 +48,8 @@ What is here (ported from the fishing prototype, run.py):
     the player there.
   - the objective card in the top-left corner
     (game/locations/fishing/objective.py), the same as the restaurant's:
-    the captain's trade first, then fish for the sushi, then his boat.
+    the captain's trade first, then the kitchen's three fish for the sushi
+    (a salmon, a red tuna and a white tuna), then his boat.
   - Shift held with WASD runs (the shared controls and character, as in every
     walking scene), and footsteps sound of wood on the pier and the jetty
     (the backdrop's PLANKS) and of sand on the beach.
@@ -145,10 +147,12 @@ class FishIslandScene(GameplayScene):
               "F1 mask - F2 mythical fish - F3 colliders - F4 edit - F5 effects - "
               "F6 objects - ESCAPE pause")
 
-    # Once the captain has his fish, the objective card counts the catch up
-    # to this: the kitchen's PANTRY_MINIMUMS wants three sushi fish
-    # (game/locations/kitchen/progress.py).
-    SUSHI_FISH_WANTED = 3
+    # Once the captain has his fish, the objective card sends the player after
+    # the three the kitchen slices for the nigiri - one of each, as its
+    # PANTRY_MINIMUMS (game/locations/kitchen/progress.py) and the checklist's
+    # Momoshima rows want. The inventory field, and what to call the fish.
+    SUSHI_FISH = (("salmon", "salmon"), ("red_tuna", "red tuna"),
+                  ("white_tuna", "white tuna"))
 
     TARGET_CATCH = 1
     SHOAL_SIZE = 8               # enough water for most of the ten species
@@ -568,8 +572,10 @@ class FishIslandScene(GameplayScene):
 
         A landed fish goes into the shared inventory, where the kitchen will
         look for it: the rainbow ones as mythical_fish (Captain Hook's price),
-        the rest as sushi_fish."""
+        the rest through Inventory.add_fish(), as sushi_fish and - a salmon,
+        a red tuna or a white tuna - by kind as well."""
         was_mythical = self.met_mythical
+        species = getattr(self.met, "name", None)   # for the checklist's fish
         self.met = None
         self.met_mythical = False
         back_to_the_captain = False
@@ -582,7 +588,7 @@ class FishIslandScene(GameplayScene):
                 back_to_the_captain = (self.state.captain_met
                                        and not self.state.captain_unlocked)
             else:
-                self.state.inventory.sushi_fish += 1
+                self.state.inventory.add_fish(species)   # sushi_fish +1, by kind too
             self.held_mythical = was_mythical
             if back_to_the_captain:
                 self._hold_up_catch()     # for as long as the line is up
@@ -688,8 +694,8 @@ class FishIslandScene(GameplayScene):
     # -- the objective card -----------------------------------------------------
     def _objective(self):
         """The line on the objective card. Captain Hook's trade comes first,
-        the storyboard's two scenes in order; once the ticket is in hand, the
-        catch is counted up to what the kitchen needs for the sushi."""
+        the storyboard's two scenes in order; once the ticket is in hand, it
+        names whichever of the kitchen's three fish are still to catch."""
         state, inventory = self.state, self.state.inventory
         if not state.captain_unlocked:
             if inventory.mythical_fish > 0:
@@ -697,8 +703,12 @@ class FishIslandScene(GameplayScene):
             if state.captain_met:
                 return "Catch a shimmering Mythical Fish."
             return "Talk to Captain Hook on the jetty."
-        if inventory.sushi_fish < self.SUSHI_FISH_WANTED:
-            return f"Catch fish for the sushi: {inventory.sushi_fish}/{self.SUSHI_FISH_WANTED}."
+        missing = [f"a {called}" for field, called in self.SUSHI_FISH
+                   if getattr(inventory, field, 0) < 1]
+        if missing:
+            listed = (missing[0] if len(missing) == 1
+                      else ", ".join(missing[:-1]) + " and " + missing[-1])
+            return f"Catch {listed} for the sushi."
         return "Ask Captain Hook to sail you to the farm."
 
     # How near the player has to come before he turns to look at them.

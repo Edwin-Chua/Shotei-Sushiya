@@ -4,7 +4,7 @@ game/locations/restaurant/scene.py - [Member 1] Scene 1: Home Restaurant.
 The adventure opening (docs/Scene1_Req.md). Shotei wakes to a quiet morning
 on her island; a postman's boat sails in; he hands over a letter from her
 family, an archipelago map and an ingredient checklist; his boat leaves; and
-a sign at the end of the dock opens the way to Momoshima Fishing Island.
+the travel map (M) opens the way to Momoshima Fishing Island.
 
 How it is put together, so the requirements can be traced to the code:
 
@@ -39,6 +39,7 @@ import arcade
 from game.gameplay import GameplayScene
 
 from game.locations.restaurant.backdrop import get_restaurant_backdrop
+from game.locations.restaurant.lighting import Sunbeams
 from game.shared.audio import (get_click_sound, get_collected_sound, get_restaurant_music,
                                play_music)
 from game.shared.world.collision import PROP, ColliderLayer
@@ -54,7 +55,8 @@ from dev.collider_editor import ColliderEditor
 from game.shared.dialogue.box import DialogueBox
 from game.app.travel import ISLANDS, enter_kitchen, is_open, travel_to, warm_kitchen, warm_up
 from game.shared.interaction import HoldPrompt
-from game.shared.journal.documents import DocumentPopup, LETTER, MAP as MAP_DOC, MENU
+from game.shared.journal.documents import (DocumentPopup, LETTER, MAP as MAP_DOC, MENU,
+                                           ingredients_collected)
 from game.shared.text import game_font, label
 from game.shared.widgets import panel
 from game.shared.widgets.hints import draw_key_hints
@@ -224,6 +226,7 @@ class Scene1RestaurantScene(GameplayScene):
             self.waterfall_sprites.append(sprite)
             self.waterfall_clips.append((clip, sprite))
         self.sparkles = ParticleField(max_count=90)
+        self.sunbeams = Sunbeams()
         self._mist_owed = [0.0] * len(self.MIST_SOURCES)
         self._lantern_phase = [random.uniform(0, math.tau)
                                for _ in self.HOUSE_LANTERNS + self.PATH_LANTERNS]
@@ -646,9 +649,18 @@ class Scene1RestaurantScene(GameplayScene):
         at_door = (self.phase == PHASE_READY and
                    math.hypot(feet[0] - self.DOOR_SPOT[0],
                               feet[1] - self.DOOR_SPOT[1]) <= self.DOOR_RADIUS)
-        if at_door:
+        # The kitchen stays locked until every checklist ingredient is in.
+        have, need = ingredients_collected(self.state)
+        ready = have >= need
+        if at_door and ready:
             warm_kitchen()               # load the kitchen while the player is here
         if self.door_prompt.update(dt, at_door, self.controls.interact_seconds):
+            if not ready:
+                self._say_once(f"I can't start cooking yet - I need every ingredient "
+                               f"for the feast first. ({have} / {need} collected. "
+                               "Press TAB to check the list.)",
+                               self.player_name, self.player_voice)
+                return
             self.transitioning = True
             self.controls.clear()
             enter_kitchen(self)
@@ -829,6 +841,7 @@ class Scene1RestaurantScene(GameplayScene):
         self.splashes.update(dt)
         self.sparkles.update(dt)
         self.mist.update(dt)
+        self.sunbeams.update(dt)
         for index, (x, y_down, spread) in enumerate(self.MIST_SOURCES):
             self._mist_owed[index] += dt * self.MIST_RATE
             while self._mist_owed[index] >= 1.0:
@@ -866,7 +879,7 @@ class Scene1RestaurantScene(GameplayScene):
         if self.phase == PHASE_DEPARTING:
             return "Watch the postman leave."
         if self.phase == PHASE_CLOSING:
-            return "Time to go shopping!"
+            return "Time for an adventure!"
         return "Press M to open the map and pick an island to sail to."
 
     OBJECTIVE_SLIDE = 0.35      # seconds for a new objective to slide in
@@ -914,15 +927,8 @@ class Scene1RestaurantScene(GameplayScene):
                                           (255, 196, 96, int(alpha * flicker)))
 
     def _draw_lighting(self):
-        """A warm morning wash and soft sunbeams slanting across the lawn."""
-        arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT,
-                                          (255, 214, 150, 22))
-        for index, x in enumerate((180, 520, 860, 1200)):
-            breathe = 0.6 + 0.4 * math.sin(self.elapsed * 0.6 + index * 1.7)
-            arcade.draw_polygon_filled(
-                ((x, SCREEN_HEIGHT), (x + 110, SCREEN_HEIGHT),
-                 (x + 480, 0), (x + 330, 0)),
-                (255, 240, 190, int(20 * breathe)))
+        """A warm morning wash and moving sunbeams (lighting.py)."""
+        self.sunbeams.draw(self.window.ctx)
 
     def _draw_actors(self):
         """Player and postman, the one lower on screen in front."""

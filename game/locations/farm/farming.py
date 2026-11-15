@@ -53,16 +53,11 @@ The bed's soil dries out again as part of the same reset - it stays wet for
 exactly one planting's growth, then needs watering again the next time
 something is planted there.
 
-WHY FOUR CROPS BUT TWO INVENTORY FIELDS
-----------------------------------------
-game/app/session.py's Inventory has `paddy_rice` and `vegetables`, not one field
-per crop - there was never a design call to grow the schema for this, and
-four almost-identical vegetable counters would not tell a later cooking
-scene anything the sprite on screen does not already. So the crop PICKER
-still offers all four real crops (a much better choice than a generic
-"Vegetables" option), and each one's own CropInfo.inventory_field says which
-bucket it adds to once harvested: paddy -> paddy_rice, the other three ->
-vegetables.
+SPECIFIC INGREDIENT STOCK
+-------------------------
+Each CropInfo.inventory_field names its actual stock counter: paddy_rice,
+onion, corn or carrot. FarmIslandScene records a harvest once through
+Inventory.add_crop; the checklist and kitchen read those same counters.
 """
 
 import os
@@ -116,10 +111,10 @@ class CropInfo:
 
 
 CROPS = (
-    CropInfo("onion", "Onion", "vegetables"),
+    CropInfo("onion", "Onion", "onion"),
     CropInfo("paddy", "Paddy", "paddy_rice"),
-    CropInfo("corn", "Corn", "vegetables"),
-    CropInfo("carrot", "Carrot", "vegetables"),
+    CropInfo("corn", "Corn", "corn"),
+    CropInfo("carrot", "Carrot", "carrot"),
 )
 
 _CROPS_BY_KEY = {crop.key: crop for crop in CROPS}

@@ -133,6 +133,13 @@ CAPTAIN_SHEET = os.path.join(str(CHARACTERS_DIR), "captain_hook", "captain_hook.
 # game/locations/fishing/net.py.
 NET_SHEET = os.path.join(str(ITEMS_DIR), "net", "catching_net.png")
 
+# The Barn Keeper, who stands inside the barn's interior and offers to feed
+# and brush the cattle for a reward of beef - one painting of him standing,
+# with a genuinely transparent background rather than a flattened
+# checkerboard like Captain Hook's sheet - see
+# game/locations/farm/barn_keeper.py.
+BARN_KEEPER_SHEET = os.path.join(str(CHARACTERS_DIR), "barn_keeper", "barn_keeper.png")
+
 # The two places: the island he fishes from, and where a fish is met face
 # to face once it is on the line.
 FISHING_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR), "island.jpeg")
@@ -170,6 +177,11 @@ RICE_MILL_OVERLAY = os.path.join(str(OVERLAYS_DIR), "rice_mill_overlay.png")
 # what lets a mirrored pose line up - see game/shared/animation.py.
 HEN_FRAMES = os.path.join(str(ITEMS_DIR), "chicken", "white")
 ROOSTER_FRAMES = os.path.join(str(ITEMS_DIR), "chicken", "rooster")
+
+# The barn's own cattle, cut from two source sheets the same way - see
+# game/locations/farm/barn.py's two wandering cows in the fenced stalls.
+COW_HOLSTEIN_FRAMES = os.path.join(str(ITEMS_DIR), "animal", "cow_holstein")
+COW_BROWN_FRAMES = os.path.join(str(ITEMS_DIR), "animal", "cow_brown")
 
 # Scene 3's static obstacles - tree trunks, fence sections, loose props -
 # as editable data rather than a hardcoded list. Written by the in-game
@@ -264,6 +276,14 @@ WATER_SFX_VOLUME = 45
 # ambience even sped up and cut short.
 RICE_MILL_SFX = os.path.join(str(SOUND_EFFECT_DIR), "grain_sieve_machine_sound.mp3")
 RICE_MILL_SFX_VOLUME = 70
+
+# The creak under Hold E at the barn doors (scenes/farm_island.py's
+# _enter_barn), played instead of the usual click the instant the player
+# steps through to BarnInteriorScene. On the same scale as the click it
+# replaces here rather than the louder station sounds - a door is a small,
+# everyday action, not a reward or a machine starting up.
+BARN_DOOR_SFX = os.path.join(str(SOUND_EFFECT_DIR), "wooden_door.mp3")
+BARN_DOOR_SFX_VOLUME = 45
 
 # The swish of the catching net, once per swing at a fish
 # (game/locations/fishing/catching.py). On the same scale as the splash above.

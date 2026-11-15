@@ -40,30 +40,28 @@ STATION_ANCHORS = {
 HANGIRI_OPENING = (743, 686, 41, 25)
 HANGIRI_RICE_DEPTH = 7
 STAND_SPOTS = {
-    "kama": (875, 585),
+    "kama": (922, 642),
     "hangiri": (650, 575),        # on the grey mat in front of the platform
-    "counter": (1115, 462),       # in front of the counter, by the board
+    "counter": (1270, 580),       # behind the counter, between stove and counter
     "stove_gyudon": (1340, 680),  # on the stove mats
     "stove_fried": (1505, 680),
 }
 
 # -- serving -----------------------------------------------------------------
 PASS_ANCHOR = (1365, 455)         # the plates at the counter's right-hand end
+# Where each finished dish waits at the pass: the nigiri on the clear stretch
+# of counter between the knife and the plates, the gyudon and the fried rice
+# on the clear end of the counter left of the cutting board. The platter is
+# drawn this wide, the bowl and the plate this tall.
+PASS_DISHES = {"nigiri": (1320, 516), "gyudon": (1084, 650), "fried_rice": (1036, 674)}
+PASS_PLATTER_WIDTH = 78
+PASS_BOWL_HEIGHT = 46
+PASS_PLATE_HEIGHT = 38
 PASS_STAND = (1310, 300)
 TABLE_CENTRE = (913, 375)
-SERVE_STAND = (760, 518)          # north-west of the table, facing it
+SERVE_STAND = (740, 450)          # north-west of the table, facing it
 DISH_SPOTS = ((821, 435), (913, 375), (1005, 315))   # along the long axis
 PARENT_SEATS = {"mum": (999, 446), "dad": (1089, 386)}   # the two cushions
-
-# -- light -------------------------------------------------------------------
-LANTERNS = (
-    (342, 387),                           # entrance post, lit by hand at dusk
-    (57, 657),                            # left wall, by the railing
-    (711, 952), (1022, 952), (1128, 952), # back wall
-    (511, 990), (1755, 948),              # the neighbours' houses
-)
-ENTRANCE_LANTERN = LANTERNS[0]
-SHOJI_WINDOW = (120, 580, 245, 750)  # left-wall shoji (left, bottom, right, top): sunbeam source
 
 # Every point the boots must be able to reach. Used by
 # tools/check_kitchen.py and tests/test_kitchen_layout.py.

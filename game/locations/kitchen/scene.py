@@ -3,14 +3,16 @@ Main kitchen scene
 """
 
 import math
+from dataclasses import replace
 
 import arcade
 
 from dev.collider_editor import ColliderEditor
 from game.app.constants import SCREEN_HEIGHT, SCREEN_WIDTH
+from game.app.navigation import open_title
 from game.app.session import GameState
 from game.gameplay import GameplayScene
-from game.locations.kitchen import art, layout, sounds
+from game.locations.kitchen import art, layout, sounds, story
 from game.locations.kitchen import events as ev
 from game.locations.kitchen import progress as pr
 from game.locations.kitchen.backdrop import get_kitchen_backdrop
@@ -19,17 +21,22 @@ from game.locations.kitchen.camera import WorldCamera
 from game.locations.kitchen.character import KitchenCharacter
 from game.locations.kitchen.depth import get_depth_pieces
 from game.locations.kitchen.events import KitchenEvents
+from game.locations.kitchen.feast import FeastSequence, Tray
 from game.locations.kitchen.fx import KitchenFX, presets
 from game.locations.kitchen.geometry import flip_points, foot_box
 from game.locations.kitchen.hud import DISH_ICONS, KitchenHud
 from game.locations.kitchen.panel import PANEL_AREA, PanelView, draw_label
+from game.locations.kitchen.parents import Family
 from game.locations.kitchen.post import PostProcessor
 from game.locations.kitchen.presenter import Presenter
-from game.locations.kitchen.scoring import StepResult
-from game.locations.kitchen.stations.counter import CounterStation
-from game.locations.kitchen.stations.demo import PracticeStation
+from game.locations.kitchen.scorecard import Scorecard
+from game.locations.kitchen.scoring import DISHES, StepResult
+from game.locations.kitchen.stations.counter import CounterStation, nigiri_platter
+from game.locations.kitchen.stations.fried_rice import FriedRiceStation
+from game.locations.kitchen.stations.gyudon import GyudonStation
 from game.locations.kitchen.stations.hangiri import HangiriStation, draw_rice, rice_ready_icon
 from game.locations.kitchen.stations.kama import KamaStation
+from game.shared.dialogue.box import DialogueBox
 from game.shared.interaction import HoldPrompt
 from game.shared.journal.documents import MENU, DocumentPopup
 from game.shared.player.art import get_character_art
@@ -39,6 +46,9 @@ from game.shared.widgets.hints import draw_key_hints
 from game.shared.widgets.menu import draw_readable_text
 from game.shared.widgets.sparkle import draw_sparkle
 from game.shared.world.collision import PROP, ColliderLayer
+
+# A thin wisp of steam off a hot dish waiting at the pass.
+PASS_STEAM = replace(presets.STEAM, speed=(12, 28), jitter=5, opacity=0.45)
 
 
 class KitchenScene(GameplayScene):
@@ -59,7 +69,7 @@ class KitchenScene(GameplayScene):
     EDITOR_KEY = arcade.key.F4
 
     # How close the boots must be to a stand spot for its Hold E prompt.
-    STATION_RANGE = 110
+    STATION_RANGE = 60
     # How close to the entrance landing (layout.ENTRANCE_OUTSIDE) to be offered
     # "Hold E to go outside", back to Scene 1's front door.
     EXIT_RANGE = 90
@@ -68,16 +78,9 @@ class KitchenScene(GameplayScene):
     # How blurred the room gets behind an open panel (0-1, with shaders).
     PANEL_BLUR = 0.85
 
-    # Heat shimmer (left, bottom, width, height, strength): over the stove
-    # row on the map, and over the middle of a practice panel at a stove.
-    STOVE_HEAT = (1225, 790, 320, 150, 0.35)
-    PRACTICE_HEAT = (700, 260, 520, 380, 1.0)
-    HOT_SPOTS = ("stove_gyudon", "stove_fried")
-
-    # Which station opens at each spot. The practice station stands in
-    # until a spot's real station is built.
-    STATIONS = {**{name: PracticeStation for name in layout.STATION_ANCHORS},
-                "kama": KamaStation, "hangiri": HangiriStation, "counter": CounterStation}
+    # Which station opens at each spot.
+    STATIONS = {"kama": KamaStation, "hangiri": HangiriStation, "counter": CounterStation,
+                "stove_gyudon": GyudonStation, "stove_fried": FriedRiceStation}
 
     # For starting part-way through: the stations finished (with three stars)
     # before each stage.
@@ -85,8 +88,11 @@ class KitchenScene(GameplayScene):
         "kama": (),
         "hangiri": ("kama",),
         "dishes": ("kama", "hangiri"),
-        "dusk": ("kama", "hangiri", "counter", "stove_gyudon", "stove_fried"),
+        "serve": ("kama", "hangiri", "counter", "stove_gyudon", "stove_fried"),
+        "feast": ("kama", "hangiri", "counter", "stove_gyudon", "stove_fried"),
     }
+    # Walking speed with the tray held up.
+    CARRY_SPEED = 0.8
 
     # F1 debug inks
     PIECE_INK = (110, 170, 255)
@@ -94,7 +100,6 @@ class KitchenScene(GameplayScene):
     ANCHOR_INK = (255, 214, 96)
     STAND_INK = (255, 255, 255)
     SPOT_INK = (120, 230, 160)
-    LANTERN_INK = (255, 150, 70)
     FEET_INK = (90, 240, 255)
     GLOW = (255, 220, 130)
 
@@ -120,12 +125,10 @@ class KitchenScene(GameplayScene):
         self.character.update_animation(0.0)
 
         # The evening's progress, and the ingredients in the shared inventory.
+        # Nothing is topped up here: the ingredients come from the islands
+        # (the developer launcher fills the pantry itself).
         self.progress = pr.KitchenProgress()
         self.pantry = pr.Pantry(self.state)
-        self.pantry_added = self.pantry.top_up()
-        if self.pantry_added:
-            print("Kitchen pantry topped up: " + ", ".join(
-                f"+{amount} {field}" for field, amount in self.pantry_added.items()))
         self.hud = KitchenHud()
         self.banner = DishBanner()
         self.document = None    # the Tab checklist, while open
@@ -139,8 +142,22 @@ class KitchenScene(GameplayScene):
                         for name, station in self.STATIONS.items()}
         self.exit_prompt = HoldPrompt(label="Hold E to go outside")
         self._leaving = False
+        self._leave_tries = 0   # times the parents have called the player back
         self.presenter = Presenter(self)
         self.toast = None       # [message, seconds left]
+
+        # Mum and Dad at the table: they react to the event bus, and give a
+        # hint when E is held near them.
+        self.family = Family(self.events)
+        self.talk_prompt = HoldPrompt(label="Hold E - Talk")
+        self.dialogue = None    # the hint being read, while open
+
+        # Serving: the tray carried from the pass, the meal, the scorecard.
+        self.carrying = None    # the Tray, while held
+        self.feast = None       # the FeastSequence, once served (kept after)
+        self.scorecard = None
+        self.pickup_prompt = HoldPrompt(label="Hold E - Pick up the feast")
+        self.serve_prompt = HoldPrompt(label="Hold E - Serve")
 
         # Effects: particles over the room and over panels, shake, freeze.
         # The screen camera only ever shakes; it carries panels and banners.
@@ -149,12 +166,15 @@ class KitchenScene(GameplayScene):
         self.screen_camera = WorldCamera(self.window)
         self._mote_timer = 0.0
         self._rice_steam = 0.0
+        self._pass_sparkle = 0.0
+        self._pass_steam = 0.0
         self.music = None
         self._duck = 1.0     # music level now, 1 = full, eased down in panels
         self.events.subscribe(ev.STEP_FINISHED, self._on_step_finished)
         self.events.subscribe(ev.DISH_COMPLETED, self._on_dish_completed)
         self.events.subscribe(ev.RICE_READY, self._on_rice_ready)
         self.events.subscribe(ev.RICE_COOKED, self._on_rice_cooked)
+        self.events.subscribe(ev.SAUCE_POURED, self._on_sauce_poured)
         self.events.subscribe(ev.LID_LIFTED_EARLY, self._on_lid_lifted_early)
 
     # ======================================================================
@@ -182,6 +202,8 @@ class KitchenScene(GameplayScene):
     # Where the boots may go
     # ======================================================================
     def _standable(self, x, y):
+        if self.family.blocks(x, y):
+            return False
         # Drawn boxes outrank the floor outline in both directions, as in the
         # restaurant: a walkable box opens ground and any other box closes it.
         if self.obstacles.opens(x, y):
@@ -225,19 +247,15 @@ class KitchenScene(GameplayScene):
         self.world_camera.target = (anchor_x, anchor_y)
         self.panel = self.STATIONS[name](name, self.events, self.state, PANEL_AREA)
         self.panel.context.fx = self.fx
+        self.panel.context.post = self.post
 
     def _close_panel(self):
         station, results = self.panel.station_id, self.panel.results
-        completes = self.panel.completes
         self.panel.silence()
         self.panel = None
         self.world_camera.amount = 0.0
         self.controls.clear()
-        if completes:
-            self.finish_station(station, results)
-        else:
-            # Only part of the station is built so far: it stays open to replay.
-            self.show_toast("Sashimi sliced!")
+        self.finish_station(station, results)
 
     def finish_station(self, station, results, quiet=False):
         """Record a finished station, use up its ingredients, celebrate, and
@@ -250,8 +268,7 @@ class KitchenScene(GameplayScene):
             stars = self.progress.dish_stars(dish)
             self.events.emit(ev.DISH_COMPLETED, dish=dish, stars=stars)
             if not quiet:
-                self.banner.show(art.prop_texture(DISH_ICONS[dish], 140),
-                                 pr.DISH_NAMES[dish], stars)
+                self.banner.show(self._dish_icon(dish), pr.DISH_NAMES[dish], stars)
         elif station == "hangiri":
             self.events.emit(ev.RICE_READY)
             if not quiet:
@@ -259,22 +276,38 @@ class KitchenScene(GameplayScene):
         if self.progress.stage != stage_before:
             self.events.emit(ev.STAGE_CHANGED, stage=self.progress.stage)
 
+    @staticmethod
+    def _dish_icon(dish):
+        """The finished dish for its banner: the nigiri as a whole platter."""
+        if dish == "nigiri":
+            return nigiri_platter()
+        return art.prop_texture(DISH_ICONS[dish], 140)
+
     def skip_to_stage(self, name):
-        """Start part-way through the evening, with three stars for every
-        station skipped."""
+        """Start part-way through the evening, with three stars (and the
+        badges) for every station skipped. "feast" also hands the player the
+        tray at the table, ready to serve."""
         for station in self.STAGE_SHORTCUTS[name]:
             if not self.progress.is_done(station):
-                skipped = [StepResult(station, "skipped", 3, True, {"presenter": True})]
+                skipped = [StepResult(station, step, 3, True, {"presenter": True})
+                           for step in pr.STATION_STEPS[station]]
                 self.finish_station(station, skipped, quiet=True)
+        if name == "feast" and self.carrying is None:
+            self._pick_up_tray()
+            self.character.place_feet(*layout.SERVE_STAND)
 
     def _update_station_prompts(self, dt):
         """Offer the nearest open station, and open it once E is held long
-        enough. At the entrance, offer the way back outside instead."""
+        enough. At the entrance, offer the way back outside instead; at the
+        table, away from any station, a chat with the parents."""
         feet_x, feet_y = self.character.feet
         out_x, out_y = layout.ENTRANCE_OUTSIDE
         at_exit = math.hypot(feet_x - out_x, feet_y - out_y) <= self.EXIT_RANGE
         if self.exit_prompt.update(dt, at_exit, self.controls.interact_seconds):
-            self._go_outside()
+            if self.progress.cooking_started:
+                self._called_back()
+            else:
+                self._go_outside()
             return
         nearest, best = None, self.STATION_RANGE
         for name in self.available_stations():
@@ -286,6 +319,65 @@ class KitchenScene(GameplayScene):
             if prompt.update(dt, name == nearest, self.controls.interact_seconds):
                 self.open_station(name)
                 return
+        pass_x, pass_y = layout.PASS_STAND
+        at_pass = (self.progress.stage == pr.SERVE and not self.progress.tray_taken
+                   and math.hypot(feet_x - pass_x, feet_y - pass_y) <= self.STATION_RANGE)
+        if self.pickup_prompt.update(dt, at_pass, self.controls.interact_seconds):
+            self._pick_up_tray()
+            return
+        serve_x, serve_y = layout.SERVE_STAND
+        at_table = (self.carrying is not None
+                    and math.hypot(feet_x - serve_x, feet_y - serve_y) <= self.STATION_RANGE)
+        if self.serve_prompt.update(dt, at_table, self.controls.interact_seconds):
+            self._serve()
+            return
+        talking = (nearest is None and not at_pass and not at_table
+                   and self.family.in_reach(feet_x, feet_y))
+        if self.talk_prompt.update(dt, talking, self.controls.interact_seconds):
+            self._talk()
+
+    def _pick_up_tray(self):
+        """The three dishes onto a tray, held up over the player's head."""
+        self.controls.clear()
+        self.pickup_prompt.reset()
+        self.carrying = Tray()
+        self.progress.tray_taken = True
+        self.character.WALK_SPEED = KitchenCharacter.WALK_SPEED * self.CARRY_SPEED
+        sounds.play("plate_place")
+
+    def _serve(self):
+        """Hold E at the table with the tray: the feast plays by itself."""
+        self.controls.clear()
+        self.serve_prompt.reset()
+        self.feast = FeastSequence(self)
+
+    def finish_evening(self):
+        """The end of the game: back to the title. There is no replaying the
+        kitchen on its own; a new game starts from the beginning."""
+        open_title(self)
+
+    def _talk(self):
+        """A hint from the table for where the evening has got to."""
+        missing = [dish for dish in DISHES if not self.progress.dish_done(dish)]
+        line = story.hint(self.progress.stage, missing)
+        if line is None:
+            return
+        speaker, text = line
+        self.controls.clear()
+        self.talk_prompt.reset()
+        self.dialogue = DialogueBox(story.say(text, self.state), (), self._end_talk,
+                                    speaker=speaker, voice=self.family.by_name[speaker].voice)
+
+    def _advance_talk(self):
+        """Show the rest of the line first, then close it."""
+        if not self.dialogue.finished:
+            self.dialogue.skip()
+        else:
+            self._end_talk()
+
+    def _end_talk(self, _answer=None):
+        self.dialogue = None
+        self.controls.clear()
 
     def show_toast(self, message, seconds=1.6):
         self.toast = [message, seconds]
@@ -318,6 +410,9 @@ class KitchenScene(GameplayScene):
     def _on_rice_cooked(self, station):
         self.post.flash(0.6, 0.4)
 
+    def _on_sauce_poured(self, station):
+        self.post.flash(0.5, 0.3)
+
     def _on_lid_lifted_early(self, station):
         self.show_toast("A little hard in the middle...", 2.0)
 
@@ -345,6 +440,57 @@ class KitchenScene(GameplayScene):
         if self.progress.rice_ready:
             draw_rice(*layout.HANGIRI_OPENING, layout.HANGIRI_RICE_DEPTH, pixel=3)
 
+    def _draw_pass_dishes(self):
+        """Finished dishes wait at the pass on the map until they are served."""
+        if self.progress.tray_taken:
+            return
+        if self.progress.dish_done("nigiri"):
+            platter = nigiri_platter()
+            x, y = layout.PASS_DISHES["nigiri"]
+            scale = layout.PASS_PLATTER_WIDTH / platter.width
+            width, height = platter.width * scale, platter.height * scale
+            # A soft shadow under the board, so it sits on the counter
+            # instead of floating above it.
+            arcade.draw_ellipse_filled(x, y - height / 2 + 4, width, 10, (30, 18, 10, 110))
+            arcade.draw_texture_rect(platter, arcade.XYWH(x, y, width, height),
+                                     pixelated=True)
+        if self.progress.dish_done("fried_rice"):
+            # Behind the gyudon, so drawn first.
+            plate = art.prop_texture(DISH_ICONS["fried_rice"], layout.PASS_PLATE_HEIGHT)
+            x, y = layout.PASS_DISHES["fried_rice"]
+            arcade.draw_ellipse_filled(x, y - plate.height / 2 + 4, plate.width * 0.8, 8,
+                                       (30, 18, 10, 110))
+            arcade.draw_texture_rect(plate, arcade.XYWH(x, y, plate.width, plate.height),
+                                     pixelated=True)
+        if self.progress.dish_done("gyudon"):
+            bowl = art.prop_texture(DISH_ICONS["gyudon"], layout.PASS_BOWL_HEIGHT)
+            x, y = layout.PASS_DISHES["gyudon"]
+            arcade.draw_ellipse_filled(x, y - bowl.height / 2 + 4, bowl.width * 0.8, 9,
+                                       (30, 18, 10, 110))
+            arcade.draw_texture_rect(bowl, arcade.XYWH(x, y, bowl.width, bowl.height),
+                                     pixelated=True)
+
+    def _animate_pass(self, dt):
+        """The dishes waiting at the pass: a slow glint on the nigiri (sushi
+        is served cool, so no steam) and thin wisps of steam off the gyudon
+        and the fried rice."""
+        if self.progress.tray_taken:
+            return
+        self._pass_sparkle += dt
+        if self._pass_sparkle >= 1.2:
+            self._pass_sparkle = 0.0
+            if self.progress.dish_done("nigiri"):
+                x, y = layout.PASS_DISHES["nigiri"]
+                self.fx.world.burst(presets.GLINTS, x, y + 10, count=1)
+        self._pass_steam += dt
+        if self._pass_steam >= 0.45:
+            self._pass_steam = 0.0
+            for dish, height in (("gyudon", layout.PASS_BOWL_HEIGHT),
+                                 ("fried_rice", layout.PASS_PLATE_HEIGHT)):
+                if self.progress.dish_done(dish):
+                    x, y = layout.PASS_DISHES[dish]
+                    self.fx.world.burst(PASS_STEAM, x, y + height / 3, count=1)
+
     def _emit_station_motes(self, dt):
         """Dust drifting up round every station still to do."""
         self._mote_timer += dt
@@ -352,7 +498,7 @@ class KitchenScene(GameplayScene):
             return
         self._mote_timer = 0.0
         for name in self.available_stations():
-            x, y = layout.STATION_ANCHORS[name]
+            x, y = layout.STAND_SPOTS[name]
             self.fx.world.burst(presets.DUST_MOTES, x, y + 10)
 
     # ======================================================================
@@ -367,6 +513,25 @@ class KitchenScene(GameplayScene):
             if key == arcade.key.ESCAPE or (self.document.can_dismiss and key in closing_keys):
                 self.document = None
                 self.controls.clear()
+            return
+        # A hint from the table: E, ENTER or SPACE shows the rest of the line,
+        # then closes it; ESCAPE closes it at once.
+        if self.dialogue is not None:
+            if key == arcade.key.ESCAPE:
+                self._end_talk()
+            elif key in (arcade.key.E, arcade.key.ENTER, arcade.key.RETURN, arcade.key.SPACE):
+                self._advance_talk()
+            return
+        # The feast plays by itself: only pause and the presenter keys reach
+        # it. The scorecard takes the keyboard for its buttons.
+        if self.feast is not None and not self.feast.done:
+            if not self.pause.on_key_press(key, modifiers):
+                self.presenter.on_key_press(key)
+            return
+        if self.scorecard is not None:
+            if self.pause.on_key_press(key, modifiers) or self.presenter.on_key_press(key):
+                return
+            self.scorecard.on_key_press(key)
             return
         # An open panel takes the keyboard, except ESCAPE (pause) and the
         # presenter keys.
@@ -410,6 +575,8 @@ class KitchenScene(GameplayScene):
     def on_mouse_motion(self, x, y, dx, dy):
         if self.editor.active or self.pause.on_mouse_motion(x, y, dx, dy):
             return
+        if self.scorecard is not None:
+            self.scorecard.on_mouse_motion(x, y)
         if self.panel is not None:
             self.panel.on_mouse_motion(x, y, dx, dy)
 
@@ -419,9 +586,18 @@ class KitchenScene(GameplayScene):
                 self.document = None
                 self.controls.clear()
             return
+        if self.dialogue is not None:
+            if button == arcade.MOUSE_BUTTON_RIGHT:
+                self._end_talk()
+            else:
+                self._advance_talk()
+            return
         if self.editor.on_mouse_press(x, y, button, modifiers):
             return
         if self.pause.on_mouse_press(x, y, button, modifiers):
+            return
+        if self.scorecard is not None:
+            self.scorecard.on_mouse_press(x, y, button)
             return
         if self.panel is not None:
             self.panel.on_mouse_press(x, y, button, modifiers)
@@ -483,9 +659,18 @@ class KitchenScene(GameplayScene):
         self.hud.update(dt, self.progress.objective(), self.state.inventory)
         game_dt = self.fx.update(dt)     # 0 during a hit freeze
         self.post.update(dt)
+        busy = (self.panel is not None or self.dialogue is not None
+                or self.document is not None or self.feast is not None)
+        self.family.update(dt, self.panel is not None, busy)
 
         if self.document is not None:
             self.document.update(dt)
+            self.character.walk(0, 0, dt)
+            self.character.update_animation(dt)
+            return
+
+        if self.dialogue is not None:
+            self.dialogue.update(dt)
             self.character.walk(0, 0, dt)
             self.character.update_animation(dt)
             return
@@ -500,6 +685,22 @@ class KitchenScene(GameplayScene):
                 self._close_panel()
             return
 
+        if self.feast is not None:
+            # The meal, then the scorecard: the player waits at the table.
+            self.character.walk(0, 0, dt)
+            self.character.update_animation(dt)
+            if not self.feast.done:
+                self.feast.update(dt)
+                if self.feast.done:
+                    self.progress.show_scorecard()
+                    self.scorecard = Scorecard(self)
+            elif self.scorecard is not None:
+                self.scorecard.update(dt)
+            return
+
+        if self.carrying is not None:
+            feet_x, feet_y = self.character.feet
+            self.carrying.update(dt, self.fx, feet_x, feet_y + self.character.height)
         dx, dy = self.controls.direction
         self.character.walk(dx, dy, dt, can_stand=self.can_stand,
                             running=self.controls.running)
@@ -507,6 +708,7 @@ class KitchenScene(GameplayScene):
         self._update_station_prompts(dt)
         self._emit_station_motes(dt)
         self._emit_rice_steam(dt)
+        self._animate_pass(dt)
 
     def pieces_hiding_player(self):
         """The furniture pieces the player is standing behind right now."""
@@ -515,7 +717,14 @@ class KitchenScene(GameplayScene):
 
     def on_draw(self):
         self.clear()
-        self.world_camera.amount = self.panel.zoom_amount if self.panel else 0.0
+        camera = self.world_camera
+        if self.panel is not None:
+            camera.zoom_in, camera.amount = camera.ZOOM_IN, self.panel.zoom_amount
+        elif self.feast is not None:
+            camera.target, camera.zoom_in = self.feast.camera
+            camera.amount = 1.0
+        else:
+            camera.amount = 0.0
         self.world_camera.offset = self.screen_camera.offset = self.fx.offset
         self._set_shader_inputs()
         post = self.post
@@ -549,11 +758,13 @@ class KitchenScene(GameplayScene):
 
         # The HUD, menus and messages: on top, never shaken or shaded.
         with self.window.canvas_camera.activate():
-            if self.panel is None:
+            if self.panel is None and self.feast is None:
                 self.hud.draw(self.progress)
             draw_key_hints(self.FOOTER)
             if self.document is not None:
                 self.document.draw()
+            if self.dialogue is not None:
+                self.dialogue.draw()
             self._draw_toast()
             self.editor.draw()
             self.pause.draw()
@@ -565,8 +776,11 @@ class KitchenScene(GameplayScene):
         else:
             arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, self.FLOOR)
         self._draw_map_rice()
-        if self.panel is None:
+        self._draw_pass_dishes()
+        self._draw_table_dishes()
+        if self.panel is None and self.feast is None:
             self._draw_station_glows()
+            self._draw_furniture_over_glows()
         self._draw_player_and_furniture()
         self.fx.draw_world()
 
@@ -576,7 +790,10 @@ class KitchenScene(GameplayScene):
             self.mask_overlay.draw()
         if self.show_mask:
             self._draw_layout_debug()
-        if self.panel is None:
+        if self.feast is not None:
+            self.feast.draw_world()
+        self.family.draw_overlays()
+        if self.panel is None and self.dialogue is None and self.feast is None:
             self._draw_station_prompts()
 
     def _draw_screen_layer(self):
@@ -587,6 +804,11 @@ class KitchenScene(GameplayScene):
                 arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT,
                                                   (12, 8, 6, darkness))
             self.panel_view.draw(self.panel)
+            self.family.draw_table_bubble(self.panel.context.area)
+        if self.feast is not None:
+            self.feast.draw_screen()
+        if self.scorecard is not None:
+            self.scorecard.draw()
         self.banner.draw()
         self.fx.draw_screen()
 
@@ -595,45 +817,81 @@ class KitchenScene(GameplayScene):
         post = self.post
         post.blur = self.PANEL_BLUR * self.panel.zoom_amount if self.panel else 0.0
         if self.panel is None:
-            post.heat = [self.STOVE_HEAT]
+            post.heat = []
         else:
             post.heat = list(self.panel.context.heat)
-            if isinstance(self.panel, PracticeStation) and self.panel.station_id in self.HOT_SPOTS:
-                post.heat.append(self.PRACTICE_HEAT)
 
     def _draw_player_and_furniture(self):
-        """The player, then every piece of furniture he is behind.
+        """The player and the parents, back to front, each followed by every
+        piece of furniture standing in front of them.
 
-        A piece he is in front of needs no drawing at all: it is already in
-        the painted background, and he is drawn over it. A piece he is behind
-        is laid back down on top of him, back to front, so a nearer piece
-        covers a farther one."""
-        hiding = self.pieces_hiding_player()
+        A piece someone is in front of needs no drawing at all: it is already
+        in the painted background, and they are drawn over it. A piece someone
+        is behind is laid back down on top of them, back to front, so a nearer
+        piece covers a farther one."""
+        figures = [(self.character.feet, self._draw_player)]
+        figures += [(parent.feet, parent.draw) for parent in self.family.parents]
+        figures.sort(key=lambda figure: -figure[0][1])      # the farthest first
+        for (feet_x, feet_y), draw in figures:
+            draw()
+            hiding = [piece for piece in self.depth_pieces if piece.hides(feet_x, feet_y)]
+            for piece in hiding:
+                piece.draw()
+            if any(piece.name == "counter" for piece in hiding):
+                self._draw_pass_dishes()    # still on the counter, in front of them
+            if any(piece.name == "table" for piece in hiding):
+                self._draw_table_dishes()   # still on the table, in front of them
+
+    def _draw_player(self):
         self.character.draw_shadow()
         self.characters.draw(pixelated=True)
-        for piece in hiding:
-            piece.draw()
+        if self.carrying is not None:
+            feet_x, feet_y = self.character.feet
+            self.carrying.draw(feet_x, feet_y + self.character.height)
+
+    def _draw_table_dishes(self):
+        if self.feast is not None:
+            self.feast.draw_table()
+
+    def _glow_spots(self):
+        """(x, y, in reach) for every place there is something to do: the
+        stations still to cook at, then the pass and the table when serving."""
+        spots = [(*layout.STAND_SPOTS[name], self.prompts[name].in_range)
+                 for name in self.available_stations()]
+        if self.progress.stage == pr.SERVE and not self.progress.tray_taken:
+            spots.append((*layout.PASS_STAND, self.pickup_prompt.in_range))
+        if self.carrying is not None and self.feast is None:
+            spots.append((*layout.SERVE_STAND, self.serve_prompt.in_range))
+        return spots
 
     def _draw_station_glows(self):
         """A pulsing golden ring and a few sparkles on every station still to
         do; brighter on the one in reach."""
         pulse = 0.5 + 0.5 * math.sin(self.elapsed * 3.0)
-        for name in self.available_stations():
-            x, y = layout.STATION_ANCHORS[name]
-            near = self.prompts[name].in_range
+        for x, y, near in self._glow_spots():
             alpha = int((120 if near else 60) + 70 * pulse)
-            ring_y = y - 24
-            arcade.draw_ellipse_filled(x, ring_y, 150, 54, (*self.GLOW, alpha // 3))
-            arcade.draw_ellipse_outline(x, ring_y, 150, 54, (*self.GLOW, alpha),
+            arcade.draw_ellipse_filled(x, y, 150, 54, (*self.GLOW, alpha // 3))
+            arcade.draw_ellipse_outline(x, y, 150, 54, (*self.GLOW, alpha),
                                         4 if near else 3)
             if not self.fx.enabled:
                 continue
             for index in range(3):
                 angle = self.elapsed * 1.2 + index * math.tau / 3
                 sparkle_x = x + math.cos(angle) * 72
-                sparkle_y = ring_y + math.sin(angle) * 26 + 34
+                sparkle_y = y + math.sin(angle) * 26 + 10
                 draw_sparkle(sparkle_x, sparkle_y, 6 + 3 * pulse,
                              (255, 240, 175, min(255, alpha + 40)))
+
+    def _draw_furniture_over_glows(self):
+        """Ensure furniture sitting on the floor (like the cutting counter)
+        always masks any station floor rings behind it, so the ring stays
+        behind the counter instead of popping onto the counter top."""
+        if "counter" in self.available_stations():
+            for piece in self.depth_pieces:
+                if piece.name == "counter":
+                    piece.draw()
+                    self._draw_pass_dishes()
+                    break
 
     def _draw_station_prompts(self):
         for name, prompt in self.prompts.items():
@@ -641,6 +899,21 @@ class KitchenScene(GameplayScene):
             prompt.draw(x, y + 100)
         out_x, out_y = layout.ENTRANCE_OUTSIDE
         self.exit_prompt.draw(out_x + 60, out_y + 180)
+        self.talk_prompt.draw(*self.family.prompt_point)
+        pass_x, pass_y = layout.PASS_ANCHOR
+        self.pickup_prompt.draw(pass_x, pass_y + 110)
+        table_x, table_y = layout.TABLE_CENTRE
+        self.serve_prompt.draw(table_x, table_y + 150)
+
+    def _called_back(self):
+        """Once cooking has started there is no going out: a hungry parent
+        calls the player back, with a different line each time."""
+        self.controls.clear()
+        self.exit_prompt.reset()
+        speaker, line = story.leaving_line(self.progress.stage, self._leave_tries)
+        self._leave_tries += 1
+        self.family.by_name[speaker].show("hungry")
+        self.family.say(speaker, story.say(line, self.state))
 
     def _go_outside(self):
         """Back out through the front door to Scene 1 (game.app.travel)."""
@@ -689,10 +962,6 @@ class KitchenScene(GameplayScene):
         arcade.draw_circle_outline(*layout.PASS_ANCHOR, 12, self.SPOT_INK, 2)
         for x, y in layout.DISH_SPOTS:
             arcade.draw_circle_outline(x, y, 9, self.SPOT_INK, 2)
-        for x, y in layout.LANTERNS:
-            arcade.draw_circle_outline(x, y, 16, self.LANTERN_INK, 2)
-        left, bottom, right, top = layout.SHOJI_WINDOW
-        arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, self.LANTERN_INK, 2)
 
         feet_x, feet_y = self.character.feet
         arcade.draw_lrbt_rectangle_outline(

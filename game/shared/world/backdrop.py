@@ -7,7 +7,7 @@ import random
 
 import arcade
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from game.app.constants import GENERATED_DIR, SCREEN_WIDTH, SCREEN_HEIGHT
 
@@ -133,6 +133,14 @@ class Backdrop:
     SURF_SPEED = 1.5   # radians per second - roughly a wave every four
     SURF_LAG = math.tau / 3   # each band a third of a cycle behind the last
     SURF_ALPHA = 92    # how white the foam goes at the top of its swell
+    # The foam follows every edge of the sea, so on a map whose tree tops are
+    # painted out over the water it rings every tree as well. When True, the
+    # foam fades out wherever leafy green is close by: a real shore is rock
+    # or sand, never leaves. Off by default, so other maps are unchanged.
+    SURF_AVOID_LEAVES = False
+    LEAF_GREEN_OVER = 8      # green this far above both red and blue is a leaf
+    LEAF_CLEARANCE = 22      # px of open water kept clear of foam round leaves
+    LEAF_SOFTEN = 6          # blur on that edge, so the foam fades rather than stops
 
     def __init__(self, path=None, obstacles=None, start=None):
         self.path = str(path or self.PATH)
@@ -152,7 +160,7 @@ class Backdrop:
         wet = self._water_mask(view)
         self.sea = shrink_by(wet, self.SEA_SHRINK)
         self._sea_rows, self._sea_cols = np.nonzero(self.sea)
-        self.surf = self._surf_bands(wet, surf_cache)
+        self.surf = self._surf_bands(wet, surf_cache, view)
 
         # The rock face between the waterline and the grass, grown out of the
         # sea itself. Empty unless the subclass asks for it.
@@ -323,7 +331,7 @@ class Backdrop:
             reach[y0:y1, x0:x1] = False
         return reach
 
-    def _surf_bands(self, wet, cache):
+    def _surf_bands(self, wet, cache, view=None):
         """How far every pixel of the shallows sits from the sand, peeled off
         the shoreline a ring at a time, turned into one sprite per band.
 
@@ -342,13 +350,33 @@ class Backdrop:
             inner = shrink_by(ring, 1)
             depth[ring & ~inner] = step
             ring = inner
+        keep = None
+        if self.SURF_AVOID_LEAVES and view is not None:
+            keep = self._away_from_leaves(view, wet)
         for band in range(self.SURF_BANDS):
             sits_at = (band + 0.5) * self.SURF_REACH / self.SURF_BANDS
-            bands.append(self._foam_sprite(depth, sits_at, f"{cache}_{band}"))
+            bands.append(self._foam_sprite(depth, sits_at, f"{cache}_{band}", keep))
         return bands
 
     @classmethod
-    def _foam_sprite(cls, depth, sits_at, name):
+    def _away_from_leaves(cls, view, wet):
+        """1 in open water, fading to 0 within LEAF_CLEARANCE px of leaves.
+
+        Leaves are green clearly above both red and blue. The sea is teal
+        (blue above green), rock is grey and sand is tan, so none of those
+        count. Single green specks are dropped first."""
+        pixels = np.asarray(view).astype(np.int16)
+        red, green, blue = pixels[..., 0], pixels[..., 1], pixels[..., 2]
+        leaves = ((green > red + cls.LEAF_GREEN_OVER)
+                  & (green > blue + cls.LEAF_GREEN_OVER) & ~wet)
+        leaves = grow_by(shrink_by(leaves, 1), 1)
+        near = grow_by(leaves, cls.LEAF_CLEARANCE)
+        soft = Image.fromarray((near * 255).astype(np.uint8)).filter(
+            ImageFilter.GaussianBlur(cls.LEAF_SOFTEN))
+        return 1.0 - np.asarray(soft, dtype=np.float32) / 255.0
+
+    @classmethod
+    def _foam_sprite(cls, depth, sits_at, name, keep=None):
         """One band of foam as a full-screen sprite: whitest where the water
         is `sits_at` pixels off the sand, fading away over SURF_FEATHER
         pixels either side of that and clear everywhere else.
@@ -359,7 +387,10 @@ class Backdrop:
         off_centre = np.clip(np.abs(depth - sits_at) / cls.SURF_FEATHER, 0.0, 1.0)
         foam = np.zeros(depth.shape + (4,), dtype=np.uint8)
         foam[..., :3] = (243, 253, 255)
-        foam[..., 3] = (127.5 * (1.0 + np.cos(off_centre * math.pi))).astype(np.uint8)
+        alpha = 127.5 * (1.0 + np.cos(off_centre * math.pi))
+        if keep is not None:
+            alpha *= keep                  # 0 where foam is not wanted
+        foam[..., 3] = alpha.astype(np.uint8)
         path = os.path.join(GENERATED_DIR, f"{name}.png")
         Image.fromarray(foam).save(path)
         return make_sprite(arcade.load_texture(path),

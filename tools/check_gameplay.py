@@ -194,6 +194,8 @@ def check_fishing(window, island, out):
 
     after = (state.inventory.sushi_fish, state.inventory.mythical_fish)
     assert after == (before[0] + (not mythical), before[1] + mythical), (before, after)
+    # A white tuna landed counts towards the kitchen's white tuna as well.
+    assert state.inventory.white_tuna == (0 if mythical else 1), state.inventory.white_tuna
     assert island.caught_today == 1 and island.met is None
     island.on_key_press(arcade.key.ENTER, 0)
     tomorrow = window.current_view
@@ -403,13 +405,19 @@ def check_captain(window, island, out):
     assert state.inventory.boat_ticket and state.captain_unlocked
     assert state.inventory.mythical_fish == 0 and island.popup.active
     run_until(window, island, 240, lambda: not island.popup.active)
-    objective("Catch fish for the sushi")
+    # Then the three fish the kitchen slices, named until each is caught.
+    inventory = state.inventory
+    inventory.salmon = inventory.red_tuna = inventory.white_tuna = 0
+    objective("Catch a salmon, a red tuna and a white tuna for the sushi")
     island.on_draw()
     arcade.get_image().save(out / "fishing_objective.png")
-    # The checklist keeps the traded fish ticked.
-    rows = dict(DocumentPopup(MENU, state)._sections()[0][1])
-    assert rows["Mythical Fish (Captain's trade)"] == 1, rows
-    state.inventory.sushi_fish = island.SUSHI_FISH_WANTED
+    # The checklist keeps the traded fish's quest ticked.
+    assert DocumentPopup(MENU, state)._quest_done()
+    inventory.add_fish("white_tuna")
+    objective("Catch a salmon and a red tuna for the sushi")
+    inventory.add_fish("tuna")                 # the sheet's tuna is the red tuna
+    objective("Catch a salmon for the sushi")
+    inventory.add_fish("salmon")
     objective("Ask Captain Hook to sail you")
 
     # The ticket is passage: his chart - the travel map - opens on his line,
@@ -528,12 +536,16 @@ def main():
         farm.on_draw()
         arcade.get_image().save(out / "farm.png")
         farm._enter_barn()
+        doorway = window.current_view
+        run_until(window, doorway, 120, lambda: isinstance(window.current_view, BarnInteriorScene))
         barn = window.current_view
         assert isinstance(barn, BarnInteriorScene) and barn.state is state
         check_pause(window, barn)
         check_runs(window, barn)
         barn.on_draw()
         barn._leave()
+        doorway = window.current_view
+        run_until(window, doorway, 120, lambda: isinstance(window.current_view, FarmIslandScene))
         assert isinstance(window.current_view, FarmIslandScene)
         assert window.current_view.state is state and state.inventory.eggs == 2
         returned_farm = window.current_view

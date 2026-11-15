@@ -198,8 +198,36 @@ class BarnInteriorScene(GameplayScene):
     # clearly bigger than the coop's own chickens (FarmIslandScene's
     # CHICKEN_HEIGHT=52/ROOSTER_HEIGHT=60) - but still well short of either
     # stall's ~380x230px floor, so it can wander about inside one without
-    # forever clipping the fence rails.
-    COW_HEIGHT = 120
+    # forever clipping the fence rails. Raised from 120: at that height,
+    # standing at the stall's own vertical middle (the old start_y below) put
+    # the cow's head only a little above its own feet-level hay, reading as
+    # small for an animal meant to anchor a fenced pen. 150 was checked
+    # against a one-off PIL composite (the real cow_holstein idle frame
+    # pasted over inside_barn.png at the new start_y below, matching exactly
+    # how WanderingAnimal/__init__ positions and scales it): the cow reads
+    # as a solid, clearly-visible animal with its back and head rising
+    # naturally above the hay toward the rail without its head poking out
+    # past the fence's own top rail the way 165 did in the same composite.
+    COW_HEIGHT = 150
+
+    # Where in each stall a cow actually belongs, biased down into the hay
+    # rather than the stall rectangle's own geometric centre. Found by
+    # stretching inside_barn.png to the full 1920x1080 canvas exactly as
+    # __init__ does below, then sampling it back: within LEFT_STALL (and,
+    # checked the same way, RIGHT_STALL) the horizontal slatted rail and its
+    # corner/gate posts occupy roughly the top 60% of the stall rectangle
+    # (arcade y ~500-640 - e.g. (204,11,1) and (238,178,130), fence-post red
+    # and cream, sampled at x=600,y=570), while the hay pile itself sits in
+    # the bottom ~40% (arcade y 410-500 - e.g. (253,205,37) and (250,174,8),
+    # straw yellow/orange, sampled at x=600,y=480/460) closer to WALK_AREA.
+    # The old start_y (each stall's own vertical middle, y=525) landed
+    # squarely in the rail band, which is what made both cows read as
+    # standing at/in front of the fence rather than settled in the hay behind
+    # it. COW_HAY_SPAN narrows each cow's own start/wander area to that
+    # bottom band - LEFT_STALL/RIGHT_STALL themselves are left untouched, as
+    # they still need to cover the whole fenced pen for the player's own
+    # collision exclusion.
+    COW_HAY_SPAN = 90
 
     # Canvas pixels a second - slower than either chicken (CHICKEN_SPEED=26,
     # ROOSTER_SPEED=32): a cow pacing a small pen reads as shifting its
@@ -284,9 +312,17 @@ class BarnInteriorScene(GameplayScene):
                       "<action>/<action>_<facing>_<n>.png")
                 continue
             left, bottom, right, top = stall
-            start_x, start_y = (left + right) / 2, (bottom + top) / 2
+            # The cow's own area is the stall's bottom COW_HAY_SPAN (the hay
+            # band - see COW_HAY_SPAN's own comment above), not the whole
+            # fenced pen: the rail/gate band above it is dressing the cow
+            # should never be drawn standing in, let alone wander into.
+            # LEFT_STALL/RIGHT_STALL stay untouched for the player's own
+            # collision exclusion, which still needs to cover the whole pen.
+            hay_area = (left, bottom, right, bottom + self.COW_HAY_SPAN)
+            start_x = (left + right) / 2
+            start_y = bottom + self.COW_HAY_SPAN / 2
             self.cows.append(WanderingAnimal(
-                frames, start_x, start_y, self.COW_HEIGHT, stall,
+                frames, start_x, start_y, self.COW_HEIGHT, hay_area,
                 can_stand=None, speed=self.COW_SPEED, name=name))
         self.collection_popup = CollectionPopup()
         # self.dialogue is None exactly when nobody is talking - the same

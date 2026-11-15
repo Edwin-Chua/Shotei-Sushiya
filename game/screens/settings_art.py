@@ -19,7 +19,6 @@ from PIL import Image
 
 from game.app.constants import PROJECT_DIR as ROOT_DIR
 JPG_SHEET = os.path.join(ROOT_DIR, "assets", "items", "settings_component.jpg")
-PNG_SHEET = os.path.join(ROOT_DIR, "assets", "items", "settings_component.png")
 OUTPUT_DIR = os.path.join(ROOT_DIR, "generated_assets", "ui")
 
 
@@ -39,20 +38,13 @@ def flood_from(mask, seed):
 
 
 def recover_transparency(img_rgb):
-    """Removes uniform slate background or checkerboard to produce crisp RGBA transparency."""
+    """Removes the uniform slate background to produce crisp RGBA transparency."""
     arr = np.array(img_rgb)
 
-    # Check for uniform dark slate background in JPG: ~[76, 82, 98]
+    # The sheet's dark slate background: ~[76, 82, 98]
     bg_color = np.array([76, 82, 98], dtype=float)
     dist = np.linalg.norm(arr.astype(float) - bg_color, axis=2)
-    is_slate_bg = dist < 24
-
-    # Also handle neutral grey/white checkerboard if PNG fallback
-    diff = arr.max(axis=2).astype(int) - arr.min(axis=2).astype(int)
-    mean = arr.mean(axis=2)
-    is_checker_bg = (diff <= 14) & (mean >= 170)
-
-    is_bg = is_slate_bg | is_checker_bg
+    is_bg = dist < 24
 
     # Seed flood-fill from the 4 outer image borders
     seed = np.zeros(is_bg.shape, dtype=bool)
@@ -78,12 +70,8 @@ def slice_all():
     """Extracts all required components into generated_assets/ui/."""
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-    sheet_path = JPG_SHEET if os.path.isfile(JPG_SHEET) else PNG_SHEET
-    if not os.path.isfile(sheet_path):
-        raise FileNotFoundError(f"Neither {JPG_SHEET} nor {PNG_SHEET} found.")
-
-    print(f"Loading {sheet_path}...")
-    sheet_rgb = Image.open(sheet_path).convert("RGB")
+    print(f"Loading {JPG_SHEET}...")
+    sheet_rgb = Image.open(JPG_SHEET).convert("RGB")
     print("Recovering alpha transparency...")
     sheet_rgba = recover_transparency(sheet_rgb)
 

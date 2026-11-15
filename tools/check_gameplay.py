@@ -194,7 +194,7 @@ def main():
             restaurant.on_update(1 / 30)
         x, y, _, _ = travel_map._island_box("fishing")
         restaurant.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
-        assert restaurant.document is None and not travel_map.notice
+        assert restaurant.document is None
         assert restaurant.dialogue.options == [restaurant.SAIL, restaurant.STAY]
         restaurant.dialogue.picked = 0
         restaurant.on_key_press(arcade.key.ENTER, 0)

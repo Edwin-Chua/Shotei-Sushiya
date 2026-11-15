@@ -122,14 +122,13 @@ class Scene1Lab(Scene1RestaurantScene):
     # -- frame --------------------------------------------------------------------
     def on_draw(self):
         # The island draws its own foam; lend it an empty set while waves are off.
-        surf = self.island.surf if self.island else None
-        if surf is not None and not self.fx["waves"]:
+        surf = self.island.surf
+        if not self.fx["waves"]:
             self.island.surf = NO_FOAM
         try:
             super().on_draw()
         finally:
-            if surf is not None:
-                self.island.surf = surf
+            self.island.surf = surf
         with self.window.canvas_camera.activate():
             self._draw_panel()
 

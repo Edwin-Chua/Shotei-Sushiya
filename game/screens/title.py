@@ -21,7 +21,6 @@ class TitleScene(FrontScene):
     menu buttons over the island painting."""
 
     START, ABOUT, SETTINGS, GUIDE = "Start Game", "About", "Settings", "Guide"
-    FOOTER = "W/S choose - ENTER select - F11 fullscreen"
 
     LOGO = "Shōtei Sushiya"
     LOGO_SIZE = 96

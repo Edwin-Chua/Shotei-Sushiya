@@ -49,21 +49,9 @@ _SNAPSHOTS = itertools.count()
 
 
 def scene_class(key):
-    """The island's scene class, or None if it is not built in this checkout.
-    Only a genuinely missing module counts as "not built": a real error
-    inside an existing scene still shows up."""
+    """The island's scene class."""
     island = ISLANDS[key]
-    try:
-        module = importlib.import_module(island.module)
-    except ModuleNotFoundError as missing:
-        if missing.name != island.module:
-            raise
-        return None
-    return getattr(module, island.scene, None)
-
-
-def is_open(key):
-    return scene_class(key) is not None
+    return getattr(importlib.import_module(island.module), island.scene)
 
 
 def build_scene(key, state):
@@ -82,7 +70,7 @@ def warm_up(key):
     finishes, so arriving does not sit on a black screen. Asking again while
     it is still loading returns the same thread rather than starting another."""
     target = ISLANDS[key].warm
-    if not target or not is_open(key):
+    if not target:
         return None
     return _warm(key, target, ISLANDS[key].name)
 
@@ -162,10 +150,7 @@ def leave_barn(scene):
 
 def focus(scene):
     """The player's middle on screen (canvas coordinates), for the iris."""
-    character = getattr(scene, "character", None)
-    if character is None:
-        return None
-    x, y = character.feet
+    x, y = scene.character.feet
     return x, y + 45
 
 
@@ -180,6 +165,6 @@ def travel_to(scene, destination):
     """Leave `scene` for the island `destination` through the sailing cutscene."""
     from game.screens.sailing import SailingScene
 
-    origin = getattr(scene.state, "island", "home")
+    origin = scene.state.island
     scene.window.show_view(SailingScene(scene.state, origin, destination, snapshot(scene),
                                         focus(scene)))

@@ -42,6 +42,7 @@ class DirectionalCharacter(arcade.Sprite):
         self.step = 0             # which drawing of the current pose is showing
         self.dust = ParticleField(max_count=24)   # footstep dust behind the boots
         self._dust_timer = 0.0
+        self._footstep_wait = 0.0
         super().__init__(self.current.texture(0), center_x=x, center_y=y)
         self.base_x, self.base_y = x, y
         self.bob_phase = random.uniform(0, math.tau)
@@ -111,15 +112,14 @@ class DirectionalCharacter(arcade.Sprite):
         """Stand him with his boots on (x, y) rather than his middle."""
         self.base_x = x - self.current.boot_offset
         self.base_y = y + self.current.foot_drop
-        if hasattr(self, 'dust'):
-            self.dust.clear()       # a teleport leaves no trail behind
+        self.dust.clear()           # a teleport leaves no trail behind
 
     # -- moving ---------------------------------------------------------------
     def walk(self, dx, dy, dt, can_stand=None):
         """Move along an input vector, turning to face where he is going.
         `can_stand(x, y)` says whether his boots may land on a spot.
         Returns True if he actually moved this frame."""
-        self._footstep_wait = max(0.0, getattr(self, '_footstep_wait', 0.0) - dt)
+        self._footstep_wait = max(0.0, self._footstep_wait - dt)
         self.is_walking = not (dx == 0 and dy == 0)
         if not self.is_walking:
             self._footstep_wait = 0.0

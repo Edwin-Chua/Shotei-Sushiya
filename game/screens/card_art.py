@@ -24,7 +24,7 @@ TILTED = (335, 488, 25, 48, 0.34)     # About developer cards
 UPRIGHT = (460, 600, 0, 0, 0.5)       # character select cards
 
 # Kept for the About page, which positions its tilted cards with these.
-CARD_W, CARD_H, SLANT_TOP, SLANT_BOTTOM, _ = TILTED
+_, _, SLANT_TOP, SLANT_BOTTOM, _ = TILTED
 SS = 2                          # supersampling
 PAD = 24                        # room for blurs at the image edge
 HALO_MARGIN = 48

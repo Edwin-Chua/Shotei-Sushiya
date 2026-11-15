@@ -11,9 +11,7 @@ import os
 # =============================================
 ROOT_DIR = Path(__file__).resolve().parents[2]
 
-# Auto-detect 'assets' or legacy 'asset' directory (per project_structure.md)
-_possible_assets = ROOT_DIR / "assets"
-ASSETS_DIR = _possible_assets if _possible_assets.exists() else (ROOT_DIR / "asset")
+ASSETS_DIR = ROOT_DIR / "assets"
 
 AUDIO_DIR = ASSETS_DIR / "audio"
 FONTS_DIR = ASSETS_DIR / "fonts"

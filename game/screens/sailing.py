@@ -25,7 +25,6 @@ from game.app.constants import ARCHIPELAGO_MAP, ASSETS_DIR, CHARACTERS_DIR, SCRE
 from game.app.travel import ISLANDS, build_scene, focus, warm_up
 from game.shared.audio import create_boat_sail_sound, stop_music
 from game.shared.iris import draw_iris, ease, full_radius
-from game.shared.journal.documents import MAP_ISLANDS
 from game.shared.widgets import panel
 
 # Where each island's dock is on the map image, as fractions (y up), and a
@@ -150,12 +149,8 @@ class SailingScene(arcade.View):
     def _arrive(self):
         self.done = True
         self.sound.stop()
-        scene = self.destination_scene or build_scene(self.destination, self.state)
-        self.state.island = self.destination
-        self.window.show_view(scene)
-        centre = focus(scene) or (SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
-        if hasattr(self.window, "iris_open"):
-            self.window.iris_open(*centre, IRIS_OPEN)
+        self.window.show_view(self.destination_scene)
+        self.window.iris_open(*focus(self.destination_scene), IRIS_OPEN)
 
     def _skip(self):
         self.t = max(self.t, SNAPSHOT_FADE + MAP_FADE + SAIL + SETTLE)

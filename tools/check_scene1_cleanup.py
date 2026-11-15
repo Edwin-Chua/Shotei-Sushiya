@@ -10,7 +10,6 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import arcade
 from game.locations.farm.backdrop import FarmBackdrop
 from game.locations.restaurant.backdrop import RestaurantBackdrop
 from game.app.session import GameState

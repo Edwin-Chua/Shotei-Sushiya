@@ -32,8 +32,10 @@ from game.shared.iris import draw_iris, ease, full_radius
 from game.shared.widgets import panel
 
 # Where each island's dock is on the map image, as fractions (y up). The
-# boat starts and stops in the open water nearest to it.
-DOCKS = {"home": (0.555, 0.10), "farming": (0.875, 0.49), "fishing": (0.075, 0.69)}
+# boat starts and stops in the open water nearest to it. Momoshima's dock is
+# Captain Hook's jetty on its east side: every boat to or from the fishing
+# island ties up there, his or the postman's.
+DOCKS = {"home": (0.555, 0.10), "farming": (0.875, 0.49), "fishing": (0.36, 0.60)}
 
 # -- finding a route through the water ------------------------------------------
 SEA_CELL = 5            # map pixels per pathfinding cell (the map is 1120x550)

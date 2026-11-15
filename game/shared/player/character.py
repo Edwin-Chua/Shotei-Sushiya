@@ -105,7 +105,14 @@ class DirectionalCharacter(arcade.Sprite):
             self._refresh()
 
     def jump(self):
+        """A hop, to the sound of one - unless he is already in the air or
+        holding a pose, which hold() would ignore it for, and which is no
+        hop to hear."""
+        if self.held:
+            return
         self.hold("jump", self.HOP_TIME)
+        from game.shared.audio import get_hop_sound
+        get_hop_sound().play()
 
     def carry_rod(self, out):
         """Put the rod in his hands, or stow it. Returns what changed to,

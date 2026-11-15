@@ -9,8 +9,10 @@ gangplank into his boat, moored below the jetty (Boarding). Then the sailing
 cutscene (game/screens/sailing.py) takes the player there - in his boat
 rather than the postman's, with him at the tiller.
 
-Nothing shared is changed for it: the journal and the cutscene are each
-subclassed here, with only the boat swapped.
+Every boat ties up at that jetty, his or anyone's: it is Momoshima's dock on
+the sailing map (sailing.DOCKS["fishing"]), and a player arriving steps
+ashore at the head of its gangplank (LANDING). The journal and the
+cutscene are each subclassed here, with only the boat swapped.
 """
 
 import math
@@ -27,31 +29,20 @@ from game.shared.journal.hotkeys import SAIL, Journal
 from game.shared.player.character import DirectionalCharacter
 
 
-# His boat leaves from his own jetty on the island's east side, not the pier
-# on its west where the restaurant's boat ties up. Fractions of the map, y
-# up, like sailing.DOCKS: just off the end of the jetty, and a bend for each
-# island he sails to, chosen so the whole route stays on open water - between
-# the restaurant's island and the farm's to the farm, and down round the
-# restaurant's west side to its dock.
-JETTY_ON_MAP = (0.36, 0.60)
-CAPTAINS_BENDS = {"farming": (0.62, 0.47), "home": (0.31, 0.10)}
+# Where a player arriving by boat steps ashore: on the jetty at the head of
+# the gangplank, by the moored boat - Arcade coordinates, y up. The island
+# puts them down here unless told otherwise (FishIslandScene's spawn_at).
+LANDING = (1575, 288)
 
 
 class CaptainsBoat(SailingScene):
     """The sailing cutscene with Captain Hook's boat in the postman's place,
-    setting out from his jetty. His drawings face east, so they are mirrored
-    for a trip heading west; if the sheet will not give them, the
-    cutscene's own boat sails."""
+    setting out from his jetty (Momoshima's dock on the sailing map). His
+    drawings face east, so they are mirrored for a trip heading west; if the
+    sheet will not give them, the cutscene's own boat sails."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        bend = CAPTAINS_BENDS.get(self.destination)
-        start = self._point(JETTY_ON_MAP)
-        # Only where that leaves the boat heading the way the cutscene
-        # already turned its wake to face.
-        if (self.origin == "fishing" and bend is not None
-                and (self.end[0] >= start[0]) == self.heading_right):
-            self.start, self.bend = start, self._point(bend)
         boat = get_captain_boat(facing_right=self.heading_right)
         if boat:
             self.boat = boat

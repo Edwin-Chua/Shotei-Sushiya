@@ -53,11 +53,12 @@ from game.shared.dialogue.box import DialogueBox
 from game.shared.particles import ParticleField
 from game.shared.player.art import get_character_art
 from game.shared.player.character import DirectionalCharacter
+from game.shared.text import draw_location_title
 from game.shared.widgets.hints import draw_key_hints
 from game.shared.widgets.menu import draw_dithered_ground, draw_gradient_sky
 from game.locations.fishing.fish import FishArt
 from game.locations.fishing.net import get_net_frames
-from game.locations.fishing.shapes import draw_cloud, draw_scene_title, draw_sun
+from game.locations.fishing.shapes import ISLAND_TITLE, draw_cloud, draw_sun
 from game.locations.fishing.transitions import Fade
 
 
@@ -78,6 +79,58 @@ def cover_the_window(path, cached_as):
     where = os.path.join(GENERATED_DIR, cached_as)
     view.save(where)
     return arcade.load_texture(where)
+
+
+class _ScaledPose:
+    """A shared Pose seen at another scale: the same drawings, with every
+    measurement taken off them multiplied (as the kitchen does for its own
+    larger player, game/locations/kitchen/character.py)."""
+
+    __slots__ = ("_pose", "boot_offset", "foot_drop", "shadow_width", "rod_anchor")
+
+    def __init__(self, pose, scale):
+        self._pose = pose
+        self.boot_offset = pose.boot_offset * scale
+        self.foot_drop = pose.foot_drop * scale
+        self.shadow_width = pose.shadow_width * scale
+        self.rod_anchor = (pose.rod_anchor[0] * scale, pose.rod_anchor[1] * scale)
+
+    @property
+    def frames(self):
+        return self._pose.frames
+
+    def texture(self, step):
+        return self._pose.texture(step)
+
+
+class EncounterCharacter(DirectionalCharacter):
+    """The player as met in an encounter: the shared character drawn SCALE
+    times its size. The island's art is sized for walking a whole island;
+    on the near sandbar, close to the camera, it stood child-sized beside
+    the fish it was out to catch. A whole number, so every pixel of the art
+    stays square - draw its list with pixelated=True."""
+
+    SCALE = 2
+    IDLE_BOB = DirectionalCharacter.IDLE_BOB * SCALE
+
+    def __init__(self, art, x, y, facing="south"):
+        super().__init__(art, x, y, facing)
+        self.scale = self.SCALE
+
+    @property
+    def current(self):
+        pose = super().current
+        cache = self.__dict__.setdefault("_scaled_poses", {})
+        scaled = cache.get(pose)
+        if scaled is None:
+            scaled = cache[pose] = _ScaledPose(pose, self.SCALE)
+        return scaled
+
+    def draw_shadow(self):
+        """The shared shadow, as big again as the player."""
+        x, y = self.feet
+        arcade.draw_ellipse_filled(x, y + 3 * self.SCALE, self.current.shadow_width,
+                                   12 * self.SCALE, (30, 45, 55, 85))
 
 
 _CATCHING_BACKDROP = None
@@ -109,10 +162,11 @@ class CatchingScene(GameplayScene):
     # as the island's map, see game/locations/fishing/backdrop.py). The fish
     # is on the far one, up and to the right; the player on the near one,
     # down and to the left. The shared message box covers more of the near
-    # sandbar than the prototype's did (its frame tops out at y 317), so the
-    # player stands on its far rim, boots just clear of the box.
+    # sandbar than the prototype's did, so the player stands on its far rim,
+    # boots on the sand and just clear of the box - drawn twice the island's
+    # size (EncounterCharacter), as tall as the fish they are after is long.
     FISH_SPOT = (1508, 557)
-    MAN_SPOT = (498, 322)
+    MAN_SPOT = (498, 300)
 
     FADE_SECONDS = 0.45
     BOB_HEIGHT = 5.0      # how far the fish rides up and down on the spot
@@ -173,8 +227,8 @@ class CatchingScene(GameplayScene):
 
         # Facing away from the camera, rod up, the way the player's own
         # character is drawn in every game that stages a fight this way.
-        self.character = DirectionalCharacter(get_character_art(self.state.character),
-                                              0, 0, facing="north")
+        self.character = EncounterCharacter(get_character_art(self.state.character),
+                                            0, 0, facing="north")
         self.character.carry_rod(True)
         self.character.place_feet(*self.MAN_SPOT)
         self.character.update_animation(0.0)
@@ -355,10 +409,10 @@ class CatchingScene(GameplayScene):
             self.fish_list.draw()
             self._draw_net()
             self.character.draw_shadow()
-            self.characters.draw()
+            self.characters.draw(pixelated=True)
             self.particles.draw()
 
-            draw_scene_title(f"Day {self.state.day} - Catching")
+            draw_location_title(ISLAND_TITLE)
             draw_key_hints(self.FOOTER)
             if self.dialogue:
                 self.dialogue.draw()

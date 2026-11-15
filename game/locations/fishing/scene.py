@@ -33,8 +33,8 @@ What is here (ported from the fishing prototype, run.py):
     landing a mythical one puts another in the sea.
   - sea swells (game/locations/fishing/waves.py) over the backdrop's own
     animated surf, and splashes from the shared ParticleField.
-  - the day's catch: once TARGET_CATCH fish are landed, ENTER starts a new
-    day (state.day) on a freshly stocked island.
+  - every boat ties up at the jetty: the player lands at the head of its
+    gangplank (ferry.LANDING), and leaves from there in the captain's boat.
   - Captain Hook out on the jetty (game/locations/fishing/captain.py),
     turning to look at whoever comes up, and following the proposal's
     storyboard: hold E by him for his request for a Mythical Fish; landing
@@ -55,7 +55,10 @@ What is here (ported from the fishing prototype, run.py):
     (the backdrop's PLANKS) and of sand on the beach.
   - M and Tab/I open the map and the ingredient checklist, the shared
     journal popups (game/shared/journal/). The map is only to look at - the
-    way off the island is the captain's boat.
+    way off the island is the captain's boat. Every fish landed is logged by
+    kind in the inventory's fish_caught, which the checklist lists.
+  - the island's name across the top, as the farm shows its own, and the
+    rod's sound as it comes out.
 
   - the shared keycap hint bar along the bottom, and developer keys F1-F6
     (mask, a mythical fish nearby, colliders, the collider editor, effects,
@@ -83,8 +86,11 @@ from game.shared.audio import (
     encounter_music,
     get_click_sound,
     get_fishing_music,
+    get_hop_sound,
+    get_sea_ambience,
     get_footstep_sound,
     get_island_music,
+    get_rod_sound,
     get_sand_step_sound,
     get_wood_step_sound,
 )
@@ -97,6 +103,7 @@ from game.shared.player.character import DirectionalCharacter
 from game.shared.player.controls import JUMP, ROD
 from game.shared.widgets.collection import CollectionPopup
 from game.shared.widgets.hints import draw_key_hints
+from game.shared.text import draw_location_title
 from game.shared.widgets.menu import (
     draw_dithered_ground,
     draw_gradient_sky,
@@ -121,7 +128,14 @@ from game.locations.fishing.captain import (
     ticket_texture,
 )
 from game.locations.fishing.catching import CatchingScene
-from game.locations.fishing.ferry import ABOARD, GANGPLANK_FOOT, GANGPLANK_TOP, Boarding, IslandJournal
+from game.locations.fishing.ferry import (
+    ABOARD,
+    GANGPLANK_FOOT,
+    GANGPLANK_TOP,
+    LANDING,
+    Boarding,
+    IslandJournal,
+)
 from game.locations.fishing.fish import (
     MYTHICAL_CHANCE,
     FishArt,
@@ -130,9 +144,11 @@ from game.locations.fishing.fish import (
 )
 from game.locations.fishing.net import get_net_frames
 from game.locations.fishing.objective import ObjectiveCard
-from game.locations.fishing.shapes import draw_cloud, draw_scene_title, draw_sun
+from game.locations.fishing.shapes import ISLAND_TITLE, draw_cloud, draw_sun
+from game.locations.fishing.storage import BUTTON_GAP, MYTHICAL, FishStorage, crate_icon
 from game.locations.fishing.transitions import Fade, Iris
 from game.locations.fishing.waves import WaveCrests
+from game.locations.fishing.wind import get_wind
 
 
 class FishIslandScene(GameplayScene):
@@ -154,8 +170,7 @@ class FishIslandScene(GameplayScene):
     SUSHI_FISH = (("salmon", "salmon"), ("red_tuna", "red tuna"),
                   ("white_tuna", "white tuna"))
 
-    TARGET_CATCH = 1
-    SHOAL_SIZE = 8               # enough water for most of the ten species
+    SHOAL_SIZE = 16              # every species in the water at once, some twice
     # The kitchen slices a white tuna (game/locations/kitchen/stations/
     # counter.py), so one is always swimming somewhere: while none is in the
     # water, the next fish put in is one.
@@ -201,10 +216,6 @@ class FishIslandScene(GameplayScene):
     PAINTED_START = (150, 340)
     PAINTED_CAPTAIN_SPOT = (1700, 330)   # no jetty: the far end of the bank
 
-    # Space is the hop, so turning in for the night is on ENTER - the key
-    # that answers a message box, never wanted at the same moment as a jump.
-    NEXT_DAY_KEY = arcade.key.ENTER
-
     # Developer keys, F1 to F6. Where another location already gives a key a
     # job, it does the same job here: F1 mask, F3 colliders and F4 edit as on
     # the farm (and F1/F4 in the restaurant and kitchen), F5 effects as in
@@ -216,18 +227,22 @@ class FishIslandScene(GameplayScene):
     EFFECTS_KEY = arcade.key.F5     # wave crests, splashes and surf on and off
     OBJECT_KEY = arcade.key.F6      # names on the fish, the hook and the trade
 
-    def __init__(self, state: GameState = None):
+    def __init__(self, state: GameState = None, spawn_at=None):
+        """`spawn_at`: where to put the player down, if not where every boat
+        lands them - on the jetty, at the head of its gangplank (LANDING)."""
         super().__init__(state)
         self.particles = ParticleField()
         self.island = get_island_backdrop()
         self.music = get_fishing_music()
+        self.sea = get_sea_ambience()   # the waves washing in, under the music
 
         # The player starts empty-handed - the rod is something asked for,
-        # at the water or with the rod key - facing west, out along the pier.
+        # at the water or with the rod key - just off the boat, turned to the
+        # captain along the jetty.
         self.character = DirectionalCharacter(get_character_art(self.state.character),
-                                              0, 0, facing="west")
-        self.character.place_feet(*(self.island.START if self.island
-                                    else self.PAINTED_START))
+                                              0, 0, facing="east")
+        self.character.place_feet(*(spawn_at or (LANDING if self.island
+                                                 else self.PAINTED_START)))
         self.character.update_animation(0.0)
         # Boards underfoot on the pier and the jetty sound of wood, the
         # beach of sand.
@@ -259,6 +274,11 @@ class FishIslandScene(GameplayScene):
         # checklist on M and Tab/I, and the captain's chart
         # (game/locations/fishing/ferry.py).
         self.objective = ObjectiveCard()
+        # The fish storage under it (game/locations/fishing/storage.py): a
+        # button that opens the record of every fish landed, by kind.
+        self.storage = FishStorage(self.state, self.shoal,
+                                   top=self.objective.bottom - BUTTON_GAP,
+                                   icon=crate_icon(self.island) if self.island else None)
         self.journal = IslandJournal(self)
         self.boarding = None      # the walk down to his boat, once it is to sail
         # Wherever this was built from, the player is on Momoshima now: the
@@ -280,14 +300,16 @@ class FishIslandScene(GameplayScene):
         # Waves. The crests only need somewhere wet to surface, so they run
         # over the painted backdrop too; the foam rolling up the shore is the
         # island's own, since only it knows where the shore is.
-        self.waves = WaveCrests(self._random_sea_point)
+        self.waves = WaveCrests(self._random_sea_point, self._is_sea)
+        # And the wind in the palms and the grass (game/locations/fishing/
+        # wind.py), cut out of the island's own picture - so only over it.
+        self.wind = get_wind(self.island) if self.island else None
 
         self.hook_x, self.hook_y = self._sea_near(*self.character.feet)
         self.dialogue = None      # the question on screen, if there is one
         self.bite_in = 0.0        # seconds left of watching the float, 0 = not
         self.notice = ""          # a nudge, shown for a couple of seconds
         self.notice_timer = 0.0
-        self.caught_today = 0     # landed since this day began
 
         self.met = None           # the fish being taken off to meet, if any
         self.met_mythical = False # and whether that one is wearing a rainbow
@@ -429,24 +451,28 @@ class FishIslandScene(GameplayScene):
 
         The menus' track is stopped every time: the restaurant hands it over
         still running, and Settings and Guide leave it running behind them.
-        This island has a track of its own."""
+        This island has a track of its own, with the sea washing in under it."""
         arcade.set_background_color(arcade.color.SKY_BLUE)
         get_island_music().stop()
         self.music.start()
+        self.sea.start()
         get_click_sound().load()   # read now, so the first answer is prompt
-        get_wood_step_sound().load()   # and the first steps, on the pier
+        get_wood_step_sound().load()   # and the first steps, on the jetty
         get_sand_step_sound().load()   # and on the beach
+        get_rod_sound().load()         # and the rod coming out
+        get_hop_sound().load()         # and the first hop
         if self.arriving:
             self.arriving = False
             self.iris.open()
             self.fade.from_black()
 
     def on_hide_view(self):
-        """The track belongs to the island, so it stops on the way out
-        rather than following the player into an encounter, which has its
-        own. Held keys are dropped too, Shift with them: their releases will
-        arrive at whatever view is showing by then, not here."""
+        """The track and the sea belong to the island, so they stop on the
+        way out rather than following the player into an encounter, which
+        has its own. Held keys are dropped too, Shift with them: their
+        releases will arrive at whatever view is showing by then, not here."""
         self.music.stop()
+        self.sea.stop()
         self.controls.clear()
 
     def _aim(self, x, y):
@@ -507,7 +533,7 @@ class FishIslandScene(GameplayScene):
 
         The player does not turn to face the cast: which way they stand is
         the walk keys' business and nothing else's."""
-        self.character.carry_rod(True)
+        self._rod_out()
         self.hook_x, self.hook_y = x, y
         self.bite_in = random.uniform(*self.BITE_DELAY)
 
@@ -573,16 +599,21 @@ class FishIslandScene(GameplayScene):
         A landed fish goes into the shared inventory, where the kitchen will
         look for it: the rainbow ones as mythical_fish (Captain Hook's price),
         the rest through Inventory.add_fish(), as sushi_fish and - a salmon,
-        a red tuna or a white tuna - by kind as well."""
+        a red tuna or a white tuna - by kind as well. Either way it goes into
+        the fish storage's record (fish_caught) by kind, a mythical one under
+        MYTHICAL - kept there after it is traded, as a record of the catch."""
         was_mythical = self.met_mythical
         species = getattr(self.met, "name", None)   # for the checklist's fish
         self.met = None
         self.met_mythical = False
         back_to_the_captain = False
         if caught:
-            self.caught_today += 1
             if was_mythical:
-                self.state.inventory.mythical_fish += 1
+                inventory = self.state.inventory
+                inventory.mythical_fish += 1
+                if species:
+                    caught_as = MYTHICAL + species
+                    inventory.fish_caught[caught_as] = inventory.fish_caught.get(caught_as, 0) + 1
                 self._restock_mythical()
                 # Returning to the Captain: this is what he asked for.
                 back_to_the_captain = (self.state.captain_met
@@ -708,7 +739,7 @@ class FishIslandScene(GameplayScene):
         if missing:
             listed = (missing[0] if len(missing) == 1
                       else ", ".join(missing[:-1]) + " and " + missing[-1])
-            return f"Catch {listed} for the sushi."
+            return f"Catch {listed}."
         return "Ask Captain Hook to sail you to the farm."
 
     # How near the player has to come before he turns to look at them.
@@ -904,15 +935,10 @@ class FishIslandScene(GameplayScene):
 
     def _draw_hud(self):
         self.objective.draw()
-        draw_scene_title(f"Day {self.state.day} - Fishing")
-        # The day's count sits under the objective card.
-        draw_readable_text(f"Caught: {self.caught_today}/{self.TARGET_CATCH}",
-                           32, self.objective.bottom - 44, (255, 250, 230), font_size=22)
-        if self.caught_today >= self.TARGET_CATCH:
-            # Clear of the hanging sign above it and the card beside it.
-            draw_readable_text("That is the day's catch! Press ENTER for a new day",
-                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 175,
-                               arcade.color.YELLOW, font_size=24, anchor_x="center")
+        # The island's name across the top, as the farm shows its own.
+        draw_location_title(ISLAND_TITLE)
+        # The fish storage button under the card, and its record if open.
+        self.storage.draw(self.elapsed)
         if self.notice_timer > 0 and not self.dialogue:
             # Fading out over its last second, so it leaves rather than
             # blinking off mid-sentence.
@@ -927,8 +953,11 @@ class FishIslandScene(GameplayScene):
         # the same 1920x1080 coordinates the mouse arrives in.
         with self.window.canvas_camera.activate():
             if self.island:
-                # With the effects off (F5) the surf holds still.
-                self.island.draw(self.elapsed if self.effects_on else 0.0)
+                # With the effects off (F5) the surf holds still. The picture
+                # comes with the palms' crowns and the grass patched out of
+                # it; the wind puts them back, swaying, below.
+                self.island.draw(self.elapsed if self.effects_on else 0.0,
+                                 painting=self.wind.painting if self.wind else None)
             else:
                 draw_gradient_sky()
                 draw_sun()
@@ -937,14 +966,18 @@ class FishIslandScene(GameplayScene):
                 arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0,
                                                   self.PAINTED_WATER_TOP,
                                                   (60, 120, 170, 180))
-            if self.show_mask and self.mask_overlay:
-                self.mask_overlay.draw()
             # Crests on the surface, then the shoal underneath it - a fish
             # half hidden behind a swell is pretty, but it is also a fish you
             # cannot see to click on.
             if self.effects_on:
                 self.waves.draw()
             self.fish_list.draw()
+            # The palms and the grass in the wind, over any fish swimming
+            # under the leaves that hang out over the water.
+            if self.wind:
+                self.wind.draw(moving=self.effects_on)
+            if self.show_mask and self.mask_overlay:
+                self.mask_overlay.draw()
             self._draw_people()
             if self.met:
                 self._draw_mark()
@@ -1002,14 +1035,17 @@ class FishIslandScene(GameplayScene):
                 fish.texture = fish.art.facing(fish.heading)
 
     def on_update(self, dt):
-        # The music is under the scene, not under the player, so it runs
-        # through the pause too; nothing else moves while paused.
+        # The music and the sea are under the scene, not under the player, so
+        # they run through the pause too; nothing else moves while paused.
         self.music.keep_going(dt)
+        self.sea.keep_going(dt)
         if self.pause.active:
             return
         self.elapsed += dt
         self.controls.update(dt)
         self.waves.update(dt)
+        if self.wind:
+            self.wind.update(dt, moving=self.effects_on)
         self._swim(dt)
         if self.dialogue:
             self.dialogue.update(dt)
@@ -1019,15 +1055,16 @@ class FishIslandScene(GameplayScene):
 
         # The captain breathes, and hold E next to him to talk - but not
         # while anything else has the player's attention: a message box, an
-        # open map or checklist, a fish on the line, the ticket's banner, or
-        # the walk down to his boat (which turns him itself).
+        # open map, checklist or fish storage, a fish on the line, the
+        # ticket's banner, or the walk down to his boat (which turns him itself).
         self.captain.update(dt)
         if not self.boarding:
             self._turn_captain()
         self.popup.update(dt)
         near = (not self.dialogue and not self.met and not self.popup.active
                 and not self.editor.active and not self.journal.active
-                and not self.boarding and self.captain.in_range(*self.character.feet))
+                and not self.storage.open and not self.boarding
+                and self.captain.in_range(*self.character.feet))
         if self.captain_prompt.update(dt, near, self.controls.interact_seconds):
             self._talk_to_captain()
 
@@ -1047,6 +1084,7 @@ class FishIslandScene(GameplayScene):
                 # encounter's track starts on the first frame of the iris, so
                 # the catching scene opens into it rather than starting it.
                 self.music.stop()
+                self.sea.stop()
                 encounter_music(self.met_mythical).restart()
                 self.iris.close((self.character.center_x, self.character.center_y),
                                 self._go_meet)
@@ -1056,8 +1094,8 @@ class FishIslandScene(GameplayScene):
         # The sea, the shoal and the player all carry on behind a message
         # box - only the player's hands are taken away. A world that freezes
         # solid every time somebody speaks looks broken.
-        held_still = (self.dialogue or self.met or self.popup.active
-                      or self.editor.active or self.journal.active or self.boarding)
+        held_still = (self.dialogue or self.met or self.popup.active or self.editor.active
+                      or self.journal.active or self.storage.open or self.boarding)
         walk_x, walk_y = (0, 0) if held_still else self.controls.direction
         was_x, was_y = self.character.base_x, self.character.base_y
         if self.boarding:
@@ -1080,9 +1118,9 @@ class FishIslandScene(GameplayScene):
             if not self._is_sea(self.hook_x, self.hook_y):
                 self.hook_x, self.hook_y = self._sea_near(self.hook_x, self.hook_y)
 
-        # Nothing bites while the map or checklist is open: the float waits
-        # on the water for the player to come back to it.
-        if self.bite_in > 0 and not self.journal.active:
+        # Nothing bites while the map, checklist or fish storage is open: the
+        # float waits on the water for the player to come back to it.
+        if self.bite_in > 0 and not self.journal.active and not self.storage.open:
             self.bite_in -= dt
             if self.bite_in <= 0:
                 self._reel_in()
@@ -1100,6 +1138,11 @@ class FishIslandScene(GameplayScene):
             self.dialogue.on_mouse_motion(x, y)
             return
         if self.pause.on_mouse_motion(x, y, dx, dy):
+            return
+        # The fish storage's button lights up under the pointer; with its
+        # record open, the pointer is the record's and the hook stays put.
+        self.storage.on_mouse_motion(x, y)
+        if self.storage.open:
             return
         self._aim(x, y)
 
@@ -1135,6 +1178,12 @@ class FishIslandScene(GameplayScene):
             return
         if self.pause.on_mouse_press(x, y, button, modifiers):
             return
+        # The fish storage: its button opens the record of the catch, and
+        # with the record open any click puts it away again.
+        if self.storage.on_mouse_press(x, y):
+            self.controls.clear()
+            get_click_sound().play()
+            return
 
         # A fish the player can see and reach, taken off the end of the rod.
         # It has to actually be in hand: that is what the rod key is for. And
@@ -1167,8 +1216,16 @@ class FishIslandScene(GameplayScene):
         if self.editor.active:
             self.editor.on_mouse_release(x, y, button, modifiers)
 
+    def _rod_out(self):
+        """Take the rod out, to the sound of it coming out - unless it is
+        already in hand, which is no reason to play it again."""
+        if not self.character.rod_out:
+            get_rod_sound().play()
+            self.character.carry_rod(True)
+
     def _toggle_rod(self):
-        if self.character.carry_rod(not self.character.rod_out):
+        if not self.character.rod_out:
+            self._rod_out()
             # Out of hand the hook is not tracked, so it may be sat on the
             # sand where it was last walked, or out of the line's reach.
             # Flick it into the nearest water - which, away from the shore,
@@ -1178,6 +1235,7 @@ class FishIslandScene(GameplayScene):
             self._say("Rod out - click a fish to hook it." if self._at_the_shore()
                       else "Rod out - walk down to the shore to fish.")
         else:
+            self.character.carry_rod(False)
             self.bite_in = 0.0        # putting it away gives up on any cast
             self._say("Rod away.")
 
@@ -1193,6 +1251,10 @@ class FishIslandScene(GameplayScene):
                 # ESCAPE here backs out of the question (the box answers
                 # None), before it would ever open the pause overlay.
                 self.dialogue.on_key_press(key)
+            return
+        # An open fish storage takes every key: ESCAPE, ENTER or E put it
+        # away, before ESCAPE would ever pause.
+        if self.storage.on_key_press(key):
             return
         # M opens the map and Tab/I the checklist, and an open one takes
         # every key (ESCAPE closes it before it would pause) - but neither
@@ -1218,8 +1280,3 @@ class FishIslandScene(GameplayScene):
             self.character.jump()
         elif action == ROD:
             self._toggle_rod()
-        elif key == self.NEXT_DAY_KEY and self.caught_today >= self.TARGET_CATCH:
-            # The day's catch is in. Sleep on it and fish again tomorrow: a
-            # fresh island, a fresh shoal, and the day counter moved on.
-            self.state.day += 1
-            self.window.show_view(FishIslandScene(self.state))

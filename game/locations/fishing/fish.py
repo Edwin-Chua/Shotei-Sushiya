@@ -59,6 +59,10 @@ FISH_CATCH_SCALE = 2
 FISH_MIN_AREA = 24
 FISH_MIN_THICKNESS = 3
 FISH_CAPTION_BAND = 0.80
+# A fish fills a good part of its bounding box (0.42 and up on this sheet); a
+# bent line of the cell's ruled border, such as the corner left in the neon
+# tetras' cell, fills about a tenth of it. Anything under this is a rule.
+FISH_MIN_FILL = 0.25
 
 # Reading order across the sheet, for naming the cached cut-outs.
 FISH_SPECIES = ("stingray", "lionfish", "brown_grouper",
@@ -190,7 +194,9 @@ def _fish_cutout(sheet, opaque, col, row):
         thickness = min(blob_rows.max() - blob_rows.min(),
                         blob_cols.max() - blob_cols.min()) + 1
         caption = blob_rows.min() >= cell.shape[0] * FISH_CAPTION_BAND
-        if blob.sum() < FISH_MIN_AREA or thickness < FISH_MIN_THICKNESS or caption:
+        box_area = (blob_rows.max() - blob_rows.min() + 1) * (blob_cols.max() - blob_cols.min() + 1)
+        ruled = blob.sum() < FISH_MIN_FILL * box_area
+        if blob.sum() < FISH_MIN_AREA or thickness < FISH_MIN_THICKNESS or caption or ruled:
             continue
         keep |= blob
     if not keep.any():

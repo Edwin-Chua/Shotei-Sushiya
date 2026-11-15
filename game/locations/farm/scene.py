@@ -100,6 +100,7 @@ from game.locations.farm.backdrop import get_farm_backdrop
 from game.locations.farm.waterfall import FarmWaterfalls
 from game.locations.farm.butterflies import FarmButterflies
 from game.locations.farm.birds import DistantBirds
+from game.locations.farm.objective import FarmObjective
 from game.locations.farm.surf import FarmSurf
 from game.locations.farm.lighting import FarmSunRays
 from game.locations.farm.captain import make_captain, captain_line, SAIL_OPTION, STAY_OPTION
@@ -241,6 +242,8 @@ class FarmIslandScene(GameplayScene):
         self.waterfalls = FarmWaterfalls() if self.island else None
         self.farm_surf = FarmSurf(self.island) if self.island else None
         self.butterflies = FarmButterflies()
+        self.objective = FarmObjective()
+        self.objective.update(0, self.state)
         self.distant_birds = DistantBirds()
         self.sun_rays = FarmSunRays()
         # The falls, animated out of the map's own pixels rather than from new
@@ -968,6 +971,7 @@ class FarmIslandScene(GameplayScene):
         # is paused or the editor is open, so its dead-stream watchdog has to
         # keep being fed in those frames too.
         self.music.keep_going(dt)
+        self.objective.update(dt, self.state)
         if self.journal.active:
             self.journal.update(dt)
             self.character.walk(0, 0, dt)
@@ -1779,6 +1783,8 @@ class FarmIslandScene(GameplayScene):
                 # are left off rather than fighting it for the same strip.
                 self.editor.draw()
             else:
+                if not (self.pause.active or self.talking or self.tending or self.journal.active):
+                    self.objective.draw()
                 draw_location_title("Farming Island")
                 draw_key_hints(self.FOOTER)
             # Last, so the overlay sits over everything rather than under it.

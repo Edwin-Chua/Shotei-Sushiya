@@ -376,8 +376,8 @@ records its existing sushi_fish total alongside those counters.
 ### Farm waterfalls
 
 `game/locations/farm/waterfall.py` animates the two painted waterfalls in the
-northeast pond and outlet. Moving highlights follow traced centre lines;
-expanding foam rings and a capped shared ParticleField add impact spray.
+northeast pond and outlet. Sixteen-frame flowing textures follow traced, colour-masked waterfall shapes;
+broken foam arcs and a capped shared ParticleField add stronger impact spray.
 Source-image points use the backdrop's cover-crop transform. The scene draws
 the effect immediately over the map and freezes it with pause, journal,
 dialogue and collider editing. Map art and collision remain unchanged.
@@ -408,7 +408,7 @@ the farm simulation, including dialogue, journal and collider editing.
 without changing Scene 1. Five rays have different intensity multipliers
 (1.15, 0.70, 0.95, 0.55, 0.80) and independent slow brightness cycles.
 All five remain visible simultaneously, with gentle variation rather than fading away.
-Pale cream shafts have feathered edges, with a soft peach upper-left glow.
+Soft pale-yellow shafts have feathered edges, with a warm golden upper-left glow.
 The full-screen wash, dust and cloud dimmer are disabled; there are no
 drifting cloud shadows. Rays draw over the world and below UI,
 and pause with the farm simulation.
@@ -420,8 +420,8 @@ existing surf. `game/locations/farm/surf.py` seeds waves from bright painted
 foam beside border-connected ocean, so blue background tile lines do not
 produce diamond-shaped waves. Eighteen cached half-resolution frames animate
 broken, feathered foam shoreward over a 3.6-second cycle. Thirty-six subtle
-wavelets drift on open water. A second 24-frame masked layer adds scattered
-soft horizontal glints on a 5.5-second cycle. There are no continuous
+wavelets drift on open water. A second 48-frame masked layer adds scattered
+soft horizontal glints on a 6-second cycle. There are no continuous
 diagonal streaks or whole-ocean tint. The surface effect is restricted to ocean pixels. Rendering uses the existing canvas camera;
 collision masks stay unchanged and animation pauses with the farm.
 
@@ -463,3 +463,23 @@ after 6-12 seconds, then at random 14-28-second gaps. Each call lasts at
 most 2.5 seconds and respects the Sound slider. Calls stop during pause,
 dialogue, journal, brushing and when leaving the barn, so they do not
 overlap the cow-care completion moos.
+
+### Farm objectives
+
+`game/locations/farm/objective.py` selects the next gathering objective from
+actual stock, and reuses KitchenHud's existing sliding OBJECTIVE card without
+changing the kitchen. The farm guides vegetables, paddy harvesting/milling,
+eggs, cow brushing and the captain's return trip. Tasks can be completed in
+any order; collected ingredients skip their prompts. The barn instead guides
+talking to the keeper, brushing, collecting the pending beef and returning
+outside. The card sits at top-left and hides during modal activities, pause
+and editing, while the shared GameState remains the source of progress.
+
+Waterfall polish: bright downward-moving water textures are clipped to the
+painted waterfall shapes and water colours, preserving nearby rocks and
+foliage. The two falls use staggered 16-frame loops at 13 frames per second.
+White landing arcs and soft spray reinforce the flow, capped at 80 particles.
+
+Ocean water preserves the original painted background lines. Only
+transparent localized glints, small ripples and shoreline foam animate
+over the map; the water artwork is not blurred or warped.

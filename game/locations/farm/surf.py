@@ -18,7 +18,7 @@ def _shore_frames(path):
     image = FarmBackdrop._cover_crop(path).resize((960, 540), Image.Resampling.BILINEAR)
     pixels = np.asarray(image).astype(np.int16)
     r, g, b = pixels[..., 0], pixels[..., 1], pixels[..., 2]
-    water = (b > r + 20) & (g > r + 15) & (b > g - 25)
+    water = (b > r + 45) & (g > r + 35) & (b > g - 25)
     ocean = flood_from(water, border_seed(water.shape))
     # Only bright foam already painted beside actual ocean seeds the surf.
     # The dark blue tile lines cannot seed waves, so no diamonds appear.
@@ -49,23 +49,26 @@ def _ocean_frames(path):
     _, ocean, distance = _shore_frames(path)
     mask = Image.fromarray(((ocean & (distance > 4)) * 255).astype(np.uint8))
     keep = np.asarray(mask.resize((480, 270), Image.Resampling.NEAREST)) / 255
+    shore_fade = np.asarray(Image.fromarray(np.clip(distance / 16, 0, 1)).resize(
+        (480, 270), Image.Resampling.BILINEAR))
     yy, xx = np.indices(keep.shape, dtype=np.float32)
     rng = random.Random(82)
     patches = [(rng.uniform(0, 480), rng.uniform(0, 270),
                 rng.uniform(4, 9), rng.uniform(.6, 1.1), rng.random() * math.tau)
                for _ in range(70)]
     frames = []
-    for index in range(24):
-        phase = index / 24 * math.tau
-        # Isolated soft horizontal glints: no continuous stripes or full-water tint.
+    for index in range(48):
+        phase = index / 48 * math.tau
+        # Transparent glints preserve the original painted ocean lines.
         light = np.zeros(keep.shape, dtype=np.float32)
         for x, y, width, height, offset in patches:
             strength = max(0, math.sin(phase + offset)) ** 2
             drift = math.sin(phase + offset) * 1.5
-            light += np.exp(-((xx-x-drift)/width)**2 - ((yy-y)/height)**2) * 28 * strength
-        alpha = np.clip(light * keep, 0, 50).astype(np.uint8)
-        rgba = Image.new('RGBA', (480, 270), (198, 237, 234, 0))
-        rgba.putalpha(Image.fromarray(alpha))
+            light += np.exp(-((xx-x-drift)/width)**2 - ((yy-y)/height)**2) * 14 * strength
+        pixels = np.zeros((270, 480, 4), dtype=np.uint8)
+        pixels[..., :3] = (198, 237, 234)
+        pixels[..., 3] = np.clip(light * keep * shore_fade * 2, 0, 45).astype(np.uint8)
+        rgba = Image.fromarray(pixels)
         frames.append(arcade.Texture(rgba, hash=f'farm-ocean-shimmer-{index}'))
     return frames
 
@@ -100,7 +103,7 @@ class FarmSurf:
         self.elapsed += dt
         frame = int(self.elapsed / self.CYCLE_SECONDS * len(self.frames)) % len(self.frames)
         self.sprites[0].texture = self.frames[frame]
-        water_frame = int(self.elapsed / 5.5 * len(self.water_frames)) % len(self.water_frames)
+        water_frame = int(self.elapsed / 6 * len(self.water_frames)) % len(self.water_frames)
         self.water[0].texture = self.water_frames[water_frame]
 
     def draw(self):
@@ -112,6 +115,6 @@ class FarmSurf:
                 continue
             dx = math.sin(self.elapsed * .3 + phase) * 6
             yy = y + math.sin(self.elapsed * .45 + phase) * 3
-            width = 14 + (math.sin(phase) + 1) * 6
+            width = (14 + (math.sin(phase) + 1) * 6) * (.8 + swell * .2)
             arcade.draw_arc_outline(x + dx, yy, width, 4, (190, 228, 229, round(52 * swell)),
                                     195, 345, 1, num_segments=10)

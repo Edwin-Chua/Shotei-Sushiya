@@ -237,7 +237,7 @@ is open. Feeding is not part of this interaction.
 ### Farm waterfall animation
 
 The farm's upper pond waterfall and lower stream outlet have descending
-highlights, expanding foam rings and light mist. The highlights follow
-quadratic paths measured on the painting, converted to canvas coordinates
-with the same cover-crop scale. Mist uses the shared ParticleField with a
-48-particle cap. All motion is driven by dt and pauses with farm simulation.
+highlights, expanding foam rings and light mist. The bright flowing textures are clipped to traced waterfall shapes and
+water colours on the painting, converted with the same cover-crop scale.
+Sixteen-frame loops animate the downward flow. Broken landing arcs and mist
+use the shared ParticleField with an 80-particle cap. All motion is driven by dt and pauses with farm simulation.

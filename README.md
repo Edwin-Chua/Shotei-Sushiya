@@ -78,6 +78,14 @@ python -m dev.run_farm          # or: uv run python -m dev.run_farm
 | `F1` | Show the terrain mask (restaurant and farm, debugging) |
 | `F4` | Collider editor (restaurant and farm, development) |
 
+## Barn brushing
+
+At the farm, enter the barn and hold E near the Barn Keeper. Choose
+**Brush the cows**, then hold the mouse and move across each cow's coat.
+After brushing both cows and the hearts and moo celebration, the Barn Keeper
+thanks you. Dismiss his dialogue to collect one beef.
+Esc cancels the popup without a reward.
+
 ## Tests and checks
 
 ```powershell

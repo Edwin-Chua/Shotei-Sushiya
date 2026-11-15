@@ -20,7 +20,8 @@ TEXT = (240, 236, 224)
 DISH_ICONS = {"nigiri": "dish_nigiri", "gyudon": "dish_gyudon",
               "fried_rice": "dish_fried_rice"}
 PANTRY_ICONS = (("processed_rice", "icon_rice"), ("sushi_fish", "icon_fish"),
-                ("beef", "icon_beef"), ("eggs", "icon_egg"), ("vegetables", "icon_veg"))
+                ("beef", "icon_beef"), ("eggs", "icon_egg"),
+                ("carrot", "icon_carrot"), ("onion", "icon_onion"), ("corn", "icon_corn"))
 
 SLIDE_SECONDS = 0.3     # a new objective sliding in
 FLICK_SECONDS = 0.25    # a pantry count jumping when it changes
@@ -30,11 +31,12 @@ def _plate(left, bottom, right, top):
     ui.draw_rounded(left, bottom, right, top, 16, PLATE)
 
 
-def _icon(name, x, y, height, alpha=255):
+def _icon(name, x, y, height, alpha=255, max_width=None):
     texture = art.prop_texture(name, height)
+    scale = min(1, max_width / texture.width) if max_width else 1
     arcade.draw_texture_rect(
-        texture, arcade.LRBT(x - texture.width / 2, x + texture.width / 2,
-                             y - texture.height / 2, y + texture.height / 2),
+        texture, arcade.LRBT(x - texture.width * scale / 2, x + texture.width * scale / 2,
+                             y - texture.height * scale / 2, y + texture.height * scale / 2),
         alpha=alpha, pixelated=True)
 
 
@@ -131,7 +133,7 @@ class KitchenHud:
         _plate(left, bottom, left + 30 + len(PANTRY_ICONS) * 100, bottom + 64)
         for index, (field, icon_name) in enumerate(PANTRY_ICONS):
             x, y = left + 42 + index * 100, bottom + 32
-            _icon(icon_name, x, y, 44)
+            _icon(icon_name, x, y, 44, max_width=48)
             flick = self.flicks.get(field, 0.0) / FLICK_SECONDS
             draw_label(f"x{self.counts.get(field, 0)}", x + 30, y,
                        GOLD if flick > 0 else TEXT, int(18 * (1 + 0.35 * flick)),

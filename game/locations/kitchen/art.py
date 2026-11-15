@@ -65,6 +65,9 @@ KITCHEN_IMAGES = {
     "icon_beef": os.path.join(KITCHEN_ITEMS_DIR, "beef.png"),
     "icon_egg": os.path.join(str(ITEMS_DIR), "animal", "egg.png"),
     "icon_veg": os.path.join(str(ITEMS_DIR), "plant", "carrot.png"),
+    "icon_carrot": os.path.join(str(ITEMS_DIR), "plant", "carrot.png"),
+    "icon_onion": os.path.join(str(ITEMS_DIR), "plant", "onion.png"),
+    "icon_corn": os.path.join(str(ITEMS_DIR), "plant", "corn.png"),
 }
 
 # A missing picture is a plain black box with its name on it until the real

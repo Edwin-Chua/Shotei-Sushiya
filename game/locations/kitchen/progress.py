@@ -27,7 +27,9 @@ PANTRY_MINIMUMS = {
     "sushi_fish": 3,
     "beef": 1,
     "eggs": 2,
-    "vegetables": 3,
+    "carrot": 1,
+    "onion": 1,
+    "corn": 1,
 }
 # What each station uses up, and the dish it puts in the inventory. "slice"
 # is the counter's first step: it turns the fish into sashimi slices, which
@@ -36,7 +38,7 @@ USES = {
     "kama": {"processed_rice": 1},
     "slice": {"sushi_fish": 3},
     "stove_gyudon": {"beef": 1, "eggs": 1},
-    "stove_fried": {"eggs": 1, "vegetables": 3},
+    "stove_fried": {"eggs": 1, "carrot": 1, "onion": 1, "corn": 1},
 }
 MAKES = {"counter": "dish_nigiri_sushi", "stove_gyudon": "dish_gyudon",
          "stove_fried": "dish_fried_rice"}
@@ -136,6 +138,12 @@ class Pantry:
 
     def consume(self, station):
         """Use up a station's ingredients and add the dish it made."""
+        missing = {field: amount - getattr(self.inventory, field)
+                   for field, amount in USES.get(station, {}).items()
+                   if field in ("processed_rice", "carrot", "onion", "corn")
+                   and getattr(self.inventory, field) < amount}
+        if missing:
+            raise ValueError(f"Missing ingredients for {station}: {missing}")
         for field, amount in USES.get(station, {}).items():
             setattr(self.inventory, field, max(0, getattr(self.inventory, field) - amount))
         if station == "hangiri":

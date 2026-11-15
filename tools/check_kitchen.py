@@ -331,7 +331,7 @@ def check_phase_03(window):
     assert scene.progress.stage == "dusk" and scene.available_stations() == []
     assert "lanterns" in scene.progress.objective()
     inv = state.inventory
-    assert (inv.processed_rice, inv.sushi_fish, inv.beef, inv.eggs, inv.vegetables) == (0, 0, 0, 0, 0)
+    assert (inv.processed_rice, inv.sushi_fish, inv.beef, inv.eggs, inv.carrot, inv.onion, inv.corn) == (0, 0, 0, 0, 0, 0, 0)
     assert (inv.dish_nigiri_sushi, inv.dish_gyudon, inv.dish_fried_rice) == (1, 1, 1)
     assert all(scene.progress.dish_stars(dish) == 3 for dish in ("nigiri", "gyudon", "fried_rice"))
     save(scene, "03_hud_dusk.png")

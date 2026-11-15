@@ -104,8 +104,8 @@ class PantryTests(unittest.TestCase):
         for station in ("kama", "hangiri", "slice", "counter", "stove_gyudon", "stove_fried"):
             pantry.consume(station)
         inv = state.inventory
-        self.assertEqual((inv.processed_rice, inv.sushi_fish, inv.beef, inv.eggs, inv.vegetables),
-                         (0, 0, 0, 0, 0))
+        self.assertEqual((inv.processed_rice, inv.sushi_fish, inv.beef, inv.eggs, inv.carrot, inv.onion, inv.corn),
+                         (0, 0, 0, 0, 0, 0, 0))
         self.assertTrue(inv.hangiri_cooled_rice)
         self.assertEqual((inv.dish_nigiri_sushi, inv.dish_gyudon, inv.dish_fried_rice), (1, 1, 1))
         pantry.reset_for_replay()

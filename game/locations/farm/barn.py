@@ -50,6 +50,7 @@ from game.shared.widgets.hints import draw_key_hints
 
 from game.locations.farm.animals import WanderingAnimal, action_set
 from game.locations.farm.barn_character import BarnCharacter
+from game.locations.farm.cow_care import CowCarePopup
 from game.locations.farm.barn_keeper import (
     ACCEPT_OPTION, BEEF_LABEL, DECLINE_OPTION, OFFER, REPEAT, SPEAKER,
     TALK_RADIUS, THANKS, VOICE, beef_texture, get_barn_keeper_texture,
@@ -81,6 +82,21 @@ BARN_INTERIOR_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR),
 # the copy of the same fence already painted into the room.
 LEFT_FENCE_OVERLAY = os.path.join(str(BACKGROUNDS_DIR), "barn_fence_left.png")
 RIGHT_FENCE_OVERLAY = os.path.join(str(BACKGROUNDS_DIR), "barn_fence_right.png")
+
+
+class BarnCow(WanderingAnimal):
+    """Anchor the padded cow frames by their visible hooves."""
+
+    @property
+    def _centre_y(self):
+        texture = self.clip.texture if self.clip else None
+        padding = 0
+        if texture is not None:
+            image = texture.image
+            bounds = image.getbbox()
+            if bounds:
+                padding = image.height - bounds[3]
+        return self.y + self.drawn_height / 2 - padding * self.scale
 
 
 class BarnInteriorScene(GameplayScene):
@@ -230,35 +246,13 @@ class BarnInteriorScene(GameplayScene):
     # past the fence's own top rail the way 165 did in the same composite.
     COW_HEIGHT = 150
 
-    # How much of each stall's own vertical extent a cow may wander, now that
-    # LEFT_FENCE_OVERLAY/RIGHT_FENCE_OVERLAY (see that pair's own comment
-    # above) are drawn over the cow on every frame: standing anywhere near
-    # the rail no longer reads as standing IN FRONT of it, because the rail's
-    # own pixels are now painted back on top. That is what used to force the
-    # cow's own area down into a narrow band at the stall's bottom
-    # (COW_HAY_SPAN, 90px tall, replaced here) - a tight confinement working
-    # around a visual conflict the overlay now handles directly, rather than
-    # a rule about where a cow sensibly stands in a pen.
-    #
-    # COW_AREA_TOP_MARGIN insets the area's own top off the stall's own top
-    # (LEFT_STALL/RIGHT_STALL's shared top edge, the back wall behind the
-    # rail) by a little, so a cow standing at the very top of its wander area
-    # still reads as inside the pen rather than with its feet on the back
-    # wall's own base. LEFT_STALL/RIGHT_STALL themselves are left untouched -
-    # they still need to cover the whole fenced pen for the player's own
-    # collision exclusion - so the wander area is still built from them
-    # below, strictly inside their own bounds, never past the fence line.
-    COW_AREA_TOP_MARGIN = 15
-
-    # How far above each stall's own bottom edge (the hay/floor edge nearest
-    # the open aisle - LEFT_STALL/RIGHT_STALL's shared bottom) a cow starts.
-    # The stall's own bottom edge is the fence line itself, so this cannot be
-    # pushed any lower without starting a cow outside its own pen - this
-    # instead moves the START POINT down from the old hay band's own middle
-    # (which sat 45px up) to just clear of the floor edge, so a cow spends
-    # most of a fresh run deep in the stall rather than already most of the
-    # way up toward the rail.
-    COW_START_Y_OFFSET = 20
+    # Feet stay over the hay bedding, below the rear rail. Inset by
+    # half the rendered frame width so the entire cow clears the side wall
+    # and the aisle gate, including mirrored walking/grazing frames.
+    COW_SIDE_CLEARANCE = 18
+    COW_BEDDING_BOTTOM = 445
+    COW_BEDDING_TOP = 475
+    COW_START_Y = 460
 
     # Canvas pixels a second - slower than either chicken (CHICKEN_SPEED=26,
     # ROOSTER_SPEED=32): a cow pacing a small pen reads as shifting its
@@ -350,7 +344,7 @@ class BarnInteriorScene(GameplayScene):
         self.barn_keeper = NPC(*self.BARN_KEEPER_AT, name=SPEAKER, voice=VOICE,
                                lines=(), texture=get_barn_keeper_texture(),
                                interact_radius=TALK_RADIUS)
-        self.cattle_prompt = HoldPrompt(label="Hold E to see the Barn Keeper")
+        self.cattle_prompt = HoldPrompt(label="Hold E to talk to the Barn Keeper")
 
         # Two cows, one per stall - the same WanderingAnimal state machine
         # the farm's own hens and rooster already use (game/locations/farm/animals.py),
@@ -371,15 +365,14 @@ class BarnInteriorScene(GameplayScene):
                       "<action>/<action>_<facing>_<n>.png")
                 continue
             left, bottom, right, top = stall
-            # The cow's own wander area, strictly inside the stall's own
-            # fenced bounds (see COW_AREA_TOP_MARGIN's own comment above) -
-            # never past LEFT_STALL/RIGHT_STALL's own left/right/bottom/top,
-            # which still mark the fence line itself for the player's own
-            # collision exclusion.
-            wander_area = (left, bottom, right, top - self.COW_AREA_TOP_MARGIN)
+            frame_w, frame_h = frames.frame_size()
+            half_width = frame_w * self.COW_HEIGHT / frame_h / 2
+            inset = half_width + self.COW_SIDE_CLEARANCE
+            wander_area = (left + inset, self.COW_BEDDING_BOTTOM,
+                           right - inset, self.COW_BEDDING_TOP)
             start_x = (left + right) / 2
-            start_y = bottom + self.COW_START_Y_OFFSET
-            self.cows.append(WanderingAnimal(
+            start_y = self.COW_START_Y
+            self.cows.append(BarnCow(
                 frames, start_x, start_y, self.COW_HEIGHT, wander_area,
                 can_stand=None, speed=self.COW_SPEED, name=name))
         self.collection_popup = CollectionPopup()
@@ -387,6 +380,8 @@ class BarnInteriorScene(GameplayScene):
         # convention farm/scene.py's own self.dialogue/talking uses, newly needed
         # here because this scene has never had a conversation before.
         self.dialogue = None
+        self.cow_care = None
+        self.beef_pending = False
 
     def on_show_view(self):
         arcade.set_background_color(self.FLOOR)
@@ -423,6 +418,9 @@ class BarnInteriorScene(GameplayScene):
         return self.dialogue is not None
 
     def _dismissed(self, _label):
+        if self.beef_pending:
+            self._collect_beef(_label)
+            return
         self.dialogue = None
 
     def _talk_to_barn_keeper(self):
@@ -440,21 +438,29 @@ class BarnInteriorScene(GameplayScene):
                                     speaker=SPEAKER, voice=get_voice(VOICE))
 
     def _barn_keeper_chosen(self, label):
-        """on_choose for the offer. Accepting pays out immediately - there is
-        no cattle minigame to play first, see barn_keeper.py's own docstring -
-        and opens the thank-you line while the beef banner plays alongside it
-        (on_update's talking branch keeps the banner animating, see below, so
-        the two are not staged one after the other). Declining (or backing out
-        with escape/right-click, label is None) leaves cattle_cared False so
-        the offer can be made again."""
-        if label == ACCEPT_OPTION:
+        """Accepting opens the interactive cow-care popup."""
+        self.dialogue = None
+        self.controls.clear()
+        if label == ACCEPT_OPTION and not self.state.cattle_cared:
+            self.cow_care = CowCarePopup(self.cows, self._care_finished)
+
+    def _care_finished(self, completed):
+        self.cow_care = None
+        self.controls.clear()
+        if completed and not self.state.cattle_cared and not self.beef_pending:
+            self.beef_pending = True
+            self.dialogue = DialogueBox(THANKS, (), self._collect_beef,
+                                        speaker=SPEAKER, voice=get_voice(VOICE))
+
+    def _collect_beef(self, _label):
+        """Hand over the reward after the keeper's thanks are dismissed."""
+        self.dialogue = None
+        self.controls.clear()
+        if self.beef_pending and not self.state.cattle_cared:
+            self.beef_pending = False
             self.state.cattle_cared = True
             self.state.inventory.beef += 1
             self.collection_popup.show(beef_texture(), BEEF_LABEL)
-            self.dialogue = DialogueBox(THANKS, (), self._dismissed,
-                                        speaker=SPEAKER, voice=get_voice(VOICE))
-            return
-        self.dialogue = None
 
     # -- the room's own camera -------------------------------------------------
     def _update_barn_camera(self):
@@ -498,6 +504,9 @@ class BarnInteriorScene(GameplayScene):
 
     # -- input ----------------------------------------------------------------
     def on_key_press(self, key, modifiers):
+        if self.cow_care:
+            self.cow_care.on_key_press(key)
+            return
         if self.talking:
             if self.dialogue.options:
                 if key == arcade.key.E:
@@ -525,6 +534,9 @@ class BarnInteriorScene(GameplayScene):
 
 
     def on_mouse_motion(self, x, y, dx, dy):
+        if self.cow_care:
+            self.cow_care.on_mouse_motion(x, y)
+            return
         if self.journal.on_mouse_motion(x, y):
             return
         if self.talking:
@@ -533,6 +545,9 @@ class BarnInteriorScene(GameplayScene):
         self.pause.on_mouse_motion(x, y, dx, dy)
 
     def on_mouse_press(self, x, y, button, modifiers):
+        if self.cow_care:
+            self.cow_care.on_mouse_press(x, y, button)
+            return
         if self.journal.on_mouse_press(x, y, button):
             return
         if self.talking and self.dialogue.options:
@@ -549,9 +564,24 @@ class BarnInteriorScene(GameplayScene):
             return
         self.pause.on_mouse_press(x, y, button, modifiers)
 
+    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        if self.cow_care:
+            self.cow_care.on_mouse_drag(x, y)
+
+    def on_mouse_release(self, x, y, button, modifiers):
+        if self.cow_care:
+            self.cow_care.on_mouse_release(x, y, button)
+
+    def on_hide_view(self):
+        if self.cow_care:
+            self.cow_care.stop_brushing()
+
     # -- the frame ------------------------------------------------------------
     def on_update(self, dt):
         self.music.keep_going(dt)
+        if self.cow_care:
+            self.cow_care.update(dt)
+            return
         if self.journal.active:
             self.journal.update(dt)
             self.character.walk(0, 0, dt)
@@ -621,7 +651,9 @@ class BarnInteriorScene(GameplayScene):
                 self.prompt.draw(SCREEN_WIDTH / 2, self.EXIT_ZONE[3] + 30)
                 if not self.talking:
                     screen_point = self.barn_camera.project(self.barn_keeper.label_point)
-                    self.cattle_prompt.draw(screen_point.x, screen_point.y)
+                    canvas_point = self.window.canvas_camera.unproject(
+                        (screen_point.x, screen_point.y))
+                    self.cattle_prompt.draw(canvas_point.x, canvas_point.y)
             draw_location_title("Barn")
             draw_key_hints(self.FOOTER)
             self.journal.draw()
@@ -629,3 +661,5 @@ class BarnInteriorScene(GameplayScene):
                 self.dialogue.draw()
             self.collection_popup.draw()
             self.pause.draw()
+            if self.cow_care:
+                self.cow_care.draw()

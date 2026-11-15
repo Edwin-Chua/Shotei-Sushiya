@@ -465,7 +465,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 - New, already listed for other stations: `vinegar_bottle`, `bowl_rice`.
 - Nice to have: `wok`. The burner flames use the same code-simulated pixel fire as the kama.
 
-**Inventory:** `eggs −1`, `vegetables −3`, one plain-rice portion, `dish_fried_rice += 1`.
+**Inventory:** `eggs −1`, `carrot -1, onion -1, corn -1`, one plain-rice portion, `dish_fried_rice += 1`.
 
 ### 7.7 Common panel behaviour
 
@@ -569,7 +569,9 @@ When the scene starts (and on Play again), the kitchen tops up the **real** `Gam
 | `sushi_fish` | 3 |
 | `beef` | 1 |
 | `eggs` | 2 |
-| `vegetables` | 3 |
+| `carrot` | 1 |
+| `onion` | 1 |
+| `corn` | 1 |
 
 The top-up prints one console line listing what it added. If anything was added during a normal playthrough, Mum explains it in the intro: "We brought a few extra ingredients from home, just in case!" The developer launcher seeds these values itself, so it never triggers the line.
 
@@ -588,7 +590,7 @@ After the hangiri visit the HUD shows `Sushi rice ✓ · Plain rice ●●`:
 | Slice complete | `sushi_fish −3`, `sashimi_slices = 3` |
 | Mould complete | `sashimi_slices = 0`, `dish_nigiri_sushi += 1` |
 | Gyudon complete | `beef −1`, `eggs −1`, `dish_gyudon += 1` |
-| Fried rice complete | `eggs −1`, `vegetables −3`, `dish_fried_rice += 1` |
+| Fried rice complete | `eggs −1`, `carrot -1, onion -1, corn -1`, `dish_fried_rice += 1` |
 | Play again | `dish_* = 0`, `hangiri_cooled_rice = False`, `sashimi_slices = 0`, then top-up |
 
 ### 9.4 GameState fields used

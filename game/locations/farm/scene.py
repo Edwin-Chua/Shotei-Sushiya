@@ -41,9 +41,9 @@ What is here:
     spawn_at, rather than back at his original spawn point.
   - the Barn Keeper, inside the barn (game/locations/farm/barn_keeper.py,
     built as a game/shared/world/npc.py NPC the same way Captain Hook is):
-    hold E near him to be offered a feed-and-brush trade for the cattle the
-    first time, which pays out one state.inventory.beef immediately on
-    accepting; revisiting him afterwards gets a short one-line
+    hold E near him and choose Brush the cows to open the care popup.
+    Brush both cows to completion to receive one state.inventory.beef;
+    cancelling gives no reward. Returning after completion gets a short
     acknowledgement instead of the offer again.
   - collecting eggs: walk up to a hen and hold E to add one to
     state.inventory.eggs and play the "Egg Collected!" banner
@@ -77,10 +77,9 @@ What is deliberately NOT here yet:
   - canopy art for the other trees. One test tree is wired up
     (tree_overlay.png); the rest are collision-only until their art exists.
     Attaching it is an F4 job, not a code change - select the tree, press O.
-  - minigames for the stations (plot, rice mill, coop, barn) - the rice
-    mill's direct grind interaction and the barn's cattle-care exchange
-    with the Barn Keeper (below) are both done, but neither is a minigame,
-    and nothing here is one yet.
+  - additional minigames for the plot, rice mill and coop. The rice mill
+    currently processes paddy directly; the barn has its own interactive
+    brushing minigame in cow_care.py.
   - collision on the rocks and crates. Draw them in with F4.
 
 Launched directly by run_farm.py, and constructed with the shared GameState
@@ -885,9 +884,7 @@ class FarmIslandScene(GameplayScene):
         crop = tile.harvest()
         if crop is None:
             return
-        current = getattr(self.state.inventory, crop.inventory_field)
-        setattr(self.state.inventory, crop.inventory_field, current + 1)
-        self.state.inventory.add_crop(crop.key)    # by kind, for the checklist
+        self.state.inventory.add_crop(crop.key)
         self.collection_popup.show(harvested_texture(crop.key), crop.label)
 
     def _toggle_mask(self):

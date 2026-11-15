@@ -2,15 +2,9 @@
 [Member 3] The Barn Keeper, who stands inside the barn's interior
 (game/locations/farm/barn.py's BarnInteriorScene).
 
-Everything that is his: the art, cut out of its sheet; his lines; and the
-one-shot trade this quest is - the first time the player holds E near him
-he offers to feed and brush the cattle for some fresh beef, and accepting
-grants it immediately. There is no cattle minigame and no cattle character
-art yet (see farm/scene.py's "NOT here yet" note on minigames for the
-stations), so this is deliberately a single exchange rather than a chore to
-perform - the storyboard's beat, without the animation to go with it.
-Revisiting him afterwards gets a short acknowledgement instead of the offer
-again.
+His artwork and dialogue live here. Accepting opens the cow-care popup;
+brushing both cows earns the one-shot beef reward. Cancelling leaves the quest available;
+returning after completion gets an acknowledgement.
 
 Where he stands, his footprint, his interaction radius and his idle
 breathing are not his: `BarnInteriorScene` builds him as a
@@ -39,11 +33,11 @@ VOICE = "barn_keeper"      # the pitch in game/shared/dialogue/voice.py -
                             # named for.
 
 # -- what he says ---------------------------------------------------------
-OFFER = ("The cattle could do with a feed and a brushing. Lend a hand, and "
+OFFER = ("The cattle could do with a good brushing. Lend a hand, and "
          "I'll see you right with some fresh beef for it.")
-ACCEPT_OPTION, DECLINE_OPTION = "Feed and brush", "Not now"
-THANKS = "That's a kindness he won't forget. Take this beef with my thanks."
-REPEAT = "The cattle are fed and brushed for now. Thank you for your help earlier."
+ACCEPT_OPTION, DECLINE_OPTION = "Brush the cows", "Not now"
+THANKS = "Look at those happy cows! Thank you for brushing them so gently. Here, take this fresh beef with my thanks."
+REPEAT = "The cattle are brushed and happy now. Thank you for your help earlier."
 
 BEEF_LABEL = "Beef"        # the banner adds "Collected!" itself
 

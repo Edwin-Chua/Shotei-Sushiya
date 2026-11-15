@@ -91,10 +91,7 @@ def kama_textures():
     rim."""
     if "kama_body" not in _textures:
         for key, name in (("kama_body", "kama_open"), ("kama_lid", "kama_lid")):
-            if art.exists(name):
-                image = Image.open(art.path(name)).convert("RGBA")
-            else:
-                image = art.stand_in_image(name, KamaPot.CANVAS)
+            image = Image.open(art.path(name)).convert("RGBA")
             size = (round(image.width * KamaPot.SCALE), round(image.height * KamaPot.SCALE))
             _textures[key] = arcade.Texture(image.resize(size, Image.NEAREST),
                                             hash=f"kitchen-kama-{key}")

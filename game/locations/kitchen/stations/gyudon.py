@@ -86,12 +86,6 @@ TOP_SHARE = 0.5                     # the side facing up browns this much as fas
 CLEAR_WHITE = (150, 185, 255)       # raw egg white: clear and bluish
 WARNING = (255, 140, 110)
 
-# The size of the black box shown while a picture is still missing.
-STAND_IN_SIZES = {"frying_pan_empty": (480, 360), "beef_slice_raw": (104, 64),
-                  "beef_plate": (226, 170), "sauce_jug": (110, 120),
-                  "eggshell_halves": (56, 56), "bowl_empty": (172, 150),
-                  "bowl_rice": (172, 150)}
-
 # The egg drawn in code, in chunky pixels.
 EGG_PIXEL = 4
 EGG_EDGE = (238, 222, 186, 255)     # a faintly golden fried edge
@@ -150,21 +144,15 @@ def pop_scale(t):
 # Pictures
 # ==========================================================================
 def picture(name, height=None, width=None):
-    """A prop scaled to `height` px tall (or `width` px wide), or a black box
-    while the picture is missing."""
+    """A prop scaled to `height` px tall (or `width` px wide)."""
     key = (name, height, width)
     if key not in _textures:
-        if art.exists(name):
-            image = art.trimmed_image(name)
-            if width is not None:
-                size = (width, max(1, round(image.height * width / image.width)))
-            else:
-                size = (max(1, round(image.width * height / image.height)), height)
-            image = image.resize(size, Image.NEAREST)
+        image = art.trimmed_image(name)
+        if width is not None:
+            size = (width, max(1, round(image.height * width / image.width)))
         else:
-            art._report_missing(name)
-            side = height or width
-            image = art.stand_in_image(name, STAND_IN_SIZES.get(name, (side, side)))
+            size = (max(1, round(image.width * height / image.height)), height)
+        image = image.resize(size, Image.NEAREST)
         _textures[key] = arcade.Texture(image, hash=f"kitchen-gyudon-{name}-{height}-{width}")
     return _textures[key]
 
@@ -181,19 +169,15 @@ def shell_textures():
     """The two halves of the cracked shell, cut from the 2 x 1 sheet."""
     if "shells" not in _textures:
         name = "eggshell_halves"
-        if art.exists(name):
-            sheet = Image.open(art.path(name)).convert("RGBA")
-            half = sheet.width // 2
-            halves = []
-            for cell in (sheet.crop((0, 0, half, sheet.height)),
-                         sheet.crop((half, 0, half * 2, sheet.height))):
-                box = cell.getchannel("A").getbbox()
-                cell = cell.crop(box) if box else cell
-                width = max(1, round(cell.width * SHELL_HEIGHT / cell.height))
-                halves.append(cell.resize((width, SHELL_HEIGHT), Image.NEAREST))
-        else:
-            art._report_missing(name)
-            halves = [art.stand_in_image(name, STAND_IN_SIZES[name])] * 2
+        sheet = Image.open(art.path(name)).convert("RGBA")
+        half = sheet.width // 2
+        halves = []
+        for cell in (sheet.crop((0, 0, half, sheet.height)),
+                     sheet.crop((half, 0, half * 2, sheet.height))):
+            box = cell.getchannel("A").getbbox()
+            cell = cell.crop(box) if box else cell
+            width = max(1, round(cell.width * SHELL_HEIGHT / cell.height))
+            halves.append(cell.resize((width, SHELL_HEIGHT), Image.NEAREST))
         _textures["shells"] = [arcade.Texture(image, hash=f"kitchen-gyudon-shell-{index}")
                                for index, image in enumerate(halves)]
     return _textures["shells"]

@@ -88,8 +88,6 @@ LEAVE_SECONDS = 0.5     # the slices moving to their slot
 END_SECONDS = 0.4       # after the last slices land, before the stars
 
 WARNING = (255, 140, 110)
-# The size of the black box shown while a picture is still missing.
-STAND_IN_SIZES = {WHOLE: (520, 176), BLOCK: (360, 150), "knife": (150, 150), "geta": (300, 70)}
 
 _pictures = {}
 _textures = {}
@@ -115,10 +113,7 @@ def piece_image(fish, stage):
     if key not in _pictures:
         kind = FISH[fish]
         name = kind.whole if stage == WHOLE else kind.block
-        if art.exists(name):
-            image = art.trimmed_image(name)
-        else:
-            image = art.stand_in_image(name, STAND_IN_SIZES[stage])
+        image = art.trimmed_image(name)
         width = WIDTHS[stage]
         height = max(1, round(image.height * width / image.width))
         _pictures[key] = image.resize((width, height), Image.NEAREST)
@@ -183,8 +178,7 @@ def rice_ball_texture():
 def geta_image():
     """The geta board as a Pillow picture GETA_WIDTH px wide."""
     if "geta" not in _pictures:
-        image = (art.trimmed_image("sushi_geta") if art.exists("sushi_geta")
-                 else art.stand_in_image("sushi_geta", STAND_IN_SIZES["geta"]))
+        image = art.trimmed_image("sushi_geta")
         height = max(1, round(image.height * GETA_WIDTH / image.width))
         _pictures["geta"] = image.resize((GETA_WIDTH, height), Image.NEAREST)
     return _pictures["geta"]
@@ -209,8 +203,7 @@ def nigiri_platter():
     with Pillow, for the dish banner and the pass on the map."""
     if "platter" not in _textures:
         geta = geta_image()
-        sushi = [art.trimmed_image(f"{fish}_sushi") if art.exists(f"{fish}_sushi")
-                 else art.stand_in_image(fish, (90, 70)) for fish in FISH]
+        sushi = [art.trimmed_image(f"{fish}_sushi") for fish in FISH]
         sushi = [image.resize((max(1, round(image.width * SUSHI_HEIGHT / image.height)), SUSHI_HEIGHT),
                               Image.NEAREST) for image in sushi]
         rise = SUSHI_HEIGHT

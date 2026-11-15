@@ -10,12 +10,11 @@ importing this module is free.
 """
 
 import os
-import random
 
 import arcade
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
-from game.app.constants import ASSETS_DIR, BACKGROUNDS_DIR, CHARACTERS_DIR, ITEMS_DIR, PROJECT_DIR
+from game.app.constants import ASSETS_DIR, BACKGROUNDS_DIR, CHARACTERS_DIR, ITEMS_DIR
 
 KITCHEN_ITEMS_DIR = os.path.join(str(ITEMS_DIR), "kitchen")
 
@@ -96,21 +95,13 @@ KITCHEN_IMAGES = {
     "badges": os.path.join(KITCHEN_ITEMS_DIR, "ui", "badges.png"),
 }
 
-# A missing picture is a plain black box with its name on it until the real
-# one is delivered: nobody mistakes it for art.
-STAND_IN_FILL = (0, 0, 0, 255)
-STAND_IN_INK = (255, 236, 196, 255)
-
 _textures = {}
 _props = {}
-_reported = set()
+_backdrops = {}
 
 
 def path(name):
-    """The file a logical name points at.
-
-    An unknown name raises KeyError: a typo should fail loudly, not quietly
-    draw a stand-in."""
+    """The file a logical name points at."""
     return KITCHEN_IMAGES[name]
 
 
@@ -118,44 +109,15 @@ def exists(name):
     return os.path.isfile(path(name))
 
 
-def _report_missing(name):
-    """One line per missing file per run, not one per frame."""
-    if name not in _reported:
-        _reported.add(name)
-        print(f"{os.path.relpath(path(name), PROJECT_DIR)} not found - "
-              f"drawing a stand-in for '{name}'.")
-
-
-def stand_in_image(name, size=(96, 96)):
-    """A placeholder: a black box with the asset's name written on it, so a
-    missing file is obvious on screen rather than invisible."""
-    width, height = (max(1, round(side)) for side in size)
-    image = Image.new("RGBA", (width, height), STAND_IN_FILL)
-    draw = ImageDraw.Draw(image)
-    draw.rectangle((0, 0, width - 1, height - 1), outline=STAND_IN_INK, width=2)
-    draw.text((6, max(0, height // 2 - 6)), name[:14], fill=STAND_IN_INK,
-              font=ImageFont.load_default())
-    return image
-
-
 def texture(name):
-    """The named image as a texture, loaded once. A stand-in if it is
-    missing."""
+    """The named image as a texture, loaded once."""
     if name not in _textures:
-        if exists(name):
-            _textures[name] = arcade.load_texture(path(name))
-        else:
-            _report_missing(name)
-            _textures[name] = arcade.Texture(stand_in_image(name),
-                                             hash=f"kitchen-stand-in-{name}")
+        _textures[name] = arcade.load_texture(path(name))
     return _textures[name]
 
 
 def trimmed_image(name):
-    """The named image as RGBA with its transparent margins cut away.
-
-    Several sources are mostly empty canvas; beef.png, for one, is
-    1536x1024."""
+    """The named image as RGBA with its transparent margins cut away."""
     image = Image.open(path(name)).convert("RGBA")
     box = image.getchannel("A").getbbox()
     return image.crop(box) if box else image
@@ -163,43 +125,15 @@ def trimmed_image(name):
 
 def prop_texture(name, height):
     """The named prop, trimmed and scaled with nearest-neighbour to `height`
-    canvas pixels.
-
-    Cached per (name, height). Returns a stand-in of that height if the file
-    is missing."""
+    canvas pixels."""
     height = max(1, int(height))
     key = (name, height)
     if key not in _props:
-        if exists(name):
-            image = trimmed_image(name)
-            width = max(1, round(image.width * height / image.height))
-            image = image.resize((width, height), Image.NEAREST)
-        else:
-            _report_missing(name)
-            image = stand_in_image(name, (height, height))
+        image = trimmed_image(name)
+        width = max(1, round(image.width * height / image.height))
+        image = image.resize((width, height), Image.NEAREST)
         _props[key] = arcade.Texture(image, hash=f"kitchen-prop-{name}-{height}")
     return _props[key]
-
-
-_backdrops = {}
-
-
-def panel_backdrop(name, width, height):
-    """A station's close-up backdrop for a panel of `width` x `height`.
-
-    The real picture is cover-cropped to that shape. While the picture is
-    missing, a stand-in wooden worktop is drawn at quarter size in chunky
-    pixels. Either way, draw it stretched over the panel with pixelated=True."""
-    width, height = max(1, int(width)), max(1, int(height))
-    key = (name, width, height)
-    if key not in _backdrops:
-        if exists(name):
-            image = _cover_crop(Image.open(path(name)).convert("RGBA"), width / height)
-        else:
-            _report_missing(name)
-            image = _worktop_image(name, max(1, width // 4), max(1, height // 4))
-        _backdrops[key] = arcade.Texture(image, hash=f"kitchen-backdrop-{name}-{width}x{height}")
-    return _backdrops[key]
 
 
 def _cover_crop(image, aspect):
@@ -213,35 +147,11 @@ def _cover_crop(image, aspect):
     return image.crop((0, top, image.width, top + height))
 
 
-def _worktop_image(name, width, height):
-    """A stand-in close-up: a shoji back wall over a planked worktop.
-
-    It is seeded by name, so each station's stand-in looks the same every
-    run."""
-    rng = random.Random(name)
-    image = Image.new("RGBA", (width, height))
-    pixels = image.load()
-    wall = int(height * 0.32)
-    tones = [(150, 101, 62), (139, 92, 56), (160, 109, 68)]
-    for y in range(height):
-        for x in range(width):
-            if y < wall:
-                beam = x % 46 < 3 or y < 2 or y >= wall - 2
-                lattice = x % 12 == 0 or y % 9 == 0
-                if beam:
-                    colour = (84, 54, 36)
-                elif lattice:
-                    colour = (206, 188, 152)
-                else:
-                    colour = (236, 222, 188)
-            else:
-                row = y - wall
-                if row % 8 == 0:
-                    colour = (96, 62, 38)        # seam between planks
-                else:
-                    tone = tones[(row // 8) % len(tones)]
-                    roll = rng.random()
-                    shade = -12 if roll < 0.08 else (9 if roll > 0.95 else 0)
-                    colour = tuple(max(0, min(255, c + shade)) for c in tone)
-            pixels[x, y] = (*colour, 255)
-    return image
+def panel_backdrop(name, width, height):
+    """A station's close-up backdrop for a panel of `width` x `height`."""
+    width, height = max(1, int(width)), max(1, int(height))
+    key = (name, width, height)
+    if key not in _backdrops:
+        image = _cover_crop(Image.open(path(name)).convert("RGBA"), width / height)
+        _backdrops[key] = arcade.Texture(image, hash=f"kitchen-backdrop-{name}-{width}x{height}")
+    return _backdrops[key]

@@ -39,12 +39,9 @@ TRAY_SIZES = {"nigiri": 46, "gyudon": 28, "fried_rice": 24}
 TABLE_SIZES = {"nigiri": 84, "gyudon": 50, "fried_rice": 44}
 
 TRAY_WIDTH = 124
-TRAY_STAND_IN = (124, 30)
 TRAY_RISE = 18              # px above the top of the player's head
 TRAY_BOB = 3                # px it bobs of its own
 TRAY_SPOTS = (-38, 0, 38)   # where each dish sits along the tray, px from its middle
-
-_stand_ins = {}
 
 
 def dish_texture(dish, size):
@@ -64,15 +61,8 @@ def draw_dish(dish, x, bottom, size, scale=1.0):
 
 
 def tray_texture():
-    if art.exists("tray"):
-        texture = art.prop_texture("tray", 64)
-        return texture, TRAY_WIDTH / texture.width
-    texture = _stand_ins.get("tray")
-    if texture is None:
-        art._report_missing("tray")
-        texture = _stand_ins["tray"] = arcade.Texture(art.stand_in_image("tray", TRAY_STAND_IN),
-                                                      hash="kitchen-tray-stand-in")
-    return texture, 1.0
+    texture = art.prop_texture("tray", 64)
+    return texture, TRAY_WIDTH / texture.width
 
 
 class Tray:

@@ -454,3 +454,11 @@ invalid settings fall back to safe defaults rather than crossing a fence.
 Bird arrivals play `assets/audio/bird.mp3` once when the first bird enters
 the visible canvas, capped at 2.5 seconds and respecting the Sound slider.
 The call is per flock, so larger flocks do not stack multiple recordings.
+
+### Barn ambient moos
+
+While exploring inside the barn, the existing cow_moo.mp3 plays quietly
+after 6-12 seconds, then at random 14-28-second gaps. Each call lasts at
+most 2.5 seconds and respects the Sound slider. Calls stop during pause,
+dialogue, journal, brushing and when leaving the barn, so they do not
+overlap the cow-care completion moos.

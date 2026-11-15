@@ -29,6 +29,7 @@ camera is zoomed or panned.
 import os
 import json
 import math
+import random
 
 import arcade
 
@@ -37,9 +38,10 @@ from game.gameplay import GameplayScene
 from game.app.travel import leave_barn
 from game.shared.art import make_sprite
 from game.shared.audio import get_barn_door_sound, get_click_sound, get_farm_music
+from game.shared.audio import LoopingSoundEffect, sound_scaled
 from game.app.constants import (
     BACKGROUNDS_DIR, COW_BROWN_FRAMES, COW_HOLSTEIN_FRAMES, SCREEN_HEIGHT,
-    SCREEN_WIDTH, DATA_DIR,
+    SCREEN_WIDTH, DATA_DIR, SOUND_EFFECT_DIR,
 )
 from game.app.render import make_canvas_camera
 from game.shared.player.controls import JUMP, ROD
@@ -288,6 +290,9 @@ class BarnInteriorScene(GameplayScene):
     # ROOSTER_SPEED=32): a cow pacing a small pen reads as shifting its
     # weight and grazing, not striding somewhere.
     COW_SPEED = 12.0
+    MOO_FIRST_WAIT = (6.0, 12.0)
+    MOO_WAIT = (14.0, 28.0)
+    MOO_SECONDS = 2.5
 
     @classmethod
     def cow_settings(cls):
@@ -438,6 +443,9 @@ class BarnInteriorScene(GameplayScene):
         self.dialogue = None
         self.cow_care = None
         self.beef_pending = False
+        self.ambient_moo = LoopingSoundEffect(str(SOUND_EFFECT_DIR / "cow_moo.mp3"), sound_scaled(50))
+        self._moo_wait = random.uniform(*self.MOO_FIRST_WAIT)
+        self._moo_remaining = 0.0
 
     def on_show_view(self):
         arcade.set_background_color(self.FLOOR)
@@ -629,12 +637,35 @@ class BarnInteriorScene(GameplayScene):
             self.cow_care.on_mouse_release(x, y, button)
 
     def on_hide_view(self):
+        self.ambient_moo.stop()
+        self._moo_remaining = 0.0
         if self.cow_care:
             self.cow_care.stop_brushing()
+
+    def _update_ambient_moo(self, dt):
+        if (not self.cows or self.pause.active or self.journal.active
+                or self.talking or self.cow_care):
+            self.ambient_moo.stop()
+            if self._moo_remaining:
+                self._moo_wait = random.uniform(*self.MOO_WAIT)
+            self._moo_remaining = 0.0
+            return
+        if self._moo_remaining > 0:
+            self._moo_remaining = max(0, self._moo_remaining - dt)
+            if self._moo_remaining == 0:
+                self.ambient_moo.stop()
+            return
+        self._moo_wait -= dt
+        if self._moo_wait <= 0:
+            self.ambient_moo.volume = sound_scaled(random.uniform(40, 55))
+            self.ambient_moo.set_active(True)
+            self._moo_remaining = self.MOO_SECONDS
+            self._moo_wait = random.uniform(*self.MOO_WAIT)
 
     # -- the frame ------------------------------------------------------------
     def on_update(self, dt):
         self.music.keep_going(dt)
+        self._update_ambient_moo(dt)
         if self.cow_care:
             self.cow_care.update(dt)
             return

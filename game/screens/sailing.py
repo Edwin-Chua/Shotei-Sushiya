@@ -30,10 +30,14 @@ from game.shared.widgets import panel
 
 # Where each island's dock is on the map image, as fractions (y up), and a
 # bend point for each route so the boat sails around islands, not over them.
-DOCKS = {"home": (0.555, 0.10), "farming": (0.875, 0.49), "fishing": (0.075, 0.69)}
+# Momoshima's dock is Captain Hook's jetty on its east side - every boat to
+# or from the fishing island ties up there - so its routes run between the
+# restaurant's island and the farm's to the farm, and down round the
+# restaurant's west side to its dock.
+DOCKS = {"home": (0.555, 0.10), "farming": (0.875, 0.49), "fishing": (0.36, 0.60)}
 BENDS = {frozenset(("home", "farming")): (0.86, 0.20),
-         frozenset(("home", "fishing")): (0.30, 0.32),
-         frozenset(("fishing", "farming")): (0.50, 0.92)}
+         frozenset(("home", "fishing")): (0.31, 0.10),
+         frozenset(("fishing", "farming")): (0.62, 0.47)}
 
 MAP_SCALE = 1.7                 # the 1120x550 map drawn at 1904x935
 BOAT_HEIGHT = 112

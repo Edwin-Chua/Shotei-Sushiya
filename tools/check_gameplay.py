@@ -11,23 +11,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import arcade
 
-from game.app.constants import GENERATED_DIR
+from game.app.constants import GENERATED_DIR, SCREEN_HEIGHT
 from game.app.session import GameState
 from game.app.window import GameWindow
 from game.locations.farm.barn import BarnInteriorScene
 from game.locations.farm.scene import FarmIslandScene
 from game.locations.fishing.captain import DEAL, PASSAGE, REQUEST, RETURNING, SPEAKER
 from game.locations.fishing.catching import CatchingScene
-from game.locations.fishing.ferry import ABOARD, JETTY_ON_MAP, CaptainsBoat
+from game.locations.fishing.ferry import ABOARD, LANDING, CaptainsBoat
 from game.locations.fishing.scene import FishIslandScene
+from game.locations.fishing.storage import MYTHICAL
+from game.locations.fishing.wind import GUST_RISE
 from game.locations.kitchen.scene import KitchenScene
 from game.locations.restaurant.scene import Scene1RestaurantScene
 from game.screens.character_select import CharacterSelectScene
 from game.screens.guide import GuideScene
-from game.screens.sailing import SailingScene
+from game.screens.sailing import DOCKS, SailingScene
 from game.screens.settings import SettingsScene
 from game.screens.title import TitleScene
-from game.shared.audio import get_sand_step_sound, get_wood_step_sound
+from game.shared.audio import (
+    get_hop_sound,
+    get_rod_sound,
+    get_sand_step_sound,
+    get_sea_ambience,
+    get_wood_step_sound,
+)
 from game.shared.journal.documents import MAP, MENU, DocumentPopup
 
 
@@ -76,8 +84,21 @@ def check_guide_rows(guide, scene):
 def check_runs(window, scene):
     """Shift held with the walk keys runs, in every walking scene: the scene
     hands the shared character the shared controls' Shift. The pace itself
-    is measured on the fishing island (check_fishing_run_and_journal)."""
+    is measured on the fishing island (check_fishing_run_and_journal). And
+    Space hops to the sound of a hop - once, not again for a press made
+    while still in the air."""
     window.show_view(scene)
+    hops, hop = [], get_hop_sound()
+    hop.play = lambda *args, **kwargs: hops.append(args)      # heard, not played
+    try:
+        for _ in range(2):              # the second press lands mid-hop
+            scene.on_key_press(arcade.key.SPACE, 0)
+            scene.on_key_release(arcade.key.SPACE, 0)
+    finally:
+        del hop.play
+    assert len(hops) == 1 and scene.character.held == "jump", (type(scene).__name__, hops)
+    for _ in range(round(scene.character.HOP_TIME * 60) + 2):    # and down again
+        scene.on_update(1 / 60)
     calls, walk = [], scene.character.walk
 
     def spy(dx, dy, dt, can_stand=None, running=False):
@@ -111,20 +132,27 @@ def white_tuna_swimming(island):
 
 
 def check_fishing(window, island, out):
-    """Scene 2: walkable map, a fish hooked by sight - the white tuna, which
-    is always in the water - the encounter settled with Catch, the catch
-    counted in the shared inventory, then a new day."""
+    """Scene 2: walkable map, sixteen fish in the sea, a fish hooked by
+    sight - the white tuna, which is always in the water - with the rod's
+    sound as it comes out, the encounter settled with Catch, and the catch
+    counted in the shared inventory and logged by kind for the checklist.
+    There is no day's count and no new day any more."""
     state = island.state
     assert island.island is not None and island.island.land.mean() > 0.02
     assert island._can_stand(*island.character.feet)
     assert "white_tuna" in [art.name for art in island.shoal]
+    assert len(island.fish_list) == island.SHOAL_SIZE == 16, len(island.fish_list)
     run_until(window, island, 30, lambda: not island.fade.busy)
     island.on_draw()
     arcade.get_image().save(out / "fishing.png")
 
+    rod_sounds = []
+    rod_sound = get_rod_sound()
+    rod_sound.play = lambda *args, **kwargs: rod_sounds.append(args)   # heard, not played
     island.on_key_press(arcade.key.Q, 0)
     island.on_key_release(arcade.key.Q, 0)
-    assert island.character.rod_out
+    del rod_sound.play
+    assert island.character.rod_out and len(rod_sounds) == 1, rod_sounds
     # The first fish of the day is the white tuna the kitchen slices. Left
     # the only one in the water, hooking it puts another one in.
     fish = island.fish_list[0]
@@ -175,6 +203,9 @@ def check_fishing(window, island, out):
     assert isinstance(catching, CatchingScene) and catching.state is state
     run_until(window, catching, 60, lambda: not catching.fade.busy)
     assert catching.dialogue.text.endswith("white tuna appeared!"), catching.dialogue.text
+    # Met face to face, the player is drawn twice the island's size.
+    assert catching.character.height >= 2 * island.character.height - 2, (
+        catching.character.height, island.character.height)
     catching.dialogue.skip()
     catching.on_draw()
     arcade.get_image().save(out / "catching.png")
@@ -196,11 +227,14 @@ def check_fishing(window, island, out):
     assert after == (before[0] + (not mythical), before[1] + mythical), (before, after)
     # A white tuna landed counts towards the kitchen's white tuna as well.
     assert state.inventory.white_tuna == (0 if mythical else 1), state.inventory.white_tuna
-    assert island.caught_today == 1 and island.met is None
+    # ...and is logged by kind for the fish storage - a mythical one apart.
+    assert state.inventory.fish_caught.get("white_tuna", 0) == (0 if mythical else 1)
+    assert state.inventory.fish_caught.get(MYTHICAL + "white_tuna", 0) == (1 if mythical else 0)
+    assert island.met is None and not hasattr(island, "caught_today")
+    # ENTER no longer starts a new day: the island stays as it is.
     island.on_key_press(arcade.key.ENTER, 0)
-    tomorrow = window.current_view
-    assert isinstance(tomorrow, FishIslandScene) and tomorrow is not island
-    assert tomorrow.state is state and state.day == 2
+    island.on_key_release(arcade.key.ENTER, 0)
+    assert window.current_view is island and state.day == 1
 
 
 def check_net_misses(window, island):
@@ -307,6 +341,111 @@ def check_fishing_run_and_journal(window, island, out):
     assert not island.journal.active and not island.pause.active
 
 
+def check_island_colliders(island):
+    """The fishing island's colliders fit what is painted: the palms' trunks,
+    the house, the boat shed and the crane's foot block the boots, and the
+    sand round them is open - up to the house's door, beside the garden,
+    between it and the shed, and under the crane's hook. Canvas points with
+    y measured down, as backdrop.OBSTACLES is."""
+    def stands(x, down):
+        return island._can_stand(x, SCREEN_HEIGHT - down)
+
+    for open_sand in ((1330, 410), (1700, 400), (1600, 495), (1410, 600), (1130, 300)):
+        assert stands(*open_sand), f"{open_sand} should be open sand"
+    for solid in ((1300, 300), (1600, 650), (1485, 680), (791, 365), (893, 410),
+                  (937, 462), (939, 748), (1004, 705), (1081, 746),
+                  # the palms' leaves, and the shade between them and the trunks
+                  (830, 260), (1000, 600), (1100, 640), (795, 300), (940, 680)):
+        assert not stands(*solid), f"{solid} should block the boots"
+
+
+def check_island_ambience(window, island):
+    """The fishing island's sea and wind. The sea washing in plays alongside
+    the music (or keeps as quiet as it, on a machine with no sound) and stops
+    with it; the swell's crests come up solid white; and a gust bends the
+    palms' crowns and the grass, by whole pixels, which all stand still where
+    they were painted with the effects off (F5)."""
+    window.show_view(island)
+    sea, music = island.sea, island.music
+    assert sea is get_sea_ambience() and sea is not music
+    assert sea.playing or sea.silent
+    for _ in range(90):
+        island.on_update(1 / 60)
+    assert max(crest.alpha for crest in island.waves.sprites) == 255
+    # ...and only ever over open water, never the jetty, the pier or the sand.
+    for _ in range(600):
+        island.on_update(1 / 60)
+        for crest in island.waves.sprites:
+            if crest.alpha:
+                half = crest.width / 2
+                assert all(island._is_sea(crest.center_x + along, crest.center_y)
+                           for along in (-half, 0.0, half)), (crest.center_x, crest.center_y)
+
+    wind = island.wind
+    assert wind is not None and len(wind.pieces) >= 9 and len(wind.sprites) > 100
+    wind.gust_at = wind.time
+    for _ in range(round((GUST_RISE + 0.4) * 60)):
+        island.on_update(1 / 60)
+    assert wind.gust > 0.9, wind.gust
+    moved = [sprite.center_x - rest for piece in wind.pieces
+             for sprite, rest, _bend in piece.strips]
+    assert max(moved) >= 3 and all(step == round(step) for step in moved), max(moved)
+    island.on_key_press(arcade.key.F5, 0)            # effects off
+    island.on_update(1 / 60)
+    assert all(sprite.center_x == rest for piece in wind.pieces
+               for sprite, rest, _bend in piece.strips)
+    assert not wind.leaves and not wind.streaks
+    island.on_draw()
+    island.on_key_press(arcade.key.F5, 0)            # and on again
+    island.on_hide_view()
+    assert not sea.playing and not music.playing
+
+
+def check_fish_storage(window, island, out):
+    """The fish storage: a button under the objective card opening the
+    record of every fish landed, by kind and how many. While it is open the
+    player stands still and a click - even on the sea - only puts it away;
+    ESCAPE puts it away too, before it would pause. The checklist no longer
+    carries the record."""
+    state = island.state
+    window.show_view(island)
+    island.on_update(1 / 60)
+    storage = island.storage
+    left, bottom, right, top = storage.button
+    assert top < island.objective.bottom, "the button is not under the objective card"
+    assert storage.icon_is_crate, "the button shows no crate of fish"
+    for species in ("salmon", "salmon", "white_tuna"):
+        state.inventory.add_fish(species)
+    # A mythical catch goes in by its kind as well, apart from the ordinary
+    # ones, and stays there whatever becomes of the fish.
+    mythical_kind = island.shoal[0].name
+    before = storage.caught.get(MYTHICAL + mythical_kind, 0)
+    island.met, island.met_mythical = island.shoal[0], True
+    island.came_back(True)
+    island.dialogue = None
+    assert storage.caught[MYTHICAL + mythical_kind] == before + 1, storage.caught
+    middle = ((left + right) / 2, (bottom + top) / 2)
+    island.on_mouse_press(*middle, arcade.MOUSE_BUTTON_LEFT, 0)
+    assert storage.open and storage.caught["salmon"] >= 2
+    island.on_update(1 / 60)
+    island.on_draw()
+    arcade.get_image().save(out / "fishing_storage.png")
+    feet = island.character.feet
+    island.on_key_press(arcade.key.D, 0)
+    for _ in range(20):
+        island.on_update(1 / 60)
+    island.on_key_release(arcade.key.D, 0)
+    assert island.character.feet == feet, "walked with the fish storage open"
+    sea = island.island.random_sea_point()
+    island.on_mouse_press(*sea, arcade.MOUSE_BUTTON_LEFT, 0)
+    assert not storage.open and island.dialogue is None and island.bite_in == 0
+    island.on_mouse_press(*middle, arcade.MOUSE_BUTTON_LEFT, 0)
+    assert storage.open
+    island.on_key_press(arcade.key.ESCAPE, 0)
+    assert not storage.open and not island.pause.active
+    assert not hasattr(DocumentPopup, "_draw_catch"), "the checklist still lists the catch"
+
+
 def check_fishing_dev_keys(window, island):
     """F1-F6 on the fishing island: each does its job and draws."""
     window.show_view(island)
@@ -345,7 +484,11 @@ def check_captain(window, island, out):
 
     objective("Talk to Captain Hook")
     captain = island.captain
-    # Nobody near: he faces out from the jetty.
+    # Landed on his jetty, the player is near enough for him to look at
+    # them; out on the pier, nobody is, and he faces out from the jetty.
+    assert captain.sprite.texture is not island.captain_looks["south"]
+    island.character.place_feet(*island.island.START)
+    island.on_update(1 / 60)
     assert captain.sprite.texture is island.captain_looks["south"]
     x, y = captain.feet
     assert not island._can_stand(x, y), "the captain's boots are walkable"
@@ -408,15 +551,15 @@ def check_captain(window, island, out):
     # Then the three fish the kitchen slices, named until each is caught.
     inventory = state.inventory
     inventory.salmon = inventory.red_tuna = inventory.white_tuna = 0
-    objective("Catch a salmon, a red tuna and a white tuna for the sushi")
+    objective("Catch a salmon, a red tuna and a white tuna.")
     island.on_draw()
     arcade.get_image().save(out / "fishing_objective.png")
     # The checklist keeps the traded fish's quest ticked.
     assert DocumentPopup(MENU, state)._quest_done()
     inventory.add_fish("white_tuna")
-    objective("Catch a salmon and a red tuna for the sushi")
+    objective("Catch a salmon and a red tuna.")
     inventory.add_fish("tuna")                 # the sheet's tuna is the red tuna
-    objective("Catch a salmon for the sushi")
+    objective("Catch a salmon.")
     inventory.add_fish("salmon")
     objective("Ask Captain Hook to sail you")
 
@@ -457,7 +600,7 @@ def check_captain(window, island, out):
     sailing = window.current_view
     assert isinstance(sailing, CaptainsBoat) and sailing.destination == "farming"
     assert len(sailing.boat) == 4 and sailing.boat[0].height == 112
-    assert sailing.start == sailing._point(JETTY_ON_MAP)    # from his jetty
+    assert sailing.start == sailing._point(DOCKS["fishing"])   # from his jetty
     while sailing._progress() < 0.5:
         sailing.on_update(1 / 30)
     sailing.on_draw()
@@ -516,17 +659,24 @@ def main():
         restaurant.on_key_press(arcade.key.ENTER, 0)
         sailing = window.current_view
         assert isinstance(sailing, SailingScene) and sailing.destination == "fishing"
+        assert sailing.end == sailing._point(DOCKS["fishing"])    # ties up at the jetty
         sailing.on_key_press(arcade.key.ENTER, 0)      # skip to the arrival
         run_until(window, sailing, 60, lambda: window.current_view is not sailing)
         fishing = window.current_view
         assert isinstance(fishing, FishIslandScene) and fishing.state is state
         assert state.island == "fishing"
+        # Landed on the jetty, at the head of its gangplank - not the pier.
+        assert math.dist(fishing.character.feet, LANDING) < 2, fishing.character.feet
         check_pause(window, fishing)
         check_fishing(window, fishing, out)
         check_net_misses(window, FishIslandScene(state))
         check_fishing_run_and_journal(window, FishIslandScene(state), out)
         check_captain(window, FishIslandScene(state), out)
         check_fishing_dev_keys(window, FishIslandScene(state))
+        check_island_colliders(FishIslandScene(state))
+        check_island_ambience(window, FishIslandScene(state))
+        check_fish_storage(window, FishIslandScene(state), out)
+        check_runs(window, FishIslandScene(state))
 
         state.inventory.eggs = 2
         farm = FarmIslandScene(state)
@@ -562,12 +712,14 @@ def main():
         assert isinstance(window.current_view, TitleScene)
         assert window.current_view.state is state
         print("PASS: title/character/restaurant, modal Escape, pause/settings/guide return, "
-              "documents, fishing island/white tuna/encounter/inventory/new day, net misses "
+              "documents, fishing island/white tuna/jetty landing/rod sound/encounter/catch log, net misses "
               "and getaway, fishing run/sand and wood steps/checklist/map, Captain Hook's "
               "trade (clicked through), the walk aboard and his boat to the farm, the "
               "objective card, "
-              "fishing F1-F6, "
-              "farm/barn, Shift runs in restaurant/fishing/farm/barn/kitchen, "
+              "fishing F1-F6, island colliders (palms, house, shed), fish storage, sea ambience, solid "
+              "wave crests and wind in the palms and grass, "
+              "farm/barn, Shift runs and Space hops with its sound in "
+              "restaurant/fishing/farm/barn/kitchen, "
               "the Controls guide per scene, quit to title, "
               "shared state, rendering")
     finally:

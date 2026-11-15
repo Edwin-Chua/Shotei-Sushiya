@@ -33,6 +33,8 @@ from game.app.constants import (
     RESTAURANT_BGM_VOLUME,
     FISHING_BGM,
     FISHING_BGM_VOLUME,
+    SEA_WAVES_AMBIENCE,
+    SEA_WAVES_VOLUME,
     CLICK_SFX,
     CLICK_SFX_VOLUME,
     COLLECTED_SFX,
@@ -45,6 +47,10 @@ from game.app.constants import (
     BARN_DOOR_SFX_VOLUME,
     NET_SFX,
     NET_SFX_VOLUME,
+    ROD_SFX,
+    ROD_SFX_VOLUME,
+    HOP_SFX,
+    HOP_SFX_VOLUME,
     WOOD_STEP_SFX,
     WOOD_STEP_VOLUME,
     SAND_STEP_SFX,
@@ -274,6 +280,13 @@ def get_fishing_music():
     return get_music(FISHING_BGM, FISHING_BGM_VOLUME)
 
 
+def get_sea_ambience():
+    """The sea washing in under the fishing island's music: a looped track
+    of its own, played alongside it (start() it, rather than play_music(),
+    which would stop the music) and scaled by the Music slider with it."""
+    return get_music(SEA_WAVES_AMBIENCE, SEA_WAVES_VOLUME)
+
+
 def encounter_music(mythical):
     """Which track belongs to the fish about to be met."""
     return get_mythical_music() if mythical else get_catching_music()
@@ -457,6 +470,8 @@ _FOOTSTEP = None
 _WOOD_STEP = None
 _SAND_STEP = None
 _NET = None
+_ROD = None
+_HOP = None
 
 
 def get_footstep_sound():
@@ -534,3 +549,19 @@ def get_net_sound():
     if _NET is None:
         _NET = _effect(NET_SFX, NET_SFX_VOLUME)
     return _NET
+
+
+def get_rod_sound():
+    """The fishing rod coming out, loaded once."""
+    global _ROD
+    if _ROD is None:
+        _ROD = _effect(ROD_SFX, ROD_SFX_VOLUME)
+    return _ROD
+
+
+def get_hop_sound():
+    """A hop, in any scene the player can hop in, loaded once."""
+    global _HOP
+    if _HOP is None:
+        _HOP = _effect(HOP_SFX, HOP_SFX_VOLUME)
+    return _HOP

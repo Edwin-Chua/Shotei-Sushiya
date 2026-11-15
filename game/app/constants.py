@@ -237,6 +237,13 @@ FARM_BGM_VOLUME = 40
 # (fishing)" row of the loudness table above, at the level it was balanced at.
 FISHING_BGM = os.path.join(str(AUDIO_DIR), "island_scene.mp3")
 FISHING_BGM_VOLUME = 10
+# The sea under the fishing island's music: waves washing in, looped. The
+# recording is very quiet - about a thirty-seventh of the island track's
+# loudness - so even at full volume it sits some 11 dB under the music at
+# its volume of 10: there to be heard, never over the music. It follows the
+# Music slider with the music, so turning one down turns both.
+SEA_WAVES_AMBIENCE = os.path.join(str(AUDIO_DIR), "Sea Waves - Sound Effect.mp3")
+SEA_WAVES_VOLUME = 100
 
 # The tick under every answer the player gives a message box. Louder than
 # the music on the same scale, because it is a fraction of a second long
@@ -289,6 +296,18 @@ BARN_DOOR_SFX_VOLUME = 45
 # (game/locations/fishing/catching.py). On the same scale as the splash above.
 NET_SFX = os.path.join(str(SOUND_EFFECT_DIR), "net_catching.mp3")
 NET_SFX_VOLUME = 45
+
+# The swish of the fishing rod coming out - Q, or a cast off the shore
+# (game/locations/fishing/scene.py's _rod_out). A short, sharp clip, a touch
+# under the net on this scale.
+ROD_SFX = os.path.join(str(SOUND_EFFECT_DIR), "fishing_rod_taking_out.mp3")
+ROD_SFX_VOLUME = 40
+
+# A hop (Space), in every scene that has one (the shared character's jump()).
+# The clip is loud for its size - about three and a half times the rod's
+# average level - so it is set well down to land about level with the rod.
+HOP_SFX = os.path.join(str(SOUND_EFFECT_DIR), "hopping.mp3")
+HOP_SFX_VOLUME = 12
 
 # Footsteps on the fishing island's boards - the pier and the jetty - in place
 # of the grass ones (game/locations/fishing/scene.py's _footstep_sound). Cut

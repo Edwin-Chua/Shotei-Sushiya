@@ -69,6 +69,12 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(progress.available_stations(), [])
         self.assertEqual(progress.objective(), "Pick up the feast at the pass")
 
+    def test_cooking_starts_with_the_first_station(self):
+        progress = pr.KitchenProgress()
+        self.assertFalse(progress.cooking_started)
+        progress.complete_station("kama", results("kama", 3))
+        self.assertTrue(progress.cooking_started)
+
     def test_serving_asks_for_the_tray_first(self):
         progress = pr.KitchenProgress(stage=pr.SERVE)
         self.assertEqual(progress.objective(), "Pick up the feast at the pass")
@@ -95,8 +101,10 @@ class PantryTests(unittest.TestCase):
         state = GameState()
         state.inventory.eggs = 1
         added = pr.Pantry(state).top_up()
-        self.assertEqual(state.inventory.eggs, 2)
-        self.assertEqual(state.inventory.sushi_fish, 3)
+        inv = state.inventory
+        self.assertEqual(inv.eggs, 2)
+        self.assertEqual((inv.salmon, inv.red_tuna, inv.white_tuna), (1, 1, 1))
+        self.assertEqual((inv.carrot, inv.onion, inv.corn), (1, 1, 1))
         self.assertEqual(added["eggs"], 1)
         self.assertEqual(pr.Pantry(state).top_up(), {})
 
@@ -104,12 +112,14 @@ class PantryTests(unittest.TestCase):
         state = GameState()
         pantry = pr.Pantry(state)
         pantry.top_up()
-        pantry.consume("slice")
-        self.assertEqual((state.inventory.sushi_fish, state.inventory.sashimi_slices), (0, 3))
-        self.assertEqual(state.inventory.dish_nigiri_sushi, 0)
+        inv = state.inventory
+        inv.sushi_fish = 5                  # the combined count is the islands' own
+        pantry.consume("slice")             # one of each fish into slices
+        self.assertEqual((inv.salmon, inv.red_tuna, inv.white_tuna, inv.sashimi_slices),
+                         (0, 0, 0, 3))
+        self.assertEqual((inv.dish_nigiri_sushi, inv.sushi_fish), (0, 5))
         pantry.consume("counter")       # the moulding makes the slices into nigiri
-        self.assertEqual((state.inventory.sashimi_slices, state.inventory.dish_nigiri_sushi), (0, 1))
-        self.assertEqual(state.inventory.sushi_fish, 0)
+        self.assertEqual((inv.sashimi_slices, inv.dish_nigiri_sushi), (0, 1))
 
     def test_a_full_evening_uses_everything_and_makes_three_dishes(self):
         state = GameState()
@@ -118,8 +128,8 @@ class PantryTests(unittest.TestCase):
         for station in ("kama", "hangiri", "slice", "counter", "stove_gyudon", "stove_fried"):
             pantry.consume(station)
         inv = state.inventory
-        self.assertEqual((inv.processed_rice, inv.sushi_fish, inv.beef, inv.eggs, inv.vegetables),
-                         (0, 0, 0, 0, 0))
+        self.assertEqual((inv.processed_rice, inv.beef, inv.eggs), (0, 0, 0))
+        self.assertEqual((inv.salmon, inv.red_tuna, inv.white_tuna) + (inv.carrot, inv.onion, inv.corn), (0,) * 6)
         self.assertTrue(inv.hangiri_cooled_rice)
         self.assertEqual((inv.dish_nigiri_sushi, inv.dish_gyudon, inv.dish_fried_rice), (1, 1, 1))
         pantry.reset_for_replay()

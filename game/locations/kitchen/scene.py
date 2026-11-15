@@ -146,6 +146,7 @@ class KitchenScene(GameplayScene):
                         for name, station in self.STATIONS.items()}
         self.exit_prompt = HoldPrompt(label="Hold E to go outside")
         self._leaving = False
+        self._leave_tries = 0   # times the parents have called the player back
         self.presenter = Presenter(self)
         self.toast = None       # [message, seconds left]
 
@@ -307,7 +308,10 @@ class KitchenScene(GameplayScene):
         out_x, out_y = layout.ENTRANCE_OUTSIDE
         at_exit = math.hypot(feet_x - out_x, feet_y - out_y) <= self.EXIT_RANGE
         if self.exit_prompt.update(dt, at_exit, self.controls.interact_seconds):
-            self._go_outside()
+            if self.progress.cooking_started:
+                self._called_back()
+            else:
+                self._go_outside()
             return
         nearest, best = None, self.STATION_RANGE
         for name in self.available_stations():
@@ -892,6 +896,16 @@ class KitchenScene(GameplayScene):
         self.pickup_prompt.draw(pass_x, pass_y + 110)
         table_x, table_y = layout.TABLE_CENTRE
         self.serve_prompt.draw(table_x, table_y + 150)
+
+    def _called_back(self):
+        """Once cooking has started there is no going out: a hungry parent
+        calls the player back, with a different line each time."""
+        self.controls.clear()
+        self.exit_prompt.reset()
+        speaker, line = story.leaving_line(self.progress.stage, self._leave_tries)
+        self._leave_tries += 1
+        self.family.by_name[speaker].show("hungry")
+        self.family.say(speaker, story.say(line, self.state))
 
     def _go_outside(self):
         """Back out through the front door to Scene 1 (game.app.travel)."""

@@ -334,7 +334,8 @@ def check_phase_03(window):
     assert scene.progress.stage == "serve" and scene.available_stations() == []
     assert scene.progress.objective() == "Pick up the feast at the pass"
     inv = state.inventory
-    assert (inv.processed_rice, inv.sushi_fish, inv.beef, inv.eggs, inv.vegetables) == (0, 0, 0, 0, 0)
+    assert (inv.processed_rice, inv.beef, inv.eggs) == (0, 0, 0)
+    assert (inv.salmon, inv.red_tuna, inv.white_tuna, inv.carrot, inv.onion, inv.corn) == (0,) * 6
     assert (inv.dish_nigiri_sushi, inv.dish_gyudon, inv.dish_fried_rice) == (1, 1, 1)
     assert all(scene.progress.dish_stars(dish) == 3 for dish in ("nigiri", "gyudon", "fried_rice"))
     save(scene, "03_hud_serve.png")
@@ -821,7 +822,8 @@ def check_phase_08(window):
         f"clean strokes gave {result.stars} stars, details {result.details}"
     assert result.details["lines"] == [3] * 19 and len(perfects) == 19
     inventory = scene.state.inventory
-    assert (inventory.sushi_fish, inventory.sashimi_slices) == (0, 3), "slicing used no fish"
+    assert (inventory.salmon, inventory.red_tuna, inventory.white_tuna,
+            inventory.sashimi_slices) == (0, 0, 0, 3), "slicing did not use one of each fish"
     rush_station(scene)
     print(f"  perfect visit: {result.details['lines']}")
 
@@ -1146,7 +1148,7 @@ def check_phase_11(window):
     # A good visit: one wrong ingredient, then every toss on the beat.
     scene, panel = open_fried_rice(window, "female")
     inventory = scene.state.inventory
-    eggs, vegetables = inventory.eggs, inventory.vegetables
+    eggs = inventory.eggs
     add = panel.current
     add_ingredients(scene, add, ["rice", "oil", "egg", "rice", "carrot", "onion", "corn"],
                     save_as="11_add.png")
@@ -1165,8 +1167,8 @@ def check_phase_11(window):
     stars = scene.progress.dish_stars("fried_rice")
     assert stars == scoring.round_half_up((3 + 2 + 3 + 3) / 4) == 3, stars
     assert "golden_touch" in scoring.badges(scene.progress.results)
-    assert (inventory.eggs, inventory.vegetables, inventory.dish_fried_rice) == (
-        eggs - 1, vegetables - 3, 1)
+    assert (inventory.eggs, inventory.carrot, inventory.onion, inventory.corn,
+            inventory.dish_fried_rice) == (eggs - 1, 0, 0, 0, 1)
     for name in ("counter", "stove_gyudon"):        # the other two dishes, rushed
         play_station(scene, name)
     run(scene, 3.0)
@@ -1241,6 +1243,15 @@ def check_phase_12(window):
         if character == "female":
             save(scene, "12_hint_dialogue.png")
         close_dialogue(scene)
+        if character == "male":
+            # Cooking has started (the rice is done): the door stays shut, and a
+            # hungry parent calls the player back instead.
+            place(scene, layout.ENTRANCE_OUTSIDE)
+            hold_e(scene, lambda: any(p.bubble is not None for p in family.parents),
+                   "a parent calling the player back")
+            assert not scene._leaving and window.current_view is scene, "the player got out"
+            run(scene, 1.2)
+            save(scene, "12_called_back.png")
         print(f"  {character}: greeting, cough, cheering, blocking and the hint "
               f"\"{dialogue.text[:30]}...\" all work")
 
@@ -1272,6 +1283,7 @@ def check_phase_12(window):
     assert speakers == ["Mum", "Dad"], speakers
     print("PASS phase 12: the parents sit and breathe, react to the kitchen's events, "
           "tempt the player during the rest from the table, cough at charred beef, "
+          "call the player back from the door once cooking has started, "
           "block the way and give the stage's hint, for both fishers")
 
 

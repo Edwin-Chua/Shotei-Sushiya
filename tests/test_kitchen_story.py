@@ -16,6 +16,7 @@ def every_line():
     lines += [line for by_stars in story.FEAST_REACTIONS.values()
               for _speaker, line in by_stars.values()]
     lines += [line for _speaker, line in story.RANK_LINES.values()]
+    lines += [line for _speaker, line in story.LEAVING + story.LEAVING_WITH_FOOD_READY]
     return lines
 
 
@@ -40,6 +41,7 @@ class StoryTest(unittest.TestCase):
         speakers = {speaker for speaker, _line in story.HINTS.values()}
         speakers |= {speaker for speaker, _line in story.LID_BAIT.values()}
         speakers |= {story.LID_LIFTED[0], story.CHARRED[0]}
+        speakers |= {speaker for speaker, _line in story.LEAVING + story.LEAVING_WITH_FOOD_READY}
         self.assertEqual(speakers - set(story.VOICE_PITCHES), set())
 
     def test_hints_follow_the_evening(self):
@@ -47,6 +49,13 @@ class StoryTest(unittest.TestCase):
         self.assertEqual(story.hint("rice_hangiri")[0], story.DAD)
         self.assertEqual(story.hint("serve"), story.HINTS["serve"])
         self.assertIsNone(story.hint("feast"))
+
+    def test_trying_to_leave_gets_a_new_line_each_time(self):
+        lines = [story.leaving_line("dishes", tries) for tries in range(len(story.LEAVING) + 1)]
+        self.assertEqual(lines[:-1], list(story.LEAVING))
+        self.assertEqual(lines[-1], story.LEAVING[0])                   # then round again
+        self.assertEqual(story.leaving_line("serve", 0), story.LEAVING_WITH_FOOD_READY[0])
+        self.assertIn("Iketei", story.say(story.leaving_line("rice_kama", 0)[1], PLAYERS[1]))
 
     def test_the_dishes_hint_names_only_what_is_left(self):
         _mum, text = story.hint("dishes", ["nigiri", "gyudon", "fried_rice"])

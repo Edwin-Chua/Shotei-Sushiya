@@ -20,22 +20,29 @@ DISH_OF_STATION = {station: dish for dish, station in scoring.DISH_STATIONS.item
 DISH_NAMES = {"nigiri": "Nigiri Sushi", "gyudon": "Gyudon", "fried_rice": "Golden Fried Rice"}
 SHORT_NAMES = {"nigiri": "Nigiri", "gyudon": "Gyudon", "fried_rice": "Fried Rice"}
 
-# Enough of each ingredient for one full feast.
+# Enough of each ingredient for one full feast: the same kinds and amounts
+# as the ingredient checklist (game/shared/journal/documents.py). The kitchen
+# counts the fish and the vegetables by kind, not by the combined
+# sushi_fish and vegetables counts.
 PANTRY_MINIMUMS = {
     "processed_rice": 1,
-    "sushi_fish": 3,
+    "salmon": 1,
+    "red_tuna": 1,
+    "white_tuna": 1,
     "beef": 1,
     "eggs": 2,
-    "vegetables": 3,
+    "carrot": 1,
+    "onion": 1,
+    "corn": 1,
 }
 # What each station uses up, and the dish it puts in the inventory. "slice"
-# is the counter's first step: it turns the fish into sashimi slices, which
-# the rest of the counter visit then makes into the nigiri.
+# is the counter's first step: it turns one of each fish into sashimi slices,
+# which the rest of the counter visit then makes into the nigiri.
 USES = {
     "kama": {"processed_rice": 1},
-    "slice": {"sushi_fish": 3},
+    "slice": {"salmon": 1, "red_tuna": 1, "white_tuna": 1},
     "stove_gyudon": {"beef": 1, "eggs": 1},
-    "stove_fried": {"eggs": 1, "vegetables": 3},
+    "stove_fried": {"eggs": 1, "carrot": 1, "onion": 1, "corn": 1},
 }
 MAKES = {"counter": "dish_nigiri_sushi", "stove_gyudon": "dish_gyudon",
          "stove_fried": "dish_fried_rice"}
@@ -70,6 +77,12 @@ class KitchenProgress:
 
     def is_done(self, station):
         return station in self.results
+
+    @property
+    def cooking_started(self):
+        """Whether any station has been finished: from then on the kitchen's
+        door stays shut until the meal is over."""
+        return bool(self.results)
 
     def complete_station(self, station, results):
         """Record a finished visit and move the evening on. Returns the stage."""

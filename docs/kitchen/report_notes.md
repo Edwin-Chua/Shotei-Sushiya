@@ -319,6 +319,7 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
 - **Problems and fixes:**
   - **Lines with nobody to say them:** the kama and the gyudon drew their own stand-in bubbles; once the parents existed these were removed, so each line is said once, by the right parent.
   - **A drifting body:** trimming each frame to its own picture would shift the body whenever an arm moved, so all six frames are cropped to the same box.
+  - **Progress lost by walking out:** the kitchen's progress lives in the scene, and the front door builds a new kitchen each time, so leaving mid-evening would have thrown it away. Once cooking has started the door stays shut instead, and the parents call the player back with a different joke each try ("If you go out now, I'm eating the soy sauce. Straight from the bottle.").
 - **Numbers:** the greeting fires 1.5 s after arriving, emotes last 1.5 s, a bubble stays 2.5 s after its line has typed out, a three-star step gets a note half the time, and the hungry look comes after 30–45 s with nothing happening.
 
 ## Phase 15 — Serving, feast and scorecard (2026-11-15)

@@ -19,8 +19,12 @@ TEXT = (240, 236, 224)
 
 DISH_ICONS = {"nigiri": "dish_nigiri", "gyudon": "dish_gyudon",
               "fried_rice": "dish_fried_rice"}
-PANTRY_ICONS = (("processed_rice", "icon_rice"), ("sushi_fish", "icon_fish"),
-                ("beef", "icon_beef"), ("eggs", "icon_egg"), ("vegetables", "icon_veg"))
+# Each ingredient by kind, as the kitchen uses them.
+PANTRY_ICONS = (("processed_rice", "icon_rice"), ("salmon", "salmon_whole"),
+                ("red_tuna", "red_tuna_whole"), ("white_tuna", "white_tuna_whole"),
+                ("beef", "icon_beef"), ("eggs", "icon_egg"), ("carrot", "carrot"),
+                ("onion", "onion"), ("corn", "corn"))
+PANTRY_STEP = 88        # px from one ingredient to the next along the strip
 
 SLIDE_SECONDS = 0.3     # a new objective sliding in
 FLICK_SECONDS = 0.25    # a pantry count jumping when it changes
@@ -128,9 +132,9 @@ class KitchenHud:
 
     def _draw_pantry(self):
         left, bottom = 24, 46
-        _plate(left, bottom, left + 30 + len(PANTRY_ICONS) * 100, bottom + 64)
+        _plate(left, bottom, left + 30 + len(PANTRY_ICONS) * PANTRY_STEP, bottom + 64)
         for index, (field, icon_name) in enumerate(PANTRY_ICONS):
-            x, y = left + 42 + index * 100, bottom + 32
+            x, y = left + 42 + index * PANTRY_STEP, bottom + 32
             _icon(icon_name, x, y, 44)
             flick = self.flicks.get(field, 0.0) / FLICK_SECONDS
             draw_label(f"x{self.counts.get(field, 0)}", x + 30, y,

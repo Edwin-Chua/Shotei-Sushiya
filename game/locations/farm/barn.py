@@ -63,21 +63,22 @@ BARN_INTERIOR_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR),
                                         "inside_barn.png")
 
 # The two stalls' own fence rail/post/gate, cropped out of inside_barn.png
-# onto a transparent background and drawn back over the room on top of the
-# cows - the same "second copy of pixels already painted into the
-# background" idea game/shared/world/overlays.py's OverlayLibrary uses for
-# the outdoor barn/rice-mill buildings (BARN_OVERLAY/RICE_MILL_OVERLAY in
-# game/app/constants.py), kept as this file's own plain sprites instead of
-# going through that library: a building's overlay has to be sorted against
-# the player's own current position every frame (in front of him on one
-# side of the ground line, behind him on the other), which is what that
-# machinery's depth-line testing is for. A stall's fence has no such
-# question to answer - the cow is confined to its own stall by
-# WanderingAnimal's own area the whole time, so the rail is in front of it
-# unconditionally, every frame, with nothing to depth-sort against. Each is
-# a full 1920x1080 canvas, mostly transparent, loaded and sized exactly like
-# self.background above so it lands pixel for pixel on the copy of the same
-# fence already painted into the room.
+# onto a transparent background and drawn back over the room as background
+# dressing, underneath the cow - the same "second copy of pixels already
+# painted into the background" idea game/shared/world/overlays.py's
+# OverlayLibrary uses for the outdoor barn/rice-mill buildings
+# (BARN_OVERLAY/RICE_MILL_OVERLAY in game/app/constants.py), kept as this
+# file's own plain sprites instead of going through that library: a
+# building's overlay has to be sorted against the player's own current
+# position every frame (in front of him on one side of the ground line,
+# behind him on the other), which is what that machinery's depth-line
+# testing is for. A stall's fence has no such question to answer - the cow
+# is confined to its own stall by WanderingAnimal's own area the whole
+# time, so the rail sits behind it unconditionally, every frame, with
+# nothing to depth-sort against: the cow's own art always renders fully on
+# top of it. Each is a full 1920x1080 canvas, mostly transparent, loaded and
+# sized exactly like self.background above so it lands pixel for pixel on
+# the copy of the same fence already painted into the room.
 LEFT_FENCE_OVERLAY = os.path.join(str(BACKGROUNDS_DIR), "barn_fence_left.png")
 RIGHT_FENCE_OVERLAY = os.path.join(str(BACKGROUNDS_DIR), "barn_fence_right.png")
 
@@ -288,8 +289,8 @@ class BarnInteriorScene(GameplayScene):
             sprite.height = SCREEN_HEIGHT
             sprites.append(sprite)
         else:
-            print(f"{os.path.relpath(path)} not found - the cow in that "
-                  "stall will not be hidden behind its own fence.")
+            print(f"{os.path.relpath(path)} not found - that stall will "
+                  "show a plain floor instead of its fence dressing.")
         return sprites
 
     def __init__(self, state: GameState = None, return_to=None):
@@ -314,7 +315,7 @@ class BarnInteriorScene(GameplayScene):
         # The two stalls' own fence overlays (see LEFT_FENCE_OVERLAY's own
         # comment above) - loaded and sized exactly like self.background
         # itself, each its own small SpriteList so on_draw can draw them
-        # after the cows without touching self.background's own list.
+        # before the cows without touching self.background's own list.
         self.left_fence = self._load_fence_overlay(LEFT_FENCE_OVERLAY)
         self.right_fence = self._load_fence_overlay(RIGHT_FENCE_OVERLAY)
 
@@ -595,6 +596,14 @@ class BarnInteriorScene(GameplayScene):
         with self.barn_camera.activate():
             if self.background:
                 self.background.draw()
+            # The fence overlays, underneath the cows unconditionally (see
+            # LEFT_FENCE_OVERLAY's own comment) - background-level dressing
+            # drawn before self.characters too, since the player can never
+            # set foot in either stall to begin with (LEFT_STALL/RIGHT_STALL's
+            # own exclusion from _can_stand) and so never needs to be drawn
+            # behind this rail at all.
+            self.left_fence.draw()
+            self.right_fence.draw()
             self.barn_keeper.draw_shadow()
             for cow in self.cows:
                 cow.draw_shadow()
@@ -602,13 +611,6 @@ class BarnInteriorScene(GameplayScene):
             self.barn_keeper.draw()
             for cow in self.cows:
                 cow.draw()
-            # The fence overlays, on top of the cows unconditionally (see
-            # LEFT_FENCE_OVERLAY's own comment) - but before self.characters,
-            # since the player can never set foot in either stall to begin
-            # with (LEFT_STALL/RIGHT_STALL's own exclusion from _can_stand)
-            # and so never needs to be drawn behind this rail at all.
-            self.left_fence.draw()
-            self.right_fence.draw()
             self.characters.draw()
 
         # UI goes through the shared, always-zoom-1, always-centred canvas

@@ -42,7 +42,7 @@ HANGIRI_RICE_DEPTH = 7
 STAND_SPOTS = {
     "kama": (875, 585),
     "hangiri": (650, 575),        # on the grey mat in front of the platform
-    "counter": (1115, 462),       # in front of the counter, by the board
+    "counter": (1200, 620),       # behind the counter, between stove and counter
     "stove_gyudon": (1340, 680),  # on the stove mats
     "stove_fried": (1505, 680),
 }

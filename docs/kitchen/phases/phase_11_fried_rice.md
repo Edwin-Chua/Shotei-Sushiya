@@ -5,6 +5,20 @@
 **Depends on:** Phases 01–10.
 **Requirement IDs:** S4-F15, S4-G01 (fried rows), S4-G07, S4-V04, S4-V06, S4-V09 (flare bloom), S4-A05, S4-T05.
 
+> **As built (2026-11-14).**
+> - **Files.** The beat clock is `game/locations/kitchen/rhythm.py` (tested in `tests/test_kitchen_rhythm.py`); the station is `stations/fried_rice.py`, with `AddOrder`, `toss_stars` and `golden` in `stations/fried_rice_rules.py` (tested in `tests/test_kitchen_steps.py`).
+> - **One clock.** `BeatClock` only moves on when the step updates it, so a pause stops the beat; the drums are played from `beats_due()` and the presses are judged against the same clock (its time at the last update plus the real time since, capped at a frame). A press made after beats it skipped counts those as missed first, so the combo stays in order.
+> - **Hit-stop** is switched off with `fx.hitstop.enabled = False` (there is no `disable()` method) and back on when the beats end or the step is skipped.
+> - **Flashes.** Steps can now reach the shader layer through `context.post`, set by the scene beside `context.fx`, for the flare's and the plating's flashes.
+> - **The pan** is `pan.png`, measured for its inside, so the rice lies in it under the spatula. The wok is not swapped in yet: its inside would need measuring the same way.
+> - **The rice in the pan** reuses the hangiri's pixel rice (`rice_image`) as a mound, tinted from white to golden, with scrambled egg and diced vegetables drawn in code as little cubes over it.
+> - **Layout.** The recipe card is top left; the tray along the bottom is mixed up on purpose, so the card is needed; the markers slide in from the right along a track on the right-hand worktop; the plate lands on the left worktop, where the gyudon's bowl goes.
+> - **Count-in.** It shows as small blue markers and a big 4, 3, 2, 1, "Toss!" above the pan.
+> - **The practice station** (`stations/demo.py`) is no longer at any spot, but it is kept: the Phase 02, 04 and 05 checks use it to test the station framework on its own.
+> - **Sounds.** `taiko_ka`, `taiko_don`, `pan_toss` and `flame_burst` are in `sounds.py`; all start with no silence. The jingle J1 waits for the audio pass (Phase 17), as for the other dishes.
+> - **The pass.** The fried rice waits on the counter behind the gyudon with a thin wisp of steam.
+> - **Later change: pouring and plating.** The oil, egg and rice are no longer dropped in with a burst (the vegetables still are). A right one flies over the pan, tips and pours a stream into it (`AddStep._update_pour`; `POURS` holds each one's tilt, spout, stream and length), and nothing else can be picked up meanwhile. The toss now ends after the last beat, and the plating is a third step, `PlateStep` (`fried_plate`): drag the pan over the plate and hold to tip it, judged by `gyudon_rules.Tilt` like the gyudon's slide. The fried rice's dish stars now average the rice with all three steps.
+
 ## Read first
 
 - `docs/kitchen/README.md`

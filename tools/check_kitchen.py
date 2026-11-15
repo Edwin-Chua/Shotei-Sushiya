@@ -32,6 +32,8 @@ from game.locations.kitchen.stations import base as station_base
 from game.locations.kitchen.stations import kama_rules
 from game.locations.kitchen.stations.demo import ClickTargetStep, PracticeStation
 from game.locations.kitchen.stations.counter import BOARD, SLOTS, MouldStep, SliceStep
+from game.locations.kitchen.stations.fried_rice import PlateStep, TossStep
+from game.locations.kitchen.stations.gyudon import BEEF_PLATE, SPOTS, EggStep, SlideStep
 from game.locations.kitchen.stations.hangiri import SeasonStep
 from game.locations.kitchen.stations.kama import SCOOP_REST, HeatStep, RestStep
 from game.locations.kitchen import scoring
@@ -934,9 +936,265 @@ def check_phase_09(window):
           "the pass")
 
 
+def open_gyudon(window, character):
+    """A new kitchen at the dishes, with the gyudon stove open."""
+    scene = KitchenScene(seeded_state(character))
+    window.show_view(scene)
+    scene.skip_to_stage("dishes")
+    place(scene, layout.STAND_SPOTS["stove_gyudon"])
+    scene.open_station("stove_gyudon")
+    panel = scene.panel
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the sear step")
+    return scene, panel
+
+
+def click(scene, x, y):
+    scene.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    scene.on_mouse_release(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+
+
+def sear_beef(scene, step, flip_at, save_as=None):
+    """Drag the three slices into the pan and flip each one when its doneness
+    reaches its number in `flip_at` (None: leave it to char), then pour the
+    sauce. With `save_as`, a preview is kept while the slices are at
+    different stages."""
+    pan = step.pan
+    plate = step.context.at(*BEEF_PLATE)
+    for spot in SPOTS:
+        drag(scene, plate, (pan.home[0] + spot[0], pan.home[1] + spot[1]), steps=10)
+        run(scene, 0.4)
+    assert [piece.spot for piece in pan.slices] == list(SPOTS), "the slices missed their spots"
+    pending = [0, 1, 2]
+    for _ in range(round(8 / STEP)):
+        for index in list(pending):
+            piece = pan.slices[index]
+            if piece.beef.flipped:
+                pending.remove(index)       # charred: it flipped itself
+            elif flip_at[index] is not None and piece.beef.doneness >= flip_at[index]:
+                click(scene, pan.x + piece.spot[0], pan.y + piece.spot[1])
+                pending.remove(index)
+        if save_as and pan.slices[0].beef.flipped and not pan.slices[2].beef.flipped:
+            save(scene, save_as)
+            save_as = None
+        if not pending:
+            break
+        scene.on_update(STEP)
+    assert not pending, f"slices {pending} were never flipped"
+    run_until(scene, lambda: step.jug is not None and step.jug >= step.JUG_IN_SECONDS, 6.0,
+              "the sauce jug")
+    click(scene, *step.jug_place()[:2])
+    assert step.pouring is not None, "the jug did not take the click"
+    run_until(scene, lambda: step.finished, 4.0, "the sear to end")
+
+
+def crack_egg(scene, step, off, save_as=None):
+    """Press SPACE as the needle passes `off` from the middle on its way right."""
+    needle = step.needle
+    phase = (off + 1) / 4                       # on the way right, offset = 4 * phase - 1
+    turns = math.floor((step.clock - needle.start) / needle.period - phase) + 1
+    target = needle.start + (turns + phase) * needle.period
+    run_until(scene, lambda: step.clock >= target - STEP / 2, 3.0, "the needle")
+    tap(scene, arcade.key.SPACE)
+    if save_as:
+        run(scene, 0.9)                         # in the pan, the white half set
+        save(scene, save_as)
+    run_until(scene, lambda: step.finished, 5.0, "the egg to set")
+
+
+def tip_into_bowl(scene, step, tilt, save_as=None):
+    """Drag the pan by its handle over the bowl, hold until it is tipped to
+    `tilt`, and let go."""
+    run_until(scene, lambda: step.stage == step.READY, 3.0, "the bowl of rice")
+    pan = step.pan
+    start = pan.handle()
+    target_x, target_y = step.target
+    x, y = start
+    scene.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    for index in range(1, 13):
+        nx = start[0] + (target_x - pan.home[0]) * index / 12
+        ny = start[1] + (target_y - pan.home[1]) * index / 12
+        scene.on_mouse_drag(nx, ny, nx - x, ny - y, arcade.MOUSE_BUTTON_LEFT, 0)
+        x, y = nx, ny
+        scene.on_update(STEP)
+    run_until(scene, lambda: step.tilt.amount >= tilt, 3.0, "the pan to tip")
+    scene.on_mouse_release(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    if save_as:
+        run(scene, 0.95)                        # landed, and the gyudon popped in
+        save(scene, save_as)
+    run_until(scene, lambda: step.finished, 3.0, "the gyudon")
+
+
+def check_phase_10(window):
+    # A perfect visit: every flip in the gold, the egg dead centre, tipped just right.
+    scene, panel = open_gyudon(window, "female")
+    inventory = scene.state.inventory
+    beef, eggs = inventory.beef, inventory.eggs
+    charred = []
+    scene.events.subscribe(kitchen_events.BEEF_CHARRED, lambda **data: charred.append(data))
+    sear = panel.current
+    sear_beef(scene, sear, (0.79, 0.79, 0.79), save_as="10_sear.png")
+    assert sear.result.details["flips"] == [3, 3, 3] and sear.result.stars == 3, sear.result.details
+    egg = wait_for_step(scene, panel, EggStep)
+    crack_egg(scene, egg, 0.0, save_as="10_egg.png")
+    assert egg.result.stars == 3 and egg.result.details["sunny_side_up"], egg.result.details
+    assert not egg.pan.egg.broken
+    slide = wait_for_step(scene, panel, SlideStep)
+    tip_into_bowl(scene, slide, 0.65, save_as="10_gyudon_done.png")
+    assert slide.result.stars == 3 and not slide.result.details["splashed"], slide.result.details
+    assert not charred
+    run_until(scene, lambda: scene.panel is None, 6.0, "the stove to close")
+    assert scene.progress.dish_stars("gyudon") == 3
+    assert "sunny_side_up" in scoring.badges(scene.progress.results)
+    assert (inventory.beef, inventory.eggs, inventory.dish_gyudon) == (beef - 1, eggs - 1, 1)
+    run(scene, 3.0)
+    save(scene, "10_map_pass.png")
+    print("  perfect visit: sear, egg and slide 3 stars, Sunny Side Up, gyudon 3 stars")
+
+    # A sloppy visit: one flip late, one early and one left to char; the egg far
+    # off the middle; the pan tipped too far.
+    scene, panel = open_gyudon(window, "male")
+    charred = []
+    scene.events.subscribe(kitchen_events.BEEF_CHARRED, lambda **data: charred.append(data))
+    sear = panel.current
+    sear_beef(scene, sear, (0.92, 0.40, None))
+    details = sear.result.details
+    assert details["flips"] == [2, 1, 1] and details["charred"] == 1, details
+    assert sear.result.stars == 1 and len(charred) == 1
+    egg = wait_for_step(scene, panel, EggStep)
+    crack_egg(scene, egg, 0.5)
+    assert egg.result.stars == 1 and egg.pan.egg.broken, egg.result.details
+    slide = wait_for_step(scene, panel, SlideStep)
+    tip_into_bowl(scene, slide, 0.95)
+    assert slide.result.stars == 1 and slide.result.details["splashed"], slide.result.details
+    run_until(scene, lambda: scene.panel is None, 6.0, "the stove to close")
+    stars = scene.progress.dish_stars("gyudon")
+    assert stars == scoring.round_half_up((3 + 1 + 1 + 1) / 4) == 2, stars
+    print(f"  sloppy visit: flips {details['flips']} with one charred, a broken yolk, "
+          f"a splash -> gyudon {stars}")
+    print("PASS phase 10: slices brown at their own pace and char if left, the sauce bursts "
+          "into steam, the needle judges the crack, the tilt judges the slide, the gyudon "
+          "waits steaming at the pass")
+
+
+def open_fried_rice(window, character):
+    """A new kitchen at the dishes, with the fried-rice stove open."""
+    scene = KitchenScene(seeded_state(character))
+    window.show_view(scene)
+    scene.skip_to_stage("dishes")
+    place(scene, layout.STAND_SPOTS["stove_fried"])
+    scene.open_station("stove_fried")
+    panel = scene.panel
+    run_until(scene, lambda: panel.accepts_input, 2.0, "the add step")
+    return scene, panel
+
+
+def add_ingredients(scene, step, items, save_as=None):
+    """Drag each ingredient in turn from the tray into the pan. With
+    `save_as`, a preview is kept before the last one."""
+    for index, item in enumerate(items):
+        if save_as and index == len(items) - 1:
+            save(scene, save_as)
+        drag(scene, step._slot(item), step.wok.home, steps=8)
+        run_until(scene, lambda: step.pour is None, 4.0, f"the {item} to finish pouring")
+    run_until(scene, lambda: step.finished, 3.0, "the adding to end")
+
+
+def tip_onto_plate(scene, step, tilt, save_as=None):
+    """Drag the pan over the plate, hold until it is tipped to `tilt`, and
+    let go."""
+    run_until(scene, lambda: step.stage == step.READY, 3.0, "the plate")
+    wok = step.wok
+    start = (wok.x, wok.y)
+    target_x, target_y = step.target
+    x, y = start
+    scene.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    for index in range(1, 13):
+        nx = start[0] + (target_x - start[0]) * index / 12
+        ny = start[1] + (target_y - start[1]) * index / 12
+        scene.on_mouse_drag(nx, ny, nx - x, ny - y, arcade.MOUSE_BUTTON_LEFT, 0)
+        x, y = nx, ny
+        scene.on_update(STEP)
+    run_until(scene, lambda: step.tilt.amount >= tilt, 3.0, "the pan to tip")
+    scene.on_mouse_release(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    if save_as:
+        run(scene, 0.95)                        # landed, and the dish popped in
+        save(scene, save_as)
+    run_until(scene, lambda: step.finished, 3.0, "the fried rice")
+
+
+def toss_on_beats(scene, step, offsets, save_as=None):
+    """Press SPACE `offsets[i]` seconds off each toss beat (None: let it go
+    by), then check every drum played on its beat. With `save_as`, a preview
+    is kept just after the first Perfect."""
+    clock = step.clock
+    for index, off in enumerate(offsets):
+        if off is None:
+            continue
+        target = clock.toss_time(index) + off
+        run_until(scene, lambda: clock.time >= target - STEP / 2, 5.0, f"toss beat {index}")
+        tap(scene, arcade.key.SPACE)
+        if save_as and clock.results[index] == 3:
+            run(scene, 0.08)                    # the flare in the air
+            save(scene, save_as)
+            save_as = None
+    run_until(scene, lambda: step.finished, 3.0, "the last beat")
+    lags = [played - beat for beat, played in step.drum_log]
+    assert len(lags) == 16 and all(-1e-9 <= lag <= STEP + 1e-9 for lag in lags), step.drum_log
+    print(f"  drums: 16 played, the latest {max(lags) * 1000:.1f} ms after its beat")
+
+
+def check_phase_11(window):
+    # A good visit: one wrong ingredient, then every toss on the beat.
+    scene, panel = open_fried_rice(window, "female")
+    inventory = scene.state.inventory
+    eggs, vegetables = inventory.eggs, inventory.vegetables
+    add = panel.current
+    add_ingredients(scene, add, ["rice", "oil", "egg", "rice", "carrot", "onion", "corn"],
+                    save_as="11_add.png")
+    assert add.result.details["mistakes"] == 1 and add.result.stars == 2, add.result.details
+    toss = wait_for_step(scene, panel, TossStep)
+    assert not scene.fx.hitstop.enabled, "hit-stop is still on during the toss"
+    toss_on_beats(scene, toss, [0.0] * 12, save_as="11_toss_flare.png")
+    run_until(scene, lambda: toss.finished, 3.0, "the toss to end")
+    details = toss.result.details
+    assert details["hits"] == [3] * 12 and details["full_combo"], details
+    assert toss.result.stars == 3 and scene.fx.hitstop.enabled
+    plate = wait_for_step(scene, panel, PlateStep)
+    tip_onto_plate(scene, plate, 0.65, save_as="11_fried_done.png")
+    assert plate.result.stars == 3 and not plate.result.details["splashed"], plate.result.details
+    run_until(scene, lambda: scene.panel is None, 6.0, "the stove to close")
+    stars = scene.progress.dish_stars("fried_rice")
+    assert stars == scoring.round_half_up((3 + 2 + 3 + 3) / 4) == 3, stars
+    assert "golden_touch" in scoring.badges(scene.progress.results)
+    assert (inventory.eggs, inventory.vegetables, inventory.dish_fried_rice) == (
+        eggs - 1, vegetables - 3, 1)
+    for name in ("counter", "stove_gyudon"):        # the other two dishes, rushed
+        play_station(scene, name)
+    run(scene, 3.0)
+    assert scene.progress.stage == "dusk", scene.progress.stage
+    save(scene, "11_map_pass.png")
+    print("  good visit: one wrong ingredient (2 stars), a full combo (3 stars, Golden "
+          "Touch), fried rice 3 stars, all three dishes done: dusk")
+
+    # A mixed toss: Perfects, Greats, Goods, then two beats missed.
+    scene, panel = open_fried_rice(window, "male")
+    tap(scene, arcade.key.F8)                       # a clean add, to keep the sum simple
+    toss = wait_for_step(scene, panel, TossStep)
+    toss_on_beats(scene, toss, [0.0] * 4 + [0.09] * 4 + [-0.16] * 2 + [None, 0.3])
+    run_until(scene, lambda: toss.finished, 4.0, "the toss to end")
+    details = toss.result.details
+    assert details["hits"] == [3] * 4 + [2] * 4 + [1] * 2 + [0, 0], details
+    assert toss.result.stars == 2 and not details["full_combo"], details
+    print(f"  mixed toss: hits {details['hits']} -> 2 stars, combo best {details['max_combo']}")
+    print("PASS phase 11: ingredients go in by the card with wrong ones bounced back, the "
+          "drums play on the beat clock, presses are judged against it, Perfects flare, "
+          "the rice turns golden and is plated, and the evening reaches dusk")
+
+
 CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,
           "04": check_phase_04, "05": check_phase_05, "06": check_phase_06,
-          "07": check_phase_07, "08": check_phase_08, "09": check_phase_09}
+          "07": check_phase_07, "08": check_phase_08, "09": check_phase_09,
+          "10": check_phase_10, "11": check_phase_11}
 
 
 def main(argv=None):

@@ -138,7 +138,7 @@ Stage names used in code: `intro`, `rice_kama`, `rice_hangiri`, `dishes`, `dusk`
 | Hangiri | Rice Station | `hangiri_split`, `hangiri_season` | `closeup_rice` | ~30 s |
 | Counter | Cutting counter | `counter_slice`, `counter_mould` | `closeup_counter` | ~45 s |
 | Stove-left | Stove row | `gyudon_sear`, `gyudon_egg`, `gyudon_slide` | `closeup_stove` | ~35 s |
-| Stove-right | Stove row | `fried_add`, `fried_toss` | `closeup_stove` | ~25 s |
+| Stove-right | Stove row | `fried_add`, `fried_toss`, `fried_plate` | `closeup_stove` | ~35 s |
 
 ### 5.4 Events
 
@@ -426,11 +426,11 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 
 **Step 1 — `fried_add`**
 - Drag the ingredients in order: oil → egg → rice → vegetables. The three vegetables can go in any order among themselves.
-- **Correct item:**
-  - oil shimmers with light smoke
-  - the egg splats into scrambled bits
-  - the rice grains hiss
-  - each vegetable bursts into diced cubes of its colour
+- **Correct item:** the oil, egg and rice fly over the pan and are poured in, as the gyudon's sauce jug is. Nothing else can be picked up until the pour has finished.
+  - oil: the bottle tips and a golden stream pours, with a shimmer of light and smoke
+  - egg: it shakes over the pan and cracks; the two halves of the shell fly apart (as in `gyudon_egg`) and the egg drops in with a splat and scrambled bits
+  - rice: the bowl tips and a stream of grains pours while the mound of rice in the pan fills up
+  - each vegetable: not poured; it drops straight in and bursts into diced cubes of its colour
 - **Wrong item:** it bounces back with "Hmm…" and +1 mistake.
 - Score: 0 mistakes → 3, 1 → 2, 2 or more → 1.
 
@@ -452,7 +452,11 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
   - no hit-stop during this step
   - the beat is played from drum one-shots on the game clock (count-in: `taiko_ka`; beats: `taiko_don`)
   - music ducks to 30 %
-- **Plating:** the pan tips and `fried_rice.png` pops with a golden glow. Banner: "Golden Fried Rice complete!".
+
+**Step 3 — `fried_plate`**
+- Drag the pan over the plate on the left worktop. While it is over the plate and the mouse is held, it tips; let go when the tilt is in the gold (the same tilt rules as `gyudon_slide`).
+- Let go anywhere else and the pan goes back on the burner.
+- The rice flies onto the plate and `fried_rice.png` pops in with a golden glow. Tipped too far, the rice splashes. Banner: "Golden Fried Rice complete!".
 
 **Sounds:**
 - `sizzle_burst`, `sizzle_loop`
@@ -505,6 +509,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 | `gyudon_slide` | tilt at release | 0.55–0.75 | 0.40–0.55 / 0.75–0.90 | otherwise |
 | `fried_add` | wrong drops | 0 | 1 | ≥ 2 |
 | `fried_toss` | mean hit value (3/2/1/0) | ≥ 2.6 | ≥ 1.8 | otherwise |
+| `fried_plate` | tilt at release | 0.55–0.75 | 0.40–0.55 / 0.75–0.90 | otherwise |
 
 `round_half_up(x)` rounds .5 upwards (2.5 → 3), so scoring stays lenient.
 
@@ -513,7 +518,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 - **Rice quality** = `round_half_up(mean(kama_pour, kama_heat, kama_rest, hangiri_split, hangiri_season))`. The rice is the foundation of every dish, so it counts in all three.
 - **Nigiri** = `round_half_up(mean(rice, counter_slice, counter_mould))`
 - **Gyudon** = `round_half_up(mean(rice, gyudon_sear, gyudon_egg, gyudon_slide))`
-- **Fried rice** = `round_half_up(mean(rice, fried_add, fried_toss))`
+- **Fried rice** = `round_half_up(mean(rice, fried_add, fried_toss, fried_plate))`
 
 ### 8.3 Happiness and Feast Rank
 

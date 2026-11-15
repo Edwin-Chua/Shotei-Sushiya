@@ -3,6 +3,7 @@ Main kitchen scene
 """
 
 import math
+from dataclasses import replace
 
 import arcade
 
@@ -27,7 +28,8 @@ from game.locations.kitchen.post import PostProcessor
 from game.locations.kitchen.presenter import Presenter
 from game.locations.kitchen.scoring import StepResult
 from game.locations.kitchen.stations.counter import CounterStation, nigiri_platter
-from game.locations.kitchen.stations.demo import PracticeStation
+from game.locations.kitchen.stations.fried_rice import FriedRiceStation
+from game.locations.kitchen.stations.gyudon import GyudonStation
 from game.locations.kitchen.stations.hangiri import HangiriStation, draw_rice, rice_ready_icon
 from game.locations.kitchen.stations.kama import KamaStation
 from game.shared.interaction import HoldPrompt
@@ -39,6 +41,9 @@ from game.shared.widgets.hints import draw_key_hints
 from game.shared.widgets.menu import draw_readable_text
 from game.shared.widgets.sparkle import draw_sparkle
 from game.shared.world.collision import PROP, ColliderLayer
+
+# A thin wisp of steam off a hot dish waiting at the pass.
+PASS_STEAM = replace(presets.STEAM, speed=(12, 28), jitter=5, opacity=0.45)
 
 
 class KitchenScene(GameplayScene):
@@ -67,16 +72,13 @@ class KitchenScene(GameplayScene):
     # How blurred the room gets behind an open panel (0-1, with shaders).
     PANEL_BLUR = 0.85
 
-    # Heat shimmer (left, bottom, width, height, strength): over the stove
-    # row on the map, and over the middle of a practice panel at a stove.
+    # Heat shimmer (left, bottom, width, height, strength) over the stove row
+    # on the map. Inside a panel, the station says where its heat is.
     STOVE_HEAT = (1225, 790, 320, 150, 0.35)
-    PRACTICE_HEAT = (700, 260, 520, 380, 1.0)
-    HOT_SPOTS = ("stove_gyudon", "stove_fried")
 
-    # Which station opens at each spot. The practice station stands in
-    # until a spot's real station is built.
-    STATIONS = {**{name: PracticeStation for name in layout.STATION_ANCHORS},
-                "kama": KamaStation, "hangiri": HangiriStation, "counter": CounterStation}
+    # Which station opens at each spot.
+    STATIONS = {"kama": KamaStation, "hangiri": HangiriStation, "counter": CounterStation,
+                "stove_gyudon": GyudonStation, "stove_fried": FriedRiceStation}
 
     # For starting part-way through: the stations finished (with three stars)
     # before each stage.
@@ -149,12 +151,14 @@ class KitchenScene(GameplayScene):
         self._mote_timer = 0.0
         self._rice_steam = 0.0
         self._pass_sparkle = 0.0
+        self._pass_steam = 0.0
         self.music = None
         self._duck = 1.0     # music level now, 1 = full, eased down in panels
         self.events.subscribe(ev.STEP_FINISHED, self._on_step_finished)
         self.events.subscribe(ev.DISH_COMPLETED, self._on_dish_completed)
         self.events.subscribe(ev.RICE_READY, self._on_rice_ready)
         self.events.subscribe(ev.RICE_COOKED, self._on_rice_cooked)
+        self.events.subscribe(ev.SAUCE_POURED, self._on_sauce_poured)
         self.events.subscribe(ev.LID_LIFTED_EARLY, self._on_lid_lifted_early)
 
     # ======================================================================
@@ -225,6 +229,7 @@ class KitchenScene(GameplayScene):
         self.world_camera.target = (anchor_x, anchor_y)
         self.panel = self.STATIONS[name](name, self.events, self.state, PANEL_AREA)
         self.panel.context.fx = self.fx
+        self.panel.context.post = self.post
 
     def _close_panel(self):
         station, results = self.panel.station_id, self.panel.results
@@ -319,6 +324,9 @@ class KitchenScene(GameplayScene):
     def _on_rice_cooked(self, station):
         self.post.flash(0.6, 0.4)
 
+    def _on_sauce_poured(self, station):
+        self.post.flash(0.5, 0.3)
+
     def _on_lid_lifted_early(self, station):
         self.show_toast("A little hard in the middle...", 2.0)
 
@@ -352,19 +360,46 @@ class KitchenScene(GameplayScene):
             platter = nigiri_platter()
             x, y = layout.PASS_DISHES["nigiri"]
             scale = layout.PASS_PLATTER_WIDTH / platter.width
-            arcade.draw_texture_rect(platter, arcade.XYWH(x, y, platter.width * scale,
-                                                          platter.height * scale),
+            width, height = platter.width * scale, platter.height * scale
+            # A soft shadow under the board, so it sits on the counter
+            # instead of floating above it.
+            arcade.draw_ellipse_filled(x, y - height / 2 + 4, width, 10, (30, 18, 10, 110))
+            arcade.draw_texture_rect(platter, arcade.XYWH(x, y, width, height),
+                                     pixelated=True)
+        if self.progress.dish_done("fried_rice"):
+            # Behind the gyudon, so drawn first.
+            plate = art.prop_texture(DISH_ICONS["fried_rice"], layout.PASS_PLATE_HEIGHT)
+            x, y = layout.PASS_DISHES["fried_rice"]
+            arcade.draw_ellipse_filled(x, y - plate.height / 2 + 4, plate.width * 0.8, 8,
+                                       (30, 18, 10, 110))
+            arcade.draw_texture_rect(plate, arcade.XYWH(x, y, plate.width, plate.height),
+                                     pixelated=True)
+        if self.progress.dish_done("gyudon"):
+            bowl = art.prop_texture(DISH_ICONS["gyudon"], layout.PASS_BOWL_HEIGHT)
+            x, y = layout.PASS_DISHES["gyudon"]
+            arcade.draw_ellipse_filled(x, y - bowl.height / 2 + 4, bowl.width * 0.8, 9,
+                                       (30, 18, 10, 110))
+            arcade.draw_texture_rect(bowl, arcade.XYWH(x, y, bowl.width, bowl.height),
                                      pixelated=True)
 
-    def _sparkle_pass(self, dt):
-        """A slow glint on the waiting nigiri: sushi is served cool, so no steam."""
-        if not self.progress.dish_done("nigiri"):
-            return
+    def _animate_pass(self, dt):
+        """The dishes waiting at the pass: a slow glint on the nigiri (sushi
+        is served cool, so no steam) and thin wisps of steam off the gyudon
+        and the fried rice."""
         self._pass_sparkle += dt
         if self._pass_sparkle >= 1.2:
             self._pass_sparkle = 0.0
-            x, y = layout.PASS_DISHES["nigiri"]
-            self.fx.world.burst(presets.GLINTS, x, y + 10, count=1)
+            if self.progress.dish_done("nigiri"):
+                x, y = layout.PASS_DISHES["nigiri"]
+                self.fx.world.burst(presets.GLINTS, x, y + 10, count=1)
+        self._pass_steam += dt
+        if self._pass_steam >= 0.45:
+            self._pass_steam = 0.0
+            for dish, height in (("gyudon", layout.PASS_BOWL_HEIGHT),
+                                 ("fried_rice", layout.PASS_PLATE_HEIGHT)):
+                if self.progress.dish_done(dish):
+                    x, y = layout.PASS_DISHES[dish]
+                    self.fx.world.burst(PASS_STEAM, x, y + height / 3, count=1)
 
     def _emit_station_motes(self, dt):
         """Dust drifting up round every station still to do."""
@@ -527,7 +562,7 @@ class KitchenScene(GameplayScene):
         self._update_station_prompts(dt)
         self._emit_station_motes(dt)
         self._emit_rice_steam(dt)
-        self._sparkle_pass(dt)
+        self._animate_pass(dt)
 
     def pieces_hiding_player(self):
         """The furniture pieces the player is standing behind right now."""
@@ -620,8 +655,6 @@ class KitchenScene(GameplayScene):
             post.heat = [self.STOVE_HEAT]
         else:
             post.heat = list(self.panel.context.heat)
-            if isinstance(self.panel, PracticeStation) and self.panel.station_id in self.HOT_SPOTS:
-                post.heat.append(self.PRACTICE_HEAT)
 
     def _draw_player_and_furniture(self):
         """The player, then every piece of furniture he is behind.

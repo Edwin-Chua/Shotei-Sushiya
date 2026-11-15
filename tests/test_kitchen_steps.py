@@ -1,11 +1,14 @@
 """The station rules: the kama's water, heat and rest, the hangiri's split,
-vinegar and fan, and the counter's slicing."""
+vinegar and fan, the counter's slicing and moulding, the gyudon's sear, egg
+and tilt, and the fried rice's adding and toss scoring."""
 
 import math
 import random
 import unittest
 
 from game.locations.kitchen.stations import counter_rules as c
+from game.locations.kitchen.stations import fried_rice_rules as f
+from game.locations.kitchen.stations import gyudon_rules as g
 from game.locations.kitchen.stations import hangiri_rules as h
 from game.locations.kitchen.stations import kama_rules as k
 
@@ -389,6 +392,164 @@ class SliceScoreTest(unittest.TestCase):
         other.cut(2)
         self.assertFalse(other.knife_master)
         self.assertFalse(c.SliceScore().knife_master)
+
+
+def cook(piece, seconds, step=1 / 60):
+    for _ in range(round(seconds / step)):
+        piece.update(step)
+
+
+def flipped_at(doneness):
+    piece = g.BeefSlice()
+    piece.doneness = doneness
+    piece.flip()
+    return piece
+
+
+class SearTest(unittest.TestCase):
+    def test_flip_windows_at_the_edges(self):
+        for doneness, stars in ((0.70, 3), (0.79, 3), (0.88, 3), (0.69, 2), (0.55, 2),
+                                (0.89, 2), (0.95, 2), (0.54, 1), (0.96, 1), (0.1, 1)):
+            self.assertEqual(g.flip_stars(doneness), stars, doneness)
+
+    def test_browns_at_its_rate_and_flips_once(self):
+        piece = g.BeefSlice()
+        cook(piece, 3.6)            # 0.22 a second
+        self.assertAlmostEqual(piece.doneness, 0.792, places=3)
+        self.assertEqual(piece.flip(), 3)
+        self.assertIsNone(piece.flip())
+        self.assertFalse(piece.charred)
+
+    def test_left_too_long_it_chars_and_flips_itself(self):
+        piece = g.BeefSlice()
+        charred_at = None
+        for frame in range(1, 400):
+            if piece.update(1 / 60):
+                charred_at = frame / 60
+                break
+        self.assertAlmostEqual(charred_at, 1 / g.BROWN_RATE, delta=0.02)
+        self.assertTrue(piece.charred and piece.flipped)
+        self.assertEqual(piece.stars, 1)
+        self.assertIsNone(piece.flip())
+        self.assertFalse(piece.update(1 / 60))      # it chars only once
+
+    def test_the_second_side_takes_two_seconds(self):
+        piece = g.BeefSlice()
+        cook(piece, 3.5)
+        piece.flip()
+        cook(piece, 1.9)
+        self.assertFalse(piece.done)
+        cook(piece, 0.2)
+        self.assertTrue(piece.done)
+        self.assertAlmostEqual(piece.doneness, 0.77, places=3)     # the seared side stops browning
+
+    def test_sear_stars_are_the_mean_of_the_flips(self):
+        def stars(*doneness):
+            return g.sear_stars([flipped_at(d) for d in doneness])
+        self.assertEqual(stars(0.8, 0.8, 0.8), 3)
+        self.assertEqual(stars(0.8, 0.8, 0.6), 3)      # 8 / 3 = 2.67
+        self.assertEqual(stars(0.8, 0.6, 0.3), 2)
+        self.assertEqual(stars(0.9, 0.3, 0.3), 1)      # 4 / 3 = 1.33
+        charred = g.BeefSlice()
+        cook(charred, 5.0)
+        self.assertEqual(g.sear_stars([flipped_at(0.8), flipped_at(0.8), charred]), 2)  # 7 / 3
+
+    def test_browning_runs_from_raw_to_brown_to_charred(self):
+        self.assertEqual(g.browning(0.0), g.RAW)
+        self.assertEqual(g.browning(g.BROWNED_AT), g.BROWNED)
+        self.assertEqual(g.browning(1.0), g.CHARRED)
+        halfway = g.browning(g.BROWNED_AT / 2)
+        for raw, middle, brown in zip(g.RAW, halfway, g.BROWNED):
+            self.assertTrue(brown < middle < raw)
+
+
+class NeedleTest(unittest.TestCase):
+    def test_sweeps_end_to_end_at_a_steady_speed(self):
+        needle = g.Needle(start=1.0)
+        period = g.NEEDLE_PERIOD
+        for share, offset in ((0, -1), (0.125, -0.5), (0.25, 0), (0.5, 1), (0.75, 0), (1, -1)):
+            self.assertAlmostEqual(needle.offset(1.0 + share * period), offset, places=6)
+
+    def test_windows_round_the_middle(self):
+        needle = g.Needle()
+        speed = 4 / g.NEEDLE_PERIOD         # bar units a second
+
+        def at(off):
+            return g.NEEDLE_PERIOD / 4 + off / speed
+
+        for off, stars in ((0.0, 3), (0.08, 3), (-0.08, 3), (0.09, 2), (0.20, 2), (-0.20, 2),
+                           (0.21, 1), (-0.5, 1)):
+            self.assertEqual(needle.judge(at(off)), stars, off)
+        self.assertEqual(needle.judge(0.0), 1)      # at the end of the bar
+
+
+class TiltTest(unittest.TestCase):
+    def test_tips_while_held_and_levels_out_when_not(self):
+        tilt = g.Tilt()
+        tilt.held = True
+        cook(tilt, 0.8)
+        self.assertAlmostEqual(tilt.amount, 0.5, places=3)
+        cook(tilt, 2.0)
+        self.assertEqual(tilt.amount, 1.0)
+        tilt.held = False
+        cook(tilt, 0.4)
+        self.assertAlmostEqual(tilt.amount, 0.5, places=3)     # twice as fast back
+        cook(tilt, 1.0)
+        self.assertEqual(tilt.amount, 0.0)
+
+    def test_windows_at_the_edges(self):
+        tilt = g.Tilt()
+        for amount, stars in ((0.55, 3), (0.65, 3), (0.75, 3), (0.54, 2), (0.40, 2), (0.76, 2),
+                              (0.90, 2), (0.39, 1), (0.91, 1), (0.0, 1), (1.0, 1)):
+            tilt.amount = amount
+            self.assertEqual(tilt.judge(), stars, amount)
+
+    def test_splashes_only_past_ninety_percent(self):
+        tilt = g.Tilt()
+        tilt.amount = 0.90
+        self.assertFalse(tilt.splash)
+        tilt.amount = 0.901
+        self.assertTrue(tilt.splash)
+
+
+class AddOrderTest(unittest.TestCase):
+    def test_oil_egg_rice_then_vegetables_in_any_order(self):
+        order = f.AddOrder()
+        for item in ("oil", "egg", "rice", "corn", "carrot", "onion"):
+            self.assertTrue(order.drop(item), item)
+        self.assertTrue(order.done)
+        self.assertEqual((order.mistakes, order.score()), (0, 3))
+
+    def test_a_wrong_item_bounces_back_and_counts(self):
+        order = f.AddOrder()
+        self.assertFalse(order.drop("rice"))        # the oil comes first
+        self.assertEqual(order.added, [])
+        self.assertTrue(order.drop("oil"))
+        self.assertFalse(order.drop("oil"))         # it is in already
+        self.assertEqual(order.wanted, "egg")
+        self.assertEqual((order.mistakes, order.score()), (2, 1))
+
+    def test_score_by_mistakes(self):
+        order = f.AddOrder()
+        order.drop("carrot")
+        self.assertEqual(order.score(), 2)
+        order.drop("egg")
+        self.assertEqual(order.score(), 1)
+
+
+class TossScoreTest(unittest.TestCase):
+    def test_stars_from_the_mean_beat_value(self):
+        self.assertEqual(f.toss_stars([3] * 12), 3)
+        self.assertEqual(f.toss_stars([3] * 7 + [2] * 5), 2)          # 31 / 12 = 2.58
+        self.assertEqual(f.toss_stars([3] * 8 + [2] * 4), 3)          # 2.67
+        self.assertEqual(f.toss_stars([3] * 4 + [2] * 4 + [1] * 2 + [0] * 2), 2)    # 1.83
+        self.assertEqual(f.toss_stars([2] * 6 + [1] * 6), 1)          # 1.5
+        self.assertEqual(f.toss_stars([0] * 12), 1)
+
+    def test_golden_progress(self):
+        self.assertEqual(f.golden([3] * 12, 12), 1.0)
+        self.assertAlmostEqual(f.golden([2] * 6 + [None] * 6, 12), 0.4)
+        self.assertAlmostEqual(f.golden([1, 0, None], 12), 0.05)
 
 
 if __name__ == "__main__":

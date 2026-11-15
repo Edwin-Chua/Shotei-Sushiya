@@ -63,20 +63,12 @@ class CharacterSelectScene(FrontScene):
     def __init__(self, state: GameState = None):
         super().__init__(state)
         self.who = list(FISHERMEN)
-        # Default to previous choice if present, otherwise female (Shōtei)
-        if self.state.character in self.who:
-            self.picked = self.who.index(self.state.character)
-        else:
-            self.picked = self.who.index("female") if "female" in self.who else 0
+        self.picked = self.who.index(self.state.character)   # the last choice
 
         # Load character sprites into a performant SpriteList
         self.portraits = arcade.SpriteList()
-        self.portrait_sprites = []
         for index, which in enumerate(self.who):
-            art = get_character_art(which)
-            idle = art.stance("idle")
-            pose = idle.get("south") or next(iter(idle.values()))
-            texture = pose.texture(0)
+            texture = get_character_art(which).stance("idle")["south"].texture(0)
 
             left, bottom, right, top = self._card(index)
             cx = (left + right) / 2
@@ -84,7 +76,6 @@ class CharacterSelectScene(FrontScene):
 
             sprite = make_sprite(texture, cx, sprite_y, scale=self.PORTRAIT_SCALE)
             self.portraits.append(sprite)
-            self.portrait_sprites.append(sprite)
             card_texture(self._accent(which), geom=UPRIGHT)
             card_texture(self._accent(which), True, UPRIGHT)
         self._texts = {}
@@ -106,7 +97,7 @@ class CharacterSelectScene(FrontScene):
         return None
 
     def _accent(self, which):
-        return self.ACCENTS.get(which, (150, 120, 90))
+        return self.ACCENTS[which]
 
     def _text(self, key, text, size, colour, **kwargs):
         item = self._texts.get(key)
@@ -138,7 +129,7 @@ class CharacterSelectScene(FrontScene):
         arcade.draw_texture_rect(card_texture(accent, chosen, UPRIGHT),
                                  arcade.LRBT(left, right, bottom, top), color=tint)
 
-        info = self.DETAILS.get(which, {"title": FISHERMEN[which][0], "role": "", "desc": ""})
+        info = self.DETAILS[which]
         ink = panel.INK if chosen else (92, 74, 62)
 
         # Name and a coloured role pill.
@@ -181,7 +172,7 @@ class CharacterSelectScene(FrontScene):
 
         for index, which in enumerate(self.who):
             self.draw_card(index, which)
-            sprite = self.portrait_sprites[index]
+            sprite = self.portraits[index]
             left, bottom, right, top = self._card(index)
             lift = 12 if index == self.picked else 0
             bob = math.sin(self.elapsed * 4.0) * 3.5 if index == self.picked else 0.0

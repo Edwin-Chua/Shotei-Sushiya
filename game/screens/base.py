@@ -15,6 +15,9 @@ class FrontScene(arcade.View):
 
     # Drawn as keycap hints, so it must read "KEY action - KEY action - ...".
     FOOTER = "W/S choose - ENTER select - F11 fullscreen"
+    # The scene a Settings or Guide page goes back to when opened from the
+    # pause menu; None when it was opened from the title screen.
+    return_view = None
 
     def __init__(self, state: GameState = None):
         super().__init__()
@@ -27,7 +30,7 @@ class FrontScene(arcade.View):
         arcade.set_background_color(arcade.color.BLACK)
         # Opened from a scene's pause menu (Settings, Guide): keep that
         # scene's music. Otherwise the menu music takes over.
-        if getattr(self, "return_view", None) is None:
+        if self.return_view is None:
             play_music(self.music)
         get_click_sound().load()
 

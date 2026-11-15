@@ -21,14 +21,12 @@ from game.shared.widgets import panel
 from game.shared.widgets.sparkle import draw_sparkle
 
 
-# (slug, name, accent colour, idle crop, hover crop). The crop fractions are
-# not used by this screen; they are kept because other scenes' plans import
-# TEAM as it is.
+# (slug, name, accent colour)
 TEAM = (
-    ("edwin", "Edwin", (176, 111, 59), (0.035, 0.21), (0.36, 0.515)),
-    ("joanne", "Joanne", (160, 79, 75), (0.055, 0.21), (0.435, 0.585)),
-    ("hongyi", "Hongyi", (80, 123, 104), (0.055, 0.215), (0.435, 0.555)),
-    ("jack", "Jack", (79, 112, 143), (0.04, 0.215), (0.385, 0.57)),
+    ("edwin", "Edwin", (176, 111, 59)),
+    ("joanne", "Joanne", (160, 79, 75)),
+    ("hongyi", "Hongyi", (80, 123, 104)),
+    ("jack", "Jack", (79, 112, 143)),
 )
 KICKER = (176, 72, 52)        # small coral-brown capitals
 SOFT_INK = (118, 79, 44)
@@ -55,7 +53,7 @@ class AboutScene(FrontScene):
         self.hover_control = None
         self.texts = {}
         self.restaurant = arcade.load_texture(ABOUT_RESTAURANT_BG)
-        for _, _, accent, _, _ in TEAM:
+        for _, _, accent in TEAM:
             card_texture(accent)
             card_texture(accent, active=True)
         self.portraits = []
@@ -201,7 +199,7 @@ class AboutScene(FrontScene):
         if self.selected is not None:
             order.append(self.selected)
         for index in order:
-            _, name, accent, _, _ = TEAM[index]
+            _, name, accent = TEAM[index]
             amount = self.amounts[index]
             left, bottom, right, top = self.card_rect(index)
             left -= 13 * amount

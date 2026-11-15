@@ -414,12 +414,6 @@ class Backdrop:
     def is_sea(self, x, y):
         return self._on(self.sea, x, y)
 
-    def is_cliff(self, x, y):
-        """Whether this point is on the rock face grown out of the shoreline.
-        Not needed for movement - is_land() already excludes it - but useful
-        when tuning CLIFF_REACH and the colour thresholds."""
-        return self._on(self.cliff, x, y)
-
     def is_land(self, x, y):
         return self._on(self.land, x, y)
 

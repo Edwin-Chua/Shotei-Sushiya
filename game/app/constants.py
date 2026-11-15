@@ -11,9 +11,7 @@ import os
 # =============================================
 ROOT_DIR = Path(__file__).resolve().parents[2]
 
-# Auto-detect 'assets' or legacy 'asset' directory (per project_structure.md)
-_possible_assets = ROOT_DIR / "assets"
-ASSETS_DIR = _possible_assets if _possible_assets.exists() else (ROOT_DIR / "asset")
+ASSETS_DIR = ROOT_DIR / "assets"
 
 AUDIO_DIR = ASSETS_DIR / "audio"
 FONTS_DIR = ASSETS_DIR / "fonts"
@@ -120,10 +118,18 @@ FISHERMEN = {
 
 DEFAULT_FISHERMAN = "male"
 FISH_SHEET = os.path.join(str(ITEMS_DIR), "fish", "fish.jpeg")
+# A fish drawn on its own rather than on the sheet, and swimming with it:
+# the white tuna the kitchen slices - see game/locations/fishing/fish.py.
+WHITE_TUNA_ART = os.path.join(str(ITEMS_DIR), "fish", "white_tuna.png")
 
-# Captain Hook, who stands on the fishing island's jetty: one painting of him
-# in profile, on a checkerboard - see game/locations/fishing/captain.py.
-CAPTAIN_SHEET = os.path.join(str(CHARACTERS_DIR), "captain", "captain_hook.png")
+# Captain Hook, who stands on the fishing island's jetty: a sheet of him from
+# the front, from behind, in profile and sailing his boat, on a plain grey -
+# see game/locations/fishing/captain.py.
+CAPTAIN_SHEET = os.path.join(str(CHARACTERS_DIR), "captain_hook", "captain_hook.jpeg")
+
+# The catching net: four drawings of one swing, on a checkerboard - see
+# game/locations/fishing/net.py.
+NET_SHEET = os.path.join(str(ITEMS_DIR), "net", "catching_net.png")
 
 # The Barn Keeper, who stands inside the barn's interior and offers to feed
 # and brush the cattle for a reward of beef - one painting of him standing,
@@ -185,6 +191,11 @@ FARM_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "farm_obstacles.json")
 # that open the ground back up. Written by the F4 editor (CTRL+S).
 SCENE1_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "scene1_obstacles.json")
 
+# Scene 2's hand-drawn collision edits, on top of the fishing island's painted
+# mask and its OBSTACLES (game/locations/fishing/backdrop.py). Written by the
+# F4 editor (CTRL+S); there is no file until the first save.
+FISHING_OBSTACLES_JSON = os.path.join(str(DATA_DIR), "fishing_obstacles.json")
+
 # What plays under each of them, on a loop, for as long as the player is
 # there. A mythical fish brings its own track, which is most of what makes
 # meeting one feel different from meeting the tenth mackerel.
@@ -224,6 +235,13 @@ FARM_BGM_VOLUME = 40
 # (fishing)" row of the loudness table above, at the level it was balanced at.
 FISHING_BGM = os.path.join(str(AUDIO_DIR), "island_scene.mp3")
 FISHING_BGM_VOLUME = 10
+# The sea under the fishing island's music: waves washing in, looped. The
+# recording is very quiet - about a thirty-seventh of the island track's
+# loudness - so even at full volume it sits some 11 dB under the music at
+# its volume of 10: there to be heard, never over the music. It follows the
+# Music slider with the music, so turning one down turns both.
+SEA_WAVES_AMBIENCE = os.path.join(str(AUDIO_DIR), "Sea Waves - Sound Effect.mp3")
+SEA_WAVES_VOLUME = 100
 
 # The tick under every answer the player gives a message box. Louder than
 # the music on the same scale, because it is a fraction of a second long
@@ -271,6 +289,38 @@ RICE_MILL_SFX_VOLUME = 70
 # everyday action, not a reward or a machine starting up.
 BARN_DOOR_SFX = os.path.join(str(SOUND_EFFECT_DIR), "wooden_door.mp3")
 BARN_DOOR_SFX_VOLUME = 45
+
+# The swish of the catching net, once per swing at a fish
+# (game/locations/fishing/catching.py). On the same scale as the splash above.
+NET_SFX = os.path.join(str(SOUND_EFFECT_DIR), "net_catching.mp3")
+NET_SFX_VOLUME = 45
+
+# The swish of the fishing rod coming out - Q, or a cast off the shore
+# (game/locations/fishing/scene.py's _rod_out). A short, sharp clip, a touch
+# under the net on this scale.
+ROD_SFX = os.path.join(str(SOUND_EFFECT_DIR), "fishing_rod_taking_out.mp3")
+ROD_SFX_VOLUME = 40
+
+# A hop (Space), in every scene that has one (the shared character's jump()).
+# The clip is loud for its size - about three and a half times the rod's
+# average level - so it is set well down to land about level with the rod.
+HOP_SFX = os.path.join(str(SOUND_EFFECT_DIR), "hopping.mp3")
+HOP_SFX_VOLUME = 12
+
+# Footsteps on the fishing island's boards - the pier and the jetty - in place
+# of the grass ones (game/locations/fishing/scene.py's _footstep_sound). Cut
+# to its first footfall like those, which is far louder in its file than the
+# grass one is in its own: at a quarter of FOOTSTEP_VOLUME the two peak about
+# level, the wood a little more solid underfoot.
+WOOD_STEP_SFX = os.path.join(str(SOUND_EFFECT_DIR), "walking_on_wood.mp3")
+WOOD_STEP_VOLUME = 10
+
+# And on the rest of the island, sand. Its clip opens on a third of a second
+# of silence, so each footfall starts SAND_STEP_START seconds into it, just
+# ahead of the first step. Softer than the boards, a little over the grass.
+SAND_STEP_SFX = os.path.join(str(SOUND_EFFECT_DIR), "walking_on_sand.mp3")
+SAND_STEP_VOLUME = 25
+SAND_STEP_START = 0.34
 
 # The animalese voice library: one recording of every letter A-Z, each a
 # flat 0.15 seconds long, in one file. game/shared/dialogue/voice.py cuts letters out of it

@@ -30,6 +30,11 @@ class Inventory:
     onion: int = 0
     corn: int = 0
 
+    # Every fish landed, by species (game.locations.fishing.fish's names):
+    # the record the ingredient checklist lists as "Fish caught". Only ever
+    # added to - cooking uses the stock above, not this.
+    fish_caught: dict = field(default_factory=dict)
+
     # Scene 4 (Culinary Preparations & Completed Dishes)
     hangiri_cooled_rice: bool = False
     sashimi_slices: int = 0
@@ -43,9 +48,12 @@ class Inventory:
     CROP_KINDS = ("carrot", "onion", "corn")
 
     def add_fish(self, species=None):
-        """One fish landed: always a sushi fish, and counted by kind too
-        when it is one of the checklist's fish."""
+        """One fish landed: always a sushi fish, logged by species in
+        fish_caught, and counted by kind too when it is one of the
+        checklist's fish."""
         self.sushi_fish += 1
+        if species:
+            self.fish_caught[species] = self.fish_caught.get(species, 0) + 1
         kind = self.FISH_KINDS.get(species)
         if kind:
             setattr(self, kind, getattr(self, kind) + 1)

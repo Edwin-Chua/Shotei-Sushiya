@@ -44,10 +44,20 @@ class WaveCrests:
     DRIFT = (24.0, 52.0)         # canvas pixels per second
     CURRENT = math.radians(6)    # which way the swell runs, off due east
     SPREAD = math.radians(26)    # how far one crest may wander off it
-    PEAK_ALPHA = 165
+    # Drawn as generated: fully opaque, the same solid white as the squiggles
+    # painted into the sea. Only its first and last FADE seconds rise out of
+    # the water and sink back, so a crest never blinks on or off.
+    FULL_ALPHA = 255
+    FADE = 0.3
 
-    def __init__(self, sea_point):
+    SURFACE_TRIES = 12           # goes at finding open water for a whole crest
+
+    def __init__(self, sea_point, is_sea=None):
         self.sea_point = sea_point   # called for somewhere to surface
+        # And asked whether a point is open water, so a crest never runs
+        # over the jetty, the pier, a boat or the beach: it surfaces only
+        # where all of it is on the sea, and sinks where it would leave it.
+        self.is_sea = is_sea or (lambda x, y: True)
         self.textures = [texture_wave_crest(length) for length in (10, 14, 18)]
         self.sprites = arcade.SpriteList()
         for _ in range(self.COUNT):
@@ -57,9 +67,18 @@ class WaveCrests:
             # swell and fade together like a heartbeat.
             self._surface(crest, phase=random.random())
 
+    def _on_sea(self, crest, x, y):
+        """Whether all of `crest` would be on open water at (x, y): both its
+        ends and its middle."""
+        half = crest.width / 2
+        return all(self.is_sea(x + along, y) for along in (-half, 0.0, half))
+
     def _surface(self, crest, phase=0.0):
         crest.texture = random.choice(self.textures)
-        crest.center_x, crest.center_y = self.sea_point()
+        for _ in range(self.SURFACE_TRIES):
+            crest.center_x, crest.center_y = self.sea_point()
+            if self._on_sea(crest, crest.center_x, crest.center_y):
+                break
         heading = self.CURRENT + random.uniform(-self.SPREAD, self.SPREAD)
         speed = random.uniform(*self.DRIFT)
         crest.drift_x = math.cos(heading) * speed
@@ -73,12 +92,19 @@ class WaveCrests:
             if crest.age >= crest.life:
                 self._surface(crest)
                 continue
-            crest.center_x += crest.drift_x * dt
-            crest.center_y += crest.drift_y * dt
-            # One smooth rise and fall across its whole life, so crests swell
-            # up out of the water and sink back rather than blinking on.
-            crest.alpha = max(0, int(self.PEAK_ALPHA *
-                                     math.sin(math.pi * crest.age / crest.life)))
+            x = crest.center_x + crest.drift_x * dt
+            y = crest.center_y + crest.drift_y * dt
+            if self._on_sea(crest, x, y):
+                crest.center_x, crest.center_y = x, y
+            else:
+                # Up against the jetty, a boat or the shore: it stops there
+                # and sinks, rather than running on over the boards or sand.
+                crest.drift_x = crest.drift_y = 0.0
+                crest.age = max(crest.age, crest.life - self.FADE)
+            # Solid for its whole life but the very ends, where it rises out
+            # of the water and sinks back.
+            ramp = min(1.0, crest.age / self.FADE, (crest.life - crest.age) / self.FADE)
+            crest.alpha = max(0, int(self.FULL_ALPHA * ramp))
 
     def draw(self):
         self.sprites.draw()

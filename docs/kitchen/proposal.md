@@ -368,9 +368,9 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 
 **Step 1 — `gyudon_sear`**
 - Drag 3 single raw slices into three spots in the pan. Each landing makes a sizzle burst.
-- Doneness `d` rises by 0.22 per second. A ring around each slice shows `d`, with a gold zone at 0.70–0.88.
+- Doneness `d` rises by 0.22 per second. A ring around each slice shows `d`, with a green zone at 0.70–0.88 (gauges and bars use green for the best range, yellow for the next and red for too far).
 - Click a slice to flip it:
-  - inside the gold zone → 3
+  - inside the green zone → 3
   - 0.55–0.70 or 0.88–0.95 → 2
   - otherwise → 1
 - If `d` reaches 1.0 before the flip, the slice is **charred**:
@@ -454,7 +454,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
   - music ducks to 30 %
 
 **Step 3 — `fried_plate`**
-- Drag the pan over the plate on the left worktop. While it is over the plate and the mouse is held, it tips; let go when the tilt is in the gold (the same tilt rules as `gyudon_slide`).
+- Drag the pan over the plate on the left worktop. While it is over the plate and the mouse is held, it tips; let go when the tilt is in the green (the same tilt rules as `gyudon_slide`).
 - Let go anywhere else and the pan goes back on the burner.
 - The rice flies onto the plate and `fried_rice.png` pops in with a golden glow. Tipped too far, the rice splashes. Banner: "Golden Fried Rice complete!".
 

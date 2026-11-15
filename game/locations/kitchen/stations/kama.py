@@ -21,7 +21,8 @@ from game.locations.kitchen import events as ev
 from game.locations.kitchen.fire import jet_cells
 from game.locations.kitchen.fx import presets
 from game.locations.kitchen.fx.fire import PixelFire
-from game.locations.kitchen.panel import AQUA, BAND, CREAM, GOLD, INK, draw_label, ease_out_back
+from game.locations.kitchen.panel import (BAND, CREAM, GOLD, INK, RANGE_BAD, RANGE_BEST, RANGE_OKAY,
+                                          draw_label, ease_out_back)
 from game.locations.kitchen.stations import kama_rules as rules
 from game.locations.kitchen.stations.base import StationPanel, Step
 
@@ -475,7 +476,8 @@ def draw_knuckle_gauge(context, level):
         return bottom + (top - bottom) * value / 100
 
     arcade.draw_lrbt_rectangle_filled(left - 6, right + 6, bottom - 6, top + 6, BAND)
-    for reach, colour in ((rules.WATER_GREAT, (*AQUA, 90)), (rules.WATER_PERFECT, (*GOLD, 150))):
+    arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, (*RANGE_BAD, 110))
+    for reach, colour in ((rules.WATER_GREAT, RANGE_OKAY), (rules.WATER_PERFECT, RANGE_BEST)):
         arcade.draw_lrbt_rectangle_filled(left, right, at_level(rules.WATER_TARGET - reach),
                                           at_level(rules.WATER_TARGET + reach), colour)
     if level > 0:
@@ -640,7 +642,7 @@ class HeatStep(KamaStep):
         draw_label(english, x, y - 36, CREAM, 18)
 
     def _draw_timeline(self):
-        """The rhyme as a strip: time across, flame up. The gold boxes are
+        """The rhyme as a strip: time across, flame up. The green boxes are
         where the flame should be; the line is where it has been."""
         left, bottom = self.context.at(0.50, 0.68)
         right, top = self.context.at(0.95, 0.78)
@@ -656,7 +658,7 @@ class HeatStep(KamaStep):
             alpha = 190 if index == self.rhyme.phase else 90
             arcade.draw_lrbt_rectangle_filled(at_time(start), at_time(end), at_flame(low),
                                               max(at_flame(high), at_flame(low) + 4),
-                                              (*GOLD, alpha))
+                                              (*RANGE_BEST, alpha))
             if index:
                 arcade.draw_line(at_time(start), bottom, at_time(start), top, CREAM, 1)
         points = [(at_time(t), at_flame(f)) for t, f in self.trail]
@@ -665,7 +667,7 @@ class HeatStep(KamaStep):
         now = at_time(self.rhyme.time)
         arcade.draw_line(now, bottom - 6, now, top + 6, GOLD, 3)
         low, high = self.rhyme.band
-        colour = GOLD if low <= self.flame <= high else WARNING
+        colour = RANGE_BEST if low <= self.flame <= high else RANGE_BAD
         arcade.draw_circle_filled(now, at_flame(self.flame), 9, colour)
         arcade.draw_circle_outline(now, at_flame(self.flame), 9, INK, 2)
 

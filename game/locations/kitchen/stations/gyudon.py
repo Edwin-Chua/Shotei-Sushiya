@@ -26,7 +26,8 @@ from game.locations.kitchen import events as ev
 from game.locations.kitchen.fire import jet_cells
 from game.locations.kitchen.fx import presets
 from game.locations.kitchen.fx.fire import PixelFire
-from game.locations.kitchen.panel import AQUA, BAND, CREAM, GOLD, INK, draw_label, ease_out_back
+from game.locations.kitchen.panel import (BAND, CREAM, GOLD, INK, RANGE_BAD, RANGE_BEST,
+                                          RANGE_OKAY, draw_label, ease_out_back)
 from game.locations.kitchen.scoring import GRADES
 from game.locations.kitchen.stations import gyudon_rules as rules
 from game.locations.kitchen.stations.base import StationPanel, Step
@@ -243,20 +244,20 @@ def yolk_texture(broken):
 
 
 def draw_doneness_ring(x, y, doneness, clock, radius=22):
-    """A small ring that fills clockwise as a slice browns, with the gold
+    """A small ring that fills clockwise as a slice browns, with the green
     zone to flip it in marked on its track."""
     low, high, _stars = rules.FLIP_WINDOWS[0]
     size = radius * 2
     arcade.draw_circle_filled(x, y, radius + 7, BAND)
     arcade.draw_arc_outline(x, y, size, size, (*CREAM, 70), 0, 360, 6)
-    arcade.draw_arc_outline(x, y, size, size, GOLD, 90 - 360 * high, 90 - 360 * low, 7)
+    arcade.draw_arc_outline(x, y, size, size, RANGE_BEST, 90 - 360 * high, 90 - 360 * low, 7)
     in_zone = low <= doneness <= high
-    colour = GOLD if in_zone else (WARNING if doneness > high else CREAM)
+    colour = RANGE_BEST if in_zone else (RANGE_BAD if doneness > high else CREAM)
     if doneness > 0:
         arcade.draw_arc_outline(x, y, size - 12, size - 12, colour, 90 - 360 * doneness, 90, 5)
     if in_zone:
         pulse = 0.5 + 0.5 * math.sin(clock * 14)
-        arcade.draw_circle_outline(x, y, radius + 10 + 3 * pulse, (*GOLD, int(120 + 120 * pulse)), 3)
+        arcade.draw_circle_outline(x, y, radius + 10 + 3 * pulse, (*RANGE_BEST, int(120 + 120 * pulse)), 3)
 
 
 # ==========================================================================
@@ -489,8 +490,8 @@ class SearStep(GyudonStep):
         if self.jug is not None:
             return "Click the sauce jug to pour it in"
         if len(self.pan.slices) < len(SPOTS):
-            return "Drag the beef into the pan - flip each slice when its ring is in the gold"
-        return "Click each slice to flip it when its ring is in the gold"
+            return "Drag the beef into the pan - flip each slice when its ring is in the green"
+        return "Click each slice to flip it when its ring is in the green"
 
     @property
     def demo(self):
@@ -894,9 +895,9 @@ class EggStep(GyudonStep):
         great = rules.NEEDLE_WINDOWS[1][0] * half
         perfect = rules.NEEDLE_WINDOWS[0][0] * half
         arcade.draw_lrbt_rectangle_filled(x - half - 12, x + half + 12, y - 24, y + 24, BAND)
-        arcade.draw_lrbt_rectangle_filled(x - half, x + half, y - 8, y + 8, (*CREAM, 60))
-        arcade.draw_lrbt_rectangle_filled(x - great, x + great, y - 10, y + 10, (*AQUA, 170))
-        arcade.draw_lrbt_rectangle_filled(x - perfect, x + perfect, y - 12, y + 12, GOLD)
+        arcade.draw_lrbt_rectangle_filled(x - half, x + half, y - 8, y + 8, (*RANGE_BAD, 150))
+        arcade.draw_lrbt_rectangle_filled(x - great, x + great, y - 10, y + 10, RANGE_OKAY)
+        arcade.draw_lrbt_rectangle_filled(x - perfect, x + perfect, y - 12, y + 12, RANGE_BEST)
         off = self.off if self.cracked is not None else self.needle.offset(self.clock)
         needle_x = x + off * half
         arcade.draw_lrbt_rectangle_filled(needle_x - 5, needle_x + 5, y - 28, y + 28, INK)
@@ -906,7 +907,7 @@ class EggStep(GyudonStep):
 class SlideStep(GyudonStep):
     id = "gyudon_slide"
     title = "Into the bowl"
-    instruction = "Drag the pan by its handle over the bowl - let go when the tilt is in the gold"
+    instruction = "Drag the pan by its handle over the bowl - let go when the tilt is in the green"
     BOWL_SECONDS = 0.35     # the empty bowl popping onto the worktop
     FILL_AT = 0.6           # the rice going in
     READY_AT = 0.9          # the pan can be picked up
@@ -1123,7 +1124,7 @@ class SlideStep(GyudonStep):
         arcade.draw_ellipse_outline(x, top, 190, 70, (*GOLD, int(140 + 100 * pulse)), 4)
 
     def _draw_gauge(self):
-        """How far the pan is tipped: gold for just right, blue either side,
+        """How far the pan is tipped: green for just right, yellow either side,
         red where the sauce splashes."""
         bowl_x, bowl_y = self.bowl
         x, bottom, height = bowl_x - 140, bowl_y - 60, 200
@@ -1133,11 +1134,11 @@ class SlideStep(GyudonStep):
 
         (low3, high3, _), (low2, high2, _) = rules.TILT_WINDOWS
         arcade.draw_lrbt_rectangle_filled(x - 22, x + 22, bottom - 12, bottom + height + 12, BAND)
-        arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(0.0), at(1.0), (*CREAM, 50))
-        arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(low2), at(high2), (*AQUA, 170))
-        arcade.draw_lrbt_rectangle_filled(x - 12, x + 12, at(low3), at(high3), GOLD)
+        arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(0.0), at(1.0), (*RANGE_BAD, 110))
+        arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(low2), at(high2), RANGE_OKAY)
+        arcade.draw_lrbt_rectangle_filled(x - 12, x + 12, at(low3), at(high3), RANGE_BEST)
         arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(rules.SPLASH_ABOVE), at(1.0),
-                                          (*WARNING, 190))
+                                          RANGE_BAD)
         marker = at(self.tilt.amount)
         arcade.draw_lrbt_rectangle_filled(x - 26, x + 26, marker - 5, marker + 5, INK)
         arcade.draw_lrbt_rectangle_filled(x - 24, x + 24, marker - 3, marker + 3, CREAM)

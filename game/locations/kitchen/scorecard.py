@@ -63,6 +63,17 @@ def stamp_texture():
     return _textures["stamp"]
 
 
+def _hint_lines(text, limit=22):
+    """A badge hint on one line if it fits, else on two, split at the space
+    nearest its middle. No word is cut, and the hints of neighbouring badges,
+    240 px apart, never touch."""
+    if len(text) <= limit:
+        return text
+    spaces = [index for index, char in enumerate(text) if char == " "]
+    cut = min(spaces, key=lambda index: abs(index - len(text) / 2))
+    return text[:cut] + "\n" + text[cut + 1:]
+
+
 def badge_texture(key):
     """One badge from the 2 x 2 sheet, or a black box with its name."""
     if key not in _textures:
@@ -285,8 +296,8 @@ class Scorecard:
                 draw_label(name, x, BADGE_Y - 70, INK, 16)
             else:
                 draw_label("???", x, BADGE_Y, CREAM, 26)
-                arcade.draw_text(hint, x, BADGE_Y - 60, INK_SOFT, 13, width=220,
-                                 align="center", anchor_x="center", anchor_y="top",
+                arcade.draw_text(_hint_lines(hint), x, BADGE_Y - 60, INK_SOFT, 13,
+                                 width=240, align="center", anchor_x="center", anchor_y="top",
                                  multiline=True, font_name=game_font())
 
     def _draw_buttons(self):

@@ -45,6 +45,7 @@ class DirectionalCharacter(arcade.Sprite):
         self.step = 0             # which drawing of the current pose is showing
         self.dust = ParticleField(max_count=24)   # footstep dust behind the boots
         self._dust_timer = 0.0
+        self._footstep_wait = 0.0
         # What a footfall sounds like: None for the shared grass footsteps,
         # or a function a scene with other ground sets, handing back the
         # sound for wherever his boots are (the fishing island's boards).
@@ -125,8 +126,7 @@ class DirectionalCharacter(arcade.Sprite):
         """Stand him with his boots on (x, y) rather than his middle."""
         self.base_x = x - self.current.boot_offset
         self.base_y = y + self.current.foot_drop
-        if hasattr(self, 'dust'):
-            self.dust.clear()       # a teleport leaves no trail behind
+        self.dust.clear()           # a teleport leaves no trail behind
 
     # -- moving ---------------------------------------------------------------
     def walk(self, dx, dy, dt, can_stand=None, running=False):
@@ -141,7 +141,7 @@ class DirectionalCharacter(arcade.Sprite):
         the legs over faster to match."""
         self.pace = self.RUN_FACTOR if running else 1.0
         dt *= self.pace
-        self._footstep_wait = max(0.0, getattr(self, '_footstep_wait', 0.0) - dt)
+        self._footstep_wait = max(0.0, self._footstep_wait - dt)
         self.is_walking = not (dx == 0 and dy == 0)
         if not self.is_walking:
             self._footstep_wait = 0.0

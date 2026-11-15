@@ -103,11 +103,8 @@ class DocumentPopup:
         self.centre = (SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 20)
         self.on_travel = on_travel if kind == MAP else None
         self.hovered = None          # island key under the mouse / keyboard
-        self.notice = ""             # a short message, e.g. "not open yet"
-        self.notice_until = 0.0
         if self.travel:              # start on the first island you can sail to
-            from game.app.travel import is_open
-            self.hovered = next((k for k in self._destinations() if is_open(k)), None)
+            self.hovered = self._destinations()[0]
 
     # -- travel map -------------------------------------------------------------
     @property
@@ -116,7 +113,7 @@ class DocumentPopup:
 
     @property
     def here(self):
-        return getattr(self.state, "island", "home")
+        return self.state.island
 
     def _map_rect(self):
         width, height = self.SIZES[MAP]
@@ -141,12 +138,7 @@ class DocumentPopup:
         return [key for key in MAP_ISLANDS if key != self.here]
 
     def _choose(self, key):
-        from game.app.travel import ISLANDS, is_open
         if key is None or key == self.here:
-            return
-        if not is_open(key):
-            self.notice = f"{ISLANDS[key].name} is not open yet."
-            self.notice_until = self.age + 2.0
             return
         self.on_travel(key)
 
@@ -255,22 +247,11 @@ class DocumentPopup:
     def _ink(alpha, colour=INK_WARM):
         return (colour[0], colour[1], colour[2], alpha)
 
-    def _draw_title(self, cx, top, alpha):
-        _draw_text(self.TITLES[self.kind], cx, top - 62, self._ink(alpha),
-                         font_size=30, anchor_x="center", bold=True)
-        arcade.draw_line(cx - 220, top - 78, cx + 220, top - 78,
-                         (190, 165, 135, alpha), 2)
-        arcade.draw_circle_filled(cx, top - 78, 5, (160, 125, 90, alpha))
-
     def _draw_hint(self, cx, bottom, alpha, font=None):
         if self.travel:
-            if self.notice and self.age < self.notice_until:
-                _draw_text(self.notice, cx, bottom + 26, self._ink(alpha, (170, 50, 46)),
-                           font_size=18, anchor_x="center")
-            else:
-                _draw_text("Click an island to set sail  -  A/D + Enter  -  Esc to close",
-                           cx, bottom + 26, self._ink(alpha, (120, 95, 75)),
-                           font_size=17, anchor_x="center")
+            _draw_text("Click an island to set sail  -  A/D + Enter  -  Esc to close",
+                       cx, bottom + 26, self._ink(alpha, (120, 95, 75)),
+                       font_size=17, anchor_x="center")
             return
         if not self.can_dismiss:
             return
@@ -307,8 +288,7 @@ class DocumentPopup:
 
         self._draw_fancy_title(LETTER, cx, top - 82, top - 104, alpha)
 
-        character = getattr(self.state, "character", "female")
-        greeting, _, body = letter_text(character).partition(", ")
+        greeting, _, body = letter_text(self.state.character).partition(", ")
         body = body[:1].upper() + body[1:]
         _draw_text(greeting + ",", left + 110, top - 184, ink, font_size=32,
                          font_name=font)
@@ -446,10 +426,9 @@ class DocumentPopup:
         arcade.draw_circle_filled(px, cy, 1.5, (30, 24, 20, int(alpha * 0.55)))
 
     def _travel_note(self, key):
-        from game.app.travel import is_open
         if key == self.here:
             return None
-        return "Click to sail" if is_open(key) else "Coming soon"
+        return "Click to sail"
 
     def _draw_plaque(self, x, y, label, note, alpha, small=False, glow=None):
         """A parchment label, readable over painted art. `glow` (0..1) adds a
@@ -527,10 +506,10 @@ class DocumentPopup:
         return icon
 
     def _have(self, field):
-        return getattr(self.state.inventory, field, 0)
+        return getattr(self.state.inventory, field)
 
     def _quest_done(self):
-        return self._have("mythical_fish") > 0 or getattr(self.state, "captain_unlocked", False)
+        return self._have("mythical_fish") > 0 or self.state.captain_unlocked
 
     def _count_pill(self, right, middle, have, need, alpha):
         done = have >= need
@@ -644,11 +623,5 @@ def ingredients_collected(state):
     its footer: each row counts up to the amount it needs."""
     inventory = state.inventory
     rows = [row for _, section in DocumentPopup.CHECKLIST for row in section]
-    have = sum(min(getattr(inventory, field, 0), need) for field, _, _, need, _ in rows)
+    have = sum(min(getattr(inventory, field), need) for field, _, _, need, _ in rows)
     return have, sum(need for _, _, _, need, _ in rows)
-
-
-def ingredients_ready(state):
-    """Whether every ingredient on the checklist has been collected."""
-    have, need = ingredients_collected(state)
-    return have >= need

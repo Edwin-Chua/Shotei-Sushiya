@@ -38,15 +38,13 @@ class Journal:
         return self.document is not None or self.confirm is not None
 
     def open(self, kind):
-        controls = getattr(self.scene, "controls", None)
-        if controls is not None:
-            controls.clear()
+        self.scene.controls.clear()
         get_click_sound().play()
         on_travel = None
         if kind == MAP and self.travel:
             on_travel = self._picked
             from game.app.travel import ISLANDS, warm_up
-            here = getattr(self.scene.state, "island", "home")
+            here = self.scene.state.island
             for key in ISLANDS:          # start loading while the player decides
                 if key != here:
                     warm_up(key)
@@ -55,9 +53,7 @@ class Journal:
     def close(self):
         self.document = None
         self.confirm = None
-        controls = getattr(self.scene, "controls", None)
-        if controls is not None:
-            controls.clear()
+        self.scene.controls.clear()
 
     # -- travel -----------------------------------------------------------------
     def _picked(self, key):

@@ -30,14 +30,9 @@ _RESTAURANT_LOCK = threading.Lock()
 
 
 def get_restaurant_backdrop():
-    """Read the home island once per run. Returns None if the file is
-    missing, which sends the caller back to the painted backdrop."""
+    """Read the home island once per run."""
     global _RESTAURANT_BACKDROP
     with _RESTAURANT_LOCK:
         if _RESTAURANT_BACKDROP is None:
-            if not os.path.isfile(RESTAURANT_BACKGROUND):
-                print(f"{os.path.relpath(RESTAURANT_BACKGROUND, PROJECT_DIR)} not "
-                      "found - using the painted backdrop.")
-                return None
             _RESTAURANT_BACKDROP = RestaurantBackdrop()
     return _RESTAURANT_BACKDROP

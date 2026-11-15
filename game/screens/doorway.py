@@ -40,10 +40,8 @@ class DoorTransition(arcade.View):
         stop_music()                     # the next scene starts its own track
         scene = self.build(self.state)
         self.window.show_view(scene)
-        character = getattr(scene, "character", None)
-        x, y = character.feet if character is not None else (SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 - 45)
-        if hasattr(self.window, "iris_open"):
-            self.window.iris_open(x, y + 45, IRIS_OPEN)
+        x, y = scene.character.feet
+        self.window.iris_open(x, y + 45, IRIS_OPEN)
 
     def on_draw(self):
         self.clear()

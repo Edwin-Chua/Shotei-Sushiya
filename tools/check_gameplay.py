@@ -600,7 +600,8 @@ def check_captain(window, island, out):
     sailing = window.current_view
     assert isinstance(sailing, CaptainsBoat) and sailing.destination == "farming"
     assert len(sailing.boat) == 4 and sailing.boat[0].height == 112
-    assert sailing.start == sailing._point(DOCKS["fishing"])   # from his jetty
+    # From his jetty: the sea route sets out from the open water off its tip.
+    assert math.dist(sailing.path[0], sailing._point(DOCKS["fishing"])) < 40, sailing.path[0]
     while sailing._progress() < 0.5:
         sailing.on_update(1 / 30)
     sailing.on_draw()
@@ -653,13 +654,14 @@ def main():
             restaurant.on_update(1 / 30)
         x, y, _, _ = travel_map._island_box("fishing")
         restaurant.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
-        assert restaurant.document is None and not travel_map.notice
+        assert restaurant.document is None
         assert restaurant.dialogue.options == [restaurant.SAIL, restaurant.STAY]
         restaurant.dialogue.picked = 0
         restaurant.on_key_press(arcade.key.ENTER, 0)
         sailing = window.current_view
         assert isinstance(sailing, SailingScene) and sailing.destination == "fishing"
-        assert sailing.end == sailing._point(DOCKS["fishing"])    # ties up at the jetty
+        # Ties up at the jetty, Momoshima's dock on the map.
+        assert math.dist(sailing.path[-1], sailing._point(DOCKS["fishing"])) < 40, sailing.path[-1]
         sailing.on_key_press(arcade.key.ENTER, 0)      # skip to the arrival
         run_until(window, sailing, 60, lambda: window.current_view is not sailing)
         fishing = window.current_view

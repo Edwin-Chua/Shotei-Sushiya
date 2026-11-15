@@ -9,8 +9,6 @@ the player's view; they still work. The layout is worked out once per string.
 
 import re
 
-import arcade
-
 from game.shared.text import label
 from game.shared.widgets import panel
 

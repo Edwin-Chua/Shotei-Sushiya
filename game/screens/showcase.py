@@ -6,12 +6,9 @@ text into assets. All positions use the project's virtual canvas.
 """
 import arcade
 
-from game.app.constants import GENERATED_DIR, INK_WARM, CREAM
+from game.app.constants import GENERATED_DIR, CREAM
 from game.screens.settings_art import ensure_settings_slices
 from pathlib import Path
-
-# Local alias for backwards compatibility
-INK = INK_WARM
 
 
 def rect(box, color):
@@ -60,25 +57,3 @@ class ShowcaseArt:
         rect((left + 3, bottom + 3, right - 3, top - 3),
              (221, 163, 77) if active else (238, 211, 159))
         arcade.draw_line(left + 4, top - 5, right - 4, top - 5, CREAM, 2)
-
-    @staticmethod
-    def card_points(left, bottom, right, top, inset=0):
-        return [(left + 48 + inset, bottom + inset),
-                (right + 48 - inset, bottom + inset),
-                (right - 25 - inset, top - inset),
-                (left - 25 + inset, top - inset)]
-
-    def banner(self, box, color, active=False):
-        left, bottom, right, top = box
-        points = self.card_points(left, bottom, right, top)
-        arcade.draw_polygon_filled([(x + 10, y - 12) for x, y in points], (48, 31, 23, 100))
-        arcade.draw_polygon_filled(points, (73, 46, 31))
-        arcade.draw_polygon_filled(self.card_points(left, bottom, right, top, 5), color)
-        # Translucent diagonal light bands stay inside the inset banner.
-        for row in range(7):
-            y = bottom + 100 + row * 52
-            shift = 48 - 73 * ((y - bottom) / (top - bottom))
-            arcade.draw_line(left + shift + 17, y, right + shift - 17, y + 16,
-                             (255, 244, 200, 22), 13)
-        arcade.draw_polygon_outline(self.card_points(left, bottom, right, top, 10),
-                                    CREAM if active else (231, 202, 143, 140), 2)

@@ -90,5 +90,4 @@ def get_delivery_textures():
         _TEXTURES[action+'_west'] = frames
         _TEXTURES[action+'_east'] = [arcade.Texture(ImageOps.mirror(t.image)) for t in frames]
     _TEXTURES['boat_west'] = _TEXTURES['row_west'][0]
-    _TEXTURES['boat_east'] = _TEXTURES['row_east'][0]
     return _TEXTURES

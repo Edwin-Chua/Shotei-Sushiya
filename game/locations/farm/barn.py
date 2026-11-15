@@ -62,6 +62,25 @@ from game.shared.world.npc import NPC
 BARN_INTERIOR_BACKGROUND = os.path.join(str(BACKGROUNDS_DIR),
                                         "inside_barn.png")
 
+# The two stalls' own fence rail/post/gate, cropped out of inside_barn.png
+# onto a transparent background and drawn back over the room on top of the
+# cows - the same "second copy of pixels already painted into the
+# background" idea game/shared/world/overlays.py's OverlayLibrary uses for
+# the outdoor barn/rice-mill buildings (BARN_OVERLAY/RICE_MILL_OVERLAY in
+# game/app/constants.py), kept as this file's own plain sprites instead of
+# going through that library: a building's overlay has to be sorted against
+# the player's own current position every frame (in front of him on one
+# side of the ground line, behind him on the other), which is what that
+# machinery's depth-line testing is for. A stall's fence has no such
+# question to answer - the cow is confined to its own stall by
+# WanderingAnimal's own area the whole time, so the rail is in front of it
+# unconditionally, every frame, with nothing to depth-sort against. Each is
+# a full 1920x1080 canvas, mostly transparent, loaded and sized exactly like
+# self.background above so it lands pixel for pixel on the copy of the same
+# fence already painted into the room.
+LEFT_FENCE_OVERLAY = os.path.join(str(BACKGROUNDS_DIR), "barn_fence_left.png")
+RIGHT_FENCE_OVERLAY = os.path.join(str(BACKGROUNDS_DIR), "barn_fence_right.png")
+
 
 class BarnInteriorScene(GameplayScene):
     """One room: the inside of the barn."""
@@ -210,24 +229,35 @@ class BarnInteriorScene(GameplayScene):
     # past the fence's own top rail the way 165 did in the same composite.
     COW_HEIGHT = 150
 
-    # Where in each stall a cow actually belongs, biased down into the hay
-    # rather than the stall rectangle's own geometric centre. Found by
-    # stretching inside_barn.png to the full 1920x1080 canvas exactly as
-    # __init__ does below, then sampling it back: within LEFT_STALL (and,
-    # checked the same way, RIGHT_STALL) the horizontal slatted rail and its
-    # corner/gate posts occupy roughly the top 60% of the stall rectangle
-    # (arcade y ~500-640 - e.g. (204,11,1) and (238,178,130), fence-post red
-    # and cream, sampled at x=600,y=570), while the hay pile itself sits in
-    # the bottom ~40% (arcade y 410-500 - e.g. (253,205,37) and (250,174,8),
-    # straw yellow/orange, sampled at x=600,y=480/460) closer to WALK_AREA.
-    # The old start_y (each stall's own vertical middle, y=525) landed
-    # squarely in the rail band, which is what made both cows read as
-    # standing at/in front of the fence rather than settled in the hay behind
-    # it. COW_HAY_SPAN narrows each cow's own start/wander area to that
-    # bottom band - LEFT_STALL/RIGHT_STALL themselves are left untouched, as
+    # How much of each stall's own vertical extent a cow may wander, now that
+    # LEFT_FENCE_OVERLAY/RIGHT_FENCE_OVERLAY (see that pair's own comment
+    # above) are drawn over the cow on every frame: standing anywhere near
+    # the rail no longer reads as standing IN FRONT of it, because the rail's
+    # own pixels are now painted back on top. That is what used to force the
+    # cow's own area down into a narrow band at the stall's bottom
+    # (COW_HAY_SPAN, 90px tall, replaced here) - a tight confinement working
+    # around a visual conflict the overlay now handles directly, rather than
+    # a rule about where a cow sensibly stands in a pen.
+    #
+    # COW_AREA_TOP_MARGIN insets the area's own top off the stall's own top
+    # (LEFT_STALL/RIGHT_STALL's shared top edge, the back wall behind the
+    # rail) by a little, so a cow standing at the very top of its wander area
+    # still reads as inside the pen rather than with its feet on the back
+    # wall's own base. LEFT_STALL/RIGHT_STALL themselves are left untouched -
     # they still need to cover the whole fenced pen for the player's own
-    # collision exclusion.
-    COW_HAY_SPAN = 90
+    # collision exclusion - so the wander area is still built from them
+    # below, strictly inside their own bounds, never past the fence line.
+    COW_AREA_TOP_MARGIN = 15
+
+    # How far above each stall's own bottom edge (the hay/floor edge nearest
+    # the open aisle - LEFT_STALL/RIGHT_STALL's shared bottom) a cow starts.
+    # The stall's own bottom edge is the fence line itself, so this cannot be
+    # pushed any lower without starting a cow outside its own pen - this
+    # instead moves the START POINT down from the old hay band's own middle
+    # (which sat 45px up) to just clear of the floor edge, so a cow spends
+    # most of a fresh run deep in the stall rather than already most of the
+    # way up toward the rail.
+    COW_START_Y_OFFSET = 20
 
     # Canvas pixels a second - slower than either chicken (CHICKEN_SPEED=26,
     # ROOSTER_SPEED=32): a cow pacing a small pen reads as shifting its
@@ -240,6 +270,27 @@ class BarnInteriorScene(GameplayScene):
     # not suit the room's artwork, so this sits at parity with every other
     # scene's camera for now.
     CAMERA_ZOOM = 1.0
+
+    @staticmethod
+    def _load_fence_overlay(path):
+        """One stall's fence overlay, sized onto the canvas exactly like
+        self.background above - see LEFT_FENCE_OVERLAY's own comment.
+
+        An empty SpriteList, not None, when the file is missing: on_draw can
+        draw() it unconditionally either way, the same convention
+        FarmIslandScene's own _load_overlay uses for the barn/rice-mill
+        buildings."""
+        sprites = arcade.SpriteList()
+        if os.path.isfile(path):
+            sprite = make_sprite(arcade.load_texture(path),
+                                 SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
+            sprite.width = SCREEN_WIDTH
+            sprite.height = SCREEN_HEIGHT
+            sprites.append(sprite)
+        else:
+            print(f"{os.path.relpath(path)} not found - the cow in that "
+                  "stall will not be hidden behind its own fence.")
+        return sprites
 
     def __init__(self, state: GameState = None, return_to=None):
         """`return_to` is the position (Arcade x, y) FarmIslandScene should
@@ -259,6 +310,13 @@ class BarnInteriorScene(GameplayScene):
         else:
             print(f"{os.path.relpath(BARN_INTERIOR_BACKGROUND)} not found - "
                   "showing a plain floor instead.")
+
+        # The two stalls' own fence overlays (see LEFT_FENCE_OVERLAY's own
+        # comment above) - loaded and sized exactly like self.background
+        # itself, each its own small SpriteList so on_draw can draw them
+        # after the cows without touching self.background's own list.
+        self.left_fence = self._load_fence_overlay(LEFT_FENCE_OVERLAY)
+        self.right_fence = self._load_fence_overlay(RIGHT_FENCE_OVERLAY)
 
         art = get_character_art(self.state.character)
         self.character = BarnCharacter(art, *self.ENTRY_AT)
@@ -312,17 +370,16 @@ class BarnInteriorScene(GameplayScene):
                       "<action>/<action>_<facing>_<n>.png")
                 continue
             left, bottom, right, top = stall
-            # The cow's own area is the stall's bottom COW_HAY_SPAN (the hay
-            # band - see COW_HAY_SPAN's own comment above), not the whole
-            # fenced pen: the rail/gate band above it is dressing the cow
-            # should never be drawn standing in, let alone wander into.
-            # LEFT_STALL/RIGHT_STALL stay untouched for the player's own
-            # collision exclusion, which still needs to cover the whole pen.
-            hay_area = (left, bottom, right, bottom + self.COW_HAY_SPAN)
+            # The cow's own wander area, strictly inside the stall's own
+            # fenced bounds (see COW_AREA_TOP_MARGIN's own comment above) -
+            # never past LEFT_STALL/RIGHT_STALL's own left/right/bottom/top,
+            # which still mark the fence line itself for the player's own
+            # collision exclusion.
+            wander_area = (left, bottom, right, top - self.COW_AREA_TOP_MARGIN)
             start_x = (left + right) / 2
-            start_y = bottom + self.COW_HAY_SPAN / 2
+            start_y = bottom + self.COW_START_Y_OFFSET
             self.cows.append(WanderingAnimal(
-                frames, start_x, start_y, self.COW_HEIGHT, hay_area,
+                frames, start_x, start_y, self.COW_HEIGHT, wander_area,
                 can_stand=None, speed=self.COW_SPEED, name=name))
         self.collection_popup = CollectionPopup()
         # self.dialogue is None exactly when nobody is talking - the same
@@ -545,6 +602,13 @@ class BarnInteriorScene(GameplayScene):
             self.barn_keeper.draw()
             for cow in self.cows:
                 cow.draw()
+            # The fence overlays, on top of the cows unconditionally (see
+            # LEFT_FENCE_OVERLAY's own comment) - but before self.characters,
+            # since the player can never set foot in either stall to begin
+            # with (LEFT_STALL/RIGHT_STALL's own exclusion from _can_stand)
+            # and so never needs to be drawn behind this rail at all.
+            self.left_fence.draw()
+            self.right_fence.draw()
             self.characters.draw()
 
         # UI goes through the shared, always-zoom-1, always-centred canvas

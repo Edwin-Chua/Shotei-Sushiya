@@ -637,3 +637,18 @@ class DocumentPopup:
         _draw_text(message, cx, bottom + 82,
                    self._ink(alpha, self.GREEN if have >= need else INK_WARM),
                    font_size=22, anchor_x="center", anchor_y="center")
+
+
+def ingredients_collected(state):
+    """(have, need) across the ingredient checklist, counted the same way as
+    its footer: each row counts up to the amount it needs."""
+    inventory = state.inventory
+    rows = [row for _, section in DocumentPopup.CHECKLIST for row in section]
+    have = sum(min(getattr(inventory, field, 0), need) for field, _, _, need, _ in rows)
+    return have, sum(need for _, _, _, need, _ in rows)
+
+
+def ingredients_ready(state):
+    """Whether every ingredient on the checklist has been collected."""
+    have, need = ingredients_collected(state)
+    return have >= need

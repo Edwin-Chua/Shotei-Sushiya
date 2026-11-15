@@ -6,6 +6,8 @@ colour, missed as "???" with a hint), and Play again / Finish. Every number
 comes from scoring.py.
 """
 
+import math
+
 import arcade
 from PIL import Image
 
@@ -22,7 +24,7 @@ from game.shared.text import game_font
 BOX = (330, 130, 1590, 950)
 PAPER = (238, 222, 190)
 INK_SOFT = (120, 86, 60)
-STAMP_RED = (196, 44, 40)
+STAMP_INK = (168, 22, 46)       # the crimson of the stamp's rings
 STAMP_SIZE = 230
 STAMP_AT = (1300, 690)
 STAMP_TILT = -8                 # degrees
@@ -72,8 +74,10 @@ def badge_texture(key):
             left, top = (index % 2) * cell_w, (index // 2) * cell_h
             image = sheet.crop((left, top, left + cell_w, top + cell_h))
             box = image.getchannel("A").getbbox()
-            image = (image.crop(box) if box else image).resize((BADGE_SIZE, BADGE_SIZE),
-                                                               Image.NEAREST)
+            image = image.crop(box) if box else image
+            # By its height, so the medal and its ribbon keep their shape.
+            width = max(1, round(image.width * BADGE_SIZE / image.height))
+            image = image.resize((width, BADGE_SIZE), Image.NEAREST)
         else:
             art._report_missing("badges")
             image = art.stand_in_image(name, (BADGE_SIZE, BADGE_SIZE))
@@ -215,16 +219,41 @@ class Scorecard:
         t = (self.age - self.STAMP_DELAY) / self.STAMP_SECONDS
         if t <= 0:
             return
-        t = min(1.0, t)
-        scale = 2.0 - t * t                 # falls from twice its size, faster as it lands
-        texture = stamp_texture()
         x, y = STAMP_AT
+        landed = self.age - self.STAMP_DELAY - self.STAMP_SECONDS     # seconds since it landed
+        if t < 1.0:
+            scale = 2.0 - t * t             # falls from twice its size, faster as it lands
+        else:
+            # Pressed down a touch as it lands, then springing back.
+            scale = 1.0 - 0.06 * math.sin(math.pi * min(landed / 0.15, 1.0))
+            if landed < 0.35:
+                # Ink squeezed out round the edge, spreading and fading.
+                spread = landed / 0.35
+                arcade.draw_circle_outline(x, y, STAMP_SIZE / 2 * (1 + 0.22 * spread),
+                                           (*STAMP_INK, int(130 * (1 - spread))), 5)
         size = STAMP_SIZE * scale
-        arcade.draw_texture_rect(texture, arcade.XYWH(x, y, size, size), angle=STAMP_TILT,
+        arcade.draw_texture_rect(stamp_texture(), arcade.XYWH(x, y, size, size), angle=STAMP_TILT,
                                  alpha=int(255 * min(1.0, t * 2)), pixelated=True)
         if t >= 1.0:
-            colour = STAMP_RED if art.exists("rank_stamp") else (236, 96, 80)
-            draw_label(self.rank_name, x, y, colour, 24)
+            self._draw_rank_name(x, y, scale)
+
+    def _draw_rank_name(self, x, y, scale):
+        """The rank name inked inside the rings: two lines (Legendary / Feast),
+        tilted with the stamp, with a faint second print a pixel off, as a
+        rubber stamp leaves."""
+        words = self.rank_name.split(" ", 1)
+        lines = list(zip(words, (30, 21))) if len(words) == 2 else [(words[0], 28)]
+        rises = (16, -20) if len(lines) == 2 else (0,)
+        colour = STAMP_INK if art.exists("rank_stamp") else (236, 96, 80)
+        tilt = math.radians(STAMP_TILT)
+        for (word, size), rise in zip(lines, rises):
+            # Each line's middle, turned with the stamp (arcade turns clockwise).
+            line_x = x + rise * scale * math.sin(tilt)
+            line_y = y + rise * scale * math.cos(tilt)
+            for shift, alpha in ((1.5, 90), (0.0, 235)):
+                arcade.draw_text(word, line_x + shift, line_y - shift, (*colour, alpha),
+                                 size * scale, anchor_x="center", anchor_y="center", bold=True,
+                                 rotation=STAMP_TILT, font_name=game_font())
 
     def _draw_badges(self):
         draw_label("Badges", BADGE_XS[0] - 60, BADGE_Y + 82, INK, 22, anchor_x="left")
@@ -238,8 +267,8 @@ class Scorecard:
             earned = key in self.earned
             texture = badge_texture(key)
             colour = (255, 255, 255, 255) if earned else (40, 30, 25, 255)
-            arcade.draw_texture_rect(texture, arcade.XYWH(x, BADGE_Y, BADGE_SIZE * squash,
-                                                          BADGE_SIZE),
+            arcade.draw_texture_rect(texture, arcade.XYWH(x, BADGE_Y, texture.width * squash,
+                                                          texture.height),
                                      color=arcade.types.Color(*colour),
                                      alpha=255 if earned else 200, pixelated=True)
             if t < 1.0:
@@ -248,10 +277,10 @@ class Scorecard:
                 # A shine sweeping across the medal now and then.
                 sweep = (self.age * 0.8 + index * 0.3) % 1.6
                 if sweep < 1.0:
-                    shine_x = x - BADGE_SIZE / 2 + BADGE_SIZE * sweep
+                    shine_x = x - texture.width / 2 + texture.width * sweep
                     arcade.draw_lrbt_rectangle_filled(shine_x - 5, shine_x + 5,
-                                                      BADGE_Y - BADGE_SIZE / 2,
-                                                      BADGE_Y + BADGE_SIZE / 2,
+                                                      BADGE_Y - texture.height / 2,
+                                                      BADGE_Y + texture.height / 2,
                                                       (255, 255, 255, 90))
                 draw_label(name, x, BADGE_Y - 70, INK, 16)
             else:

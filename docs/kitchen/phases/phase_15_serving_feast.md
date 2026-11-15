@@ -16,6 +16,7 @@
 > - **Length.** The meal itself takes about 33 s (each tasting 8 s), then the scorecard reveals over about 3 s; F8 shortens both.
 > - **The rank line** appears as a speech bubble on the scorecard, under the stamp, so it is not hidden behind the card.
 > - **Finish** goes back to the title. That is the ending: Phase 16 (credits) was dropped.
+> - **No Play again (the user's call).** The game is played once through: the kitchen will be locked until the islands before it are done, so replaying it on its own is not allowed. The scorecard has only Finish, and the kitchen no longer tops up the pantry when entered. `Pantry.top_up` and `Pantry.reset_for_replay` stay in `progress.py` for developers (the launcher fills the pantry with `top_up`).
 
 ## Read first
 

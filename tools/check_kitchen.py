@@ -315,7 +315,7 @@ def check_phase_03(window):
     state.inventory.eggs = 0
     scene = KitchenScene(state)
     window.show_view(scene)
-    assert state.inventory.eggs == 2, "the pantry top-up did not refill the real inventory"
+    assert state.inventory.eggs == 0, "the kitchen topped up the pantry; it must not"
     assert scene.available_stations() == ["kama"]
     run(scene, 0.5)
     save(scene, "03_hud_start.png")
@@ -349,7 +349,7 @@ def check_phase_03(window):
     scene = KitchenScene(seeded_state("male"))
     scene.skip_to_stage("dishes")
     assert scene.progress.rice_ready and scene.progress.stage == "dishes"
-    print("PASS phase 03: pantry top-up uses the real inventory, rice first then dishes "
+    print("PASS phase 03: the kitchen does not top up the pantry, rice first then dishes "
           "in any order, ingredients used up, dishes recorded with stars, serving "
           "objective, Tab checklist, skip to a stage")
 
@@ -1316,7 +1316,7 @@ def check_phase_15(window):
     save(scene, "15_scorecard.png")
     assert feast.meter.shown == card.happiness == 6, (feast.meter.shown, card.happiness)
     assert card.rank_name == "Hearty Dinner" and card.earned == {"choro_choro_pappa"}
-    tap(scene, arcade.key.ENTER)                    # Finish is picked unless changed
+    tap(scene, arcade.key.ENTER)                    # Finish
     assert type(window.current_view).__name__ == "TitleScene", window.current_view
     print("  mixed evening: tray carried, served, every dish tasted, Happiness 6/9, "
           "Hearty Dinner, one badge; Finish goes to the title")
@@ -1337,18 +1337,12 @@ def check_phase_15(window):
     tap(scene, arcade.key.F8)
     run(scene, 0.2)
     assert card.rank_key == "legendary" and card.earned == set(scoring.BADGES), card.earned
-    state = scene.state
-    tap(scene, arcade.key.LEFT)
-    tap(scene, arcade.key.ENTER)                    # Play again
-    fresh = window.current_view
-    assert isinstance(fresh, KitchenScene) and fresh is not scene
-    assert fresh.progress.stage == "rice_kama" and state.inventory.dish_gyudon == 0
-    assert state.inventory.eggs >= 2 and state.inventory.processed_rice >= 1
-    print("  presenter run: Legendary Feast with all four badges; Play again starts a "
-          "fresh kitchen with the pantry filled")
+    tap(scene, arcade.key.ENTER)                    # Finish
+    assert type(window.current_view).__name__ == "TitleScene", window.current_view
+    print("  presenter run: Legendary Feast with all four badges, then Finish to the title")
     print("PASS phase 15: the tray is picked up and served, the feast plays by itself with "
           "every dish's stars and reaction, the meter adds up, the rank and badges match, "
-          "and the scorecard's buttons work")
+          "and Finish ends the game at the title")
 
 
 CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,

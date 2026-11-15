@@ -130,7 +130,10 @@ class Pantry:
         self.inventory = state.inventory
 
     def top_up(self):
-        """Raise every ingredient to its minimum. Returns {field: amount added}."""
+        """Raise every ingredient to its minimum. Returns {field: amount added}.
+
+        The game itself never calls this (the ingredients come from the
+        islands); the developer launcher and the tests do."""
         added = {}
         for field, minimum in PANTRY_MINIMUMS.items():
             have = getattr(self.inventory, field)
@@ -154,7 +157,10 @@ class Pantry:
             setattr(self.inventory, field, getattr(self.inventory, field) + 1)
 
     def reset_for_replay(self):
-        """Clear the cooked dishes and refill the pantry for another go."""
+        """Clear the cooked dishes and refill the pantry for another go.
+
+        Not used by the game, which is played once through; kept for
+        developers."""
         for field in MAKES.values():
             setattr(self.inventory, field, 0)
         self.inventory.hangiri_cooled_rice = False

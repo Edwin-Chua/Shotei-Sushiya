@@ -2,8 +2,9 @@
 
 Each dish's stars and the evening's Happiness, the Feast Rank stamped on
 with a thump, the four hidden badges turned over one by one (earned in
-colour, missed as "???" with a hint), and Play again / Finish. Every number
-comes from scoring.py.
+colour, missed as "???" with a hint), and Finish, which ends the game. There
+is no Play again: the game is played once through. Every number comes from
+scoring.py.
 """
 
 import math
@@ -32,8 +33,7 @@ BADGE_SIZE = 96
 BADGE_KEYS = tuple(scoring.BADGES)
 BADGE_XS = (520, 760, 1000, 1240)
 BADGE_Y = 330
-BUTTONS = ("Play again", "Finish")
-BUTTON_BOXES = ((1150, 165, 1350, 220), (1370, 165, 1550, 220))
+FINISH_BOX = (1370, 165, 1550, 220)
 
 _art = {"frame": None, "failed": False}
 _textures = {}
@@ -115,7 +115,7 @@ class Scorecard:
         self.happiness, self.rank_key, self.rank_name = rank(results)
         self.earned = set(scoring.badges(results))
         self.age = 0.0
-        self.picked = 1             # Finish, unless the player picks otherwise
+        self.hovered = False        # the pointer over Finish
         self.stamped = False
         self.revealed = set()       # earned badges whose sound has played
         self.bubble = None
@@ -169,31 +169,19 @@ class Scorecard:
 
     # -- input ---------------------------------------------------------------------
     def on_key_press(self, key):
-        if key in (arcade.key.LEFT, arcade.key.A, arcade.key.UP, arcade.key.W):
-            self.picked = 0
-        elif key in (arcade.key.RIGHT, arcade.key.D, arcade.key.DOWN, arcade.key.S):
-            self.picked = 1
-        elif key in (arcade.key.ENTER, arcade.key.RETURN, arcade.key.SPACE, arcade.key.E):
-            self.choose(self.picked)
+        if key in (arcade.key.ENTER, arcade.key.RETURN, arcade.key.SPACE, arcade.key.E):
+            self.choose()
 
     def on_mouse_motion(self, x, y):
-        for index, box in enumerate(BUTTON_BOXES):
-            if _inside(box, x, y):
-                self.picked = index
+        self.hovered = _inside(FINISH_BOX, x, y)
 
     def on_mouse_press(self, x, y, button):
-        for index, box in enumerate(BUTTON_BOXES):
-            if _inside(box, x, y):
-                self.picked = index
-                self.choose(index)
-                return
+        if _inside(FINISH_BOX, x, y):
+            self.choose()
 
-    def choose(self, index):
+    def choose(self):
         get_click_sound().play()
-        if index == 0:
-            self.scene.play_again()
-        else:
-            self.scene.finish_evening()
+        self.scene.finish_evening()
 
     # -- drawing -------------------------------------------------------------------
     def draw(self):
@@ -302,14 +290,11 @@ class Scorecard:
 
     def _draw_buttons(self):
         frame = _frame_art()
-        for index, (label, box) in enumerate(zip(BUTTONS, BUTTON_BOXES)):
-            active = index == self.picked
-            if frame is not None:
-                frame.button(box, active=active)
-            else:
-                left, bottom, right, top = box
-                arcade.draw_lrbt_rectangle_filled(left, right, bottom, top,
-                                                  GOLD if active else CREAM)
-                arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, INK, 3)
-            left, bottom, right, top = box
-            draw_label(label, (left + right) / 2, (bottom + top) / 2, INK, 22)
+        left, bottom, right, top = FINISH_BOX
+        if frame is not None:
+            frame.button(FINISH_BOX, active=self.hovered)
+        else:
+            arcade.draw_lrbt_rectangle_filled(left, right, bottom, top,
+                                              GOLD if self.hovered else CREAM)
+            arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, INK, 3)
+        draw_label("Finish", (left + right) / 2, (bottom + top) / 2, INK, 22)

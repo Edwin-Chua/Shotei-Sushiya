@@ -129,12 +129,10 @@ class KitchenScene(GameplayScene):
         self.character.update_animation(0.0)
 
         # The evening's progress, and the ingredients in the shared inventory.
+        # Nothing is topped up here: the ingredients come from the islands
+        # (the developer launcher fills the pantry itself).
         self.progress = pr.KitchenProgress()
         self.pantry = pr.Pantry(self.state)
-        self.pantry_added = self.pantry.top_up()
-        if self.pantry_added:
-            print("Kitchen pantry topped up: " + ", ".join(
-                f"+{amount} {field}" for field, amount in self.pantry_added.items()))
         self.hud = KitchenHud()
         self.banner = DishBanner()
         self.document = None    # the Tab checklist, while open
@@ -353,12 +351,9 @@ class KitchenScene(GameplayScene):
         self.serve_prompt.reset()
         self.feast = FeastSequence(self)
 
-    def play_again(self):
-        """A fresh kitchen, with the dishes cleared and the pantry filled again."""
-        pr.Pantry(self.state).reset_for_replay()
-        self.window.show_view(KitchenScene(self.state))
-
     def finish_evening(self):
+        """The end of the game: back to the title. There is no replaying the
+        kitchen on its own; a new game starts from the beginning."""
         open_title(self)
 
     def _talk(self):

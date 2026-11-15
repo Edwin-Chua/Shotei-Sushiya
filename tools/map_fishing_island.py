@@ -36,7 +36,13 @@ REGION = (0, 0, 470, 330)          # left, top, right, bottom
 # copy was drawn, and the box every new one is fitted to - so a second run
 # draws the same island the first did, rather than one sized off the last.
 PAINTING_BOX = (40, 53, 386, 256)
-ART = 2                            # the map is pixel art drawn twice its size
+ART = 2                            # the sea and the islands' outlines are drawn
+                                   # in two-pixel blocks; the islands themselves
+                                   # a map pixel to a pixel
+SHARPEN = (1, 130, 3)              # unsharp mask after the shrink: radius,
+                                   # percent, threshold - as crisp as the farm
+                                   # and the restaurant once the journal draws
+                                   # the map at two thirds in the window
 RIM = (236, 246, 240)              # the thin white edge round each island
 SHALLOWS = (110, 196, 200)         # the pale band outside it
 RIM_WIDTH, SHALLOWS_WIDTH = 2, 5   # in the map's own (half-size) pixels, as on
@@ -110,26 +116,31 @@ def main():
     view, island, (nl, nt, nr, nb) = _new_island()
     width = (orr - ol) // ART
     height = max(1, round((nb - nt) * width / (nr - nl)))
-    # Shrunk smooth and then crisped up again, closer to the hand-made pixel
-    # art of the other two islands than a plain shrink is.
-    art = view.crop((nl, nt, nr, nb)).resize((width, height), Image.LANCZOS)
-    art = art.filter(ImageFilter.UnsharpMask(radius=1, percent=90, threshold=2))
+    # Its outline - where the island stops, its rim and its shallows - in the
+    # map's two-pixel blocks, like the other islands' outlines.
     cut = Image.fromarray(island[nt:nb, nl:nr].astype(np.uint8) * 255)
     cut = cut.resize((width, height), Image.BOX)
     room = RIM_WIDTH + SHALLOWS_WIDTH + 2
-    colours = np.pad(np.asarray(art).astype(np.int16), ((room, room), (room, room), (0, 0)),
-                     mode="edge")
     land = grow_by(np.pad(np.asarray(cut) >= 128, room), 1)   # and a little of its own shallows
     rim = grow_by(land, RIM_WIDTH) & ~land
     shallows = grow_by(land | rim, SHALLOWS_WIDTH) & ~(land | rim)
+    block = np.ones((ART, ART), dtype=bool)
+    land, rim, shallows = (np.kron(mask, block) for mask in (land, rim, shallows))
+    # The painting inside it at the map's full resolution, as the farm and
+    # the restaurant are drawn: in two-pixel blocks it had half their detail
+    # and looked blurred beside them. Shrunk smooth, then crisped up again.
+    art = view.crop((nl, nt, nr, nb)).resize((width * ART, height * ART), Image.LANCZOS)
+    radius, percent, threshold = SHARPEN
+    art = art.filter(ImageFilter.UnsharpMask(radius=radius, percent=percent, threshold=threshold))
+    pad = room * ART
+    colours = np.pad(np.asarray(art).astype(np.int16), ((pad, pad), (pad, pad), (0, 0)),
+                     mode="edge")
     copy = np.zeros(colours.shape, dtype=np.int16)
     copy[land] = colours[land]
     copy[rim] = RIM
     copy[shallows] = SHALLOWS
     painted = land | rim | shallows
 
-    copy = np.kron(copy, np.ones((ART, ART, 1), dtype=np.int16))
-    painted = np.kron(painted, np.ones((ART, ART), dtype=bool))
     # Centred on the old painting, on the map's two-pixel grid, and clipped
     # where the shallows run off the edge of the map, as the old ones did.
     cx, cy = (ol + orr) // 2, (ot + ob) // 2

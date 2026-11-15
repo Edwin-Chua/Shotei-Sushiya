@@ -25,7 +25,7 @@ KITCHEN_BGM = os.path.join(str(AUDIO_DIR), "kitchen_afternoon.mp3")
 # The kitchen track's base volume. While a station panel is open it dips to
 # PANEL_DUCK of that, so the quiet effects there are not buried; the dip
 # eases in over DUCK_SECONDS.
-KITCHEN_BGM_VOLUME = 12
+KITCHEN_BGM_VOLUME = 5       # -40 dBFS like every other track (game/app/constants.py)
 PANEL_DUCK = 0.5
 DUCK_SECONDS = 0.3
 # The base volume of an effect whose loudness below is 1.0. A loudness of 1.4

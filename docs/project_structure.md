@@ -419,8 +419,8 @@ existing surf. `game/locations/farm/surf.py` seeds waves from bright painted
 foam beside border-connected ocean, so blue background tile lines do not
 produce diamond-shaped waves. Eighteen cached half-resolution frames animate
 broken, feathered foam shoreward over a 3.6-second cycle. Thirty-six subtle
-wavelets drift on open water. A second 24-frame masked layer adds scattered
-soft horizontal glints on a 5.5-second cycle. There are no continuous
+wavelets drift on open water. A second 48-frame masked layer adds scattered
+soft horizontal glints on a 6-second cycle. There are no continuous
 diagonal streaks or whole-ocean tint. The surface effect is restricted to ocean pixels. Rendering uses the existing canvas camera;
 collision masks stay unchanged and animation pauses with the farm.
 
@@ -474,13 +474,11 @@ talking to the keeper, brushing, collecting the pending beef and returning
 outside. The card sits at top-left and hides during modal activities, pause
 and editing, while the shared GameState remains the source of progress.
 
-Ocean polish: the ocean-only surface now softly resamples the original
-turquoise water palette, reduces the painted grid's hard edges, and applies
-small looping refraction offsets and localized glints. Saturation-based
-masking keeps the effect off rocks, buildings and sand. Shore foam remains
-a separate layer and the water animation pauses with farm simulation.
-
 Waterfall polish: bright downward-moving water textures are clipped to the
 painted waterfall shapes and water colours, preserving nearby rocks and
 foliage. The two falls use staggered 16-frame loops at 13 frames per second.
 White landing arcs and soft spray reinforce the flow, capped at 80 particles.
+
+Ocean water preserves the original painted background lines. Only
+transparent localized glints, small ripples and shoreline foam animate
+over the map; the water artwork is not blurred or warped.

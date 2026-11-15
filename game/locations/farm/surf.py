@@ -46,21 +46,9 @@ def _shore_frames(path):
 
 @lru_cache(maxsize=1)
 def _ocean_frames(path):
-    from game.locations.farm.backdrop import FarmBackdrop
     _, ocean, distance = _shore_frames(path)
     mask = Image.fromarray(((ocean & (distance > 4)) * 255).astype(np.uint8))
     keep = np.asarray(mask.resize((480, 270), Image.Resampling.NEAREST)) / 255
-    # Blur only water colours. Ordinary image blur pulls rock/sand colours into
-    # the sea and produces cloudy halos around every object.
-    source = FarmBackdrop._cover_crop(path).convert('RGB').resize(
-        (480, 270), Image.Resampling.BILINEAR)
-    source_pixels = np.asarray(source).astype(np.float32)
-    weights = Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5))
-    weighted = Image.fromarray((source_pixels * keep[..., None]).astype(np.uint8)).filter(
-        ImageFilter.GaussianBlur(5))
-    denominator = np.maximum(np.asarray(weights, dtype=np.float32) / 255, .001)
-    base = np.asarray(weighted, dtype=np.float32) / denominator[..., None]
-    base = base * .9 + np.array([25, 139, 158], dtype=np.float32) * .1
     shore_fade = np.asarray(Image.fromarray(np.clip(distance / 16, 0, 1)).resize(
         (480, 270), Image.Resampling.BILINEAR))
     yy, xx = np.indices(keep.shape, dtype=np.float32)
@@ -71,24 +59,15 @@ def _ocean_frames(path):
     frames = []
     for index in range(48):
         phase = index / 48 * math.tau
-        # Small, smooth refraction shifts: the ocean moves without long streaks.
-        sample_x = np.clip(xx + np.sin(yy*.047 + phase)*1.0, 0, 478.999)
-        sample_y = np.clip(yy + np.sin(xx*.029 - phase)*.65, 0, 268.999)
-        x0, y0 = sample_x.astype(int), sample_y.astype(int)
-        fx, fy = (sample_x-x0)[..., None], (sample_y-y0)[..., None]
-        colour = ((base[y0, x0]*(1-fx) + base[y0, x0+1]*fx)*(1-fy)
-                  + (base[y0+1, x0]*(1-fx) + base[y0+1, x0+1]*fx)*fy)
-        swell = np.sin(xx*.018 + phase) * np.cos(yy*.024 - phase) * 2
-        colour += swell[..., None]
+        # Transparent glints preserve the original painted ocean lines.
         light = np.zeros(keep.shape, dtype=np.float32)
         for x, y, width, height, offset in patches:
             strength = max(0, math.sin(phase + offset)) ** 2
             drift = math.sin(phase + offset) * 1.5
             light += np.exp(-((xx-x-drift)/width)**2 - ((yy-y)/height)**2) * 14 * strength
-        colour += light[..., None] * np.array([.65, .9, .9])
         pixels = np.zeros((270, 480, 4), dtype=np.uint8)
-        pixels[..., :3] = np.clip(colour, 0, 255).astype(np.uint8)
-        pixels[..., 3] = (keep * shore_fade * 175).astype(np.uint8)
+        pixels[..., :3] = (198, 237, 234)
+        pixels[..., 3] = np.clip(light * keep * shore_fade * 2, 0, 45).astype(np.uint8)
         rgba = Image.fromarray(pixels)
         frames.append(arcade.Texture(rgba, hash=f'farm-ocean-shimmer-{index}'))
     return frames

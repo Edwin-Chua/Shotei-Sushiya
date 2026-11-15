@@ -24,6 +24,7 @@ class WorldCamera:
                                              -SCREEN_HEIGHT / 2, SCREEN_HEIGHT / 2)
         self.target = (SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
         self.amount = 0.0         # 0 = whole room, 1 = fully zoomed on target
+        self.zoom_in = self.ZOOM_IN   # how close "fully zoomed" is (the feast is gentler)
         self.offset = (0.0, 0.0)  # extra nudge, e.g. for screen shake
         self._view = (SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, 1.0)
 
@@ -40,7 +41,7 @@ class WorldCamera:
             self.camera.scissor = None
         self.camera.render_target = render_target
 
-        zoom = 1.0 + (self.ZOOM_IN - 1.0) * self.amount
+        zoom = 1.0 + (self.zoom_in - 1.0) * self.amount
         centre_x, centre_y = SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2
         x = centre_x + (self.target[0] - centre_x) * self.amount
         y = centre_y + (self.target[1] - centre_y) * self.amount

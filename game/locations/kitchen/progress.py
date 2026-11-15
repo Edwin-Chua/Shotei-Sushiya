@@ -39,6 +39,15 @@ USES = {
 }
 MAKES = {"counter": "dish_nigiri_sushi", "stove_gyudon": "dish_gyudon",
          "stove_fried": "dish_fried_rice"}
+# Every station's steps, by id: the presenter's shortcuts record a result
+# for each, so the badges can be earned on a skipped evening too.
+STATION_STEPS = {
+    "kama": ("kama_pour", "kama_heat", "kama_rest"),
+    "hangiri": ("hangiri_split", "hangiri_season"),
+    "counter": ("counter_slice", "counter_mould"),
+    "stove_gyudon": ("gyudon_sear", "gyudon_egg", "gyudon_slide"),
+    "stove_fried": ("fried_add", "fried_toss"),
+}
 
 
 class KitchenProgress:
@@ -47,6 +56,7 @@ class KitchenProgress:
     def __init__(self, stage=RICE_KAMA):
         self.stage = stage
         self.results = {}       # station id -> [StepResult]
+        self.tray_taken = False     # the feast picked up from the pass
 
     # -- stations ------------------------------------------------------------
     def available_stations(self):
@@ -107,7 +117,9 @@ class KitchenProgress:
             left = [SHORT_NAMES[d] for d in scoring.DISHES if not self.dish_done(d)]
             return "Cook the dishes: " + ", ".join(left)
         if self.stage == SERVE:
-            return "Serve the feast at the table"
+            if self.tray_taken:
+                return "Serve the feast at the table"
+            return "Pick up the feast at the pass"
         return ""
 
 

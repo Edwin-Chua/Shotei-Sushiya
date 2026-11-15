@@ -9,11 +9,11 @@ Everything the kitchen scene shows, where each file goes, and how to make the on
 - Gyudon, first (the stove shows black boxes for them now; full prompts under *Wanted first*, #19–24): `frying_pan_empty`, `beef_slice_raw`, `sauce_jug`, `eggshell_halves`, `bowl_empty`, `bowl_rice`
 - Fried rice plate (the plating step shows a black box for it now; full prompt under *Wanted first*, #25): `plate_empty`
 - Characters (the parents and their emotes show as black boxes at the table now): `assets/characters/parents/mum_sheet.png`, `assets/characters/parents/dad_sheet.png`, `assets/effects/kitchen/emotes.png` — prompts CH-MUM, CH-DAD and FX-EMOTES under B2
-- Serving: `tray`
+- Serving: `tray` (the feast's tray shows as a black box over the player's head now)
 
 The gyudon and serving files go in `assets/items/kitchen/`. The fish blocks, the knife, the three whole fish and the geta board are all in (the whole fish are the fishing scene's pictures in `assets/items/fish/`).
 
-**Nice to have (4):** `wok`, `ui/badges`, `ui/rank_stamp`, `assets/backgrounds/feast_ending`. The game draws a stand-in without them.
+**Nice to have (4):** `wok`, `ui/badges`, `ui/rank_stamp`, `assets/backgrounds/feast_ending`. The game draws a stand-in without them; the badges and the rank stamp show as black boxes on the scorecard now.
 
 **Not needed:** `kama_rice_raw` and `kama_rice_cooked` (the rice in the pot is drawn in code, so these are optional), `shamoji` (the scoop doubles as the paddle), `ui/gas_knob` and `ui/stars` (both are drawn in code).
 

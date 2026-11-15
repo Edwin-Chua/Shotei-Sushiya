@@ -10,7 +10,8 @@ setting.
 
 import os
 
-from game.app.constants import AUDIO_DIR, CLICK_SFX, RICE_MILL_SFX, SOUND_EFFECT_DIR, WATER_SFX
+from game.app.constants import (AUDIO_DIR, CLICK_SFX, COLLECTED_SFX, RICE_MILL_SFX,
+                                SOUND_EFFECT_DIR, WATER_SFX)
 from game.shared.audio import (MUSIC_REFERENCE, LoopingSoundEffect, SoundEffect,
                                get_catching_music, get_farm_music, get_island_music,
                                get_music, get_mythical_music, music_volume,
@@ -51,6 +52,11 @@ ONE_SHOTS = {
     "taiko_don": (0.9, CLICK_SFX, 0.6, None),
     "pan_toss": (1.4, CLICK_SFX, 0.9, None),        # a quiet file, so pushed up
     "flame_burst": (0.9, None, 1.0, None),
+    "star_ding": (1.4, CLICK_SFX, 1.0, None),        # a quiet file, so pushed up
+    "jingle_dish_complete": (0.8, COLLECTED_SFX, 1.0, None),
+    "stamp_thump": (1.2, CLICK_SFX, 0.6, None),
+    "badge_reveal": (0.8, None, 1.0, None),
+    "fanfare_feast_rank": (0.8, None, 1.0, None),
 }
 # The kitchen's own files that run longer than their moment, cut after s.
 OWN_CUTS = {

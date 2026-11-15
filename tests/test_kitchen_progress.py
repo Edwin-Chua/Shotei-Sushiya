@@ -67,7 +67,23 @@ class ProgressTests(unittest.TestCase):
         progress.complete_station("stove_gyudon", results("stove_gyudon", 2))
         self.assertEqual(progress.stage, pr.SERVE)
         self.assertEqual(progress.available_stations(), [])
-        self.assertIn("Serve", progress.objective())
+        self.assertEqual(progress.objective(), "Pick up the feast at the pass")
+
+    def test_serving_asks_for_the_tray_first(self):
+        progress = pr.KitchenProgress(stage=pr.SERVE)
+        self.assertEqual(progress.objective(), "Pick up the feast at the pass")
+        progress.tray_taken = True
+        self.assertEqual(progress.objective(), "Serve the feast at the table")
+        progress.start_feast()
+        progress.show_scorecard()
+        self.assertEqual(progress.stage, pr.SCORECARD)
+
+    def test_a_skipped_evening_earns_every_badge(self):
+        everything = {station: [StepResult(station, step, 3, True) for step in steps]
+                      for station, steps in pr.STATION_STEPS.items()}
+        self.assertEqual(scoring.badges(everything), list(scoring.BADGES))
+        self.assertEqual(scoring.happiness(everything), 9)
+        self.assertEqual(scoring.feast_rank(9), ("legendary", "Legendary Feast"))
 
     def test_a_dish_station_does_nothing_before_the_rice(self):
         progress = pr.KitchenProgress()

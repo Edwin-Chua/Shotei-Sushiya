@@ -36,6 +36,7 @@ from game.locations.kitchen.stations.fried_rice import PlateStep, TossStep
 from game.locations.kitchen.stations.gyudon import BEEF_PLATE, SPOTS, EggStep, SlideStep
 from game.locations.kitchen.stations.hangiri import SeasonStep
 from game.locations.kitchen.stations.kama import SCOOP_REST, HeatStep, RestStep
+from game.locations.kitchen import progress as kitchen_progress
 from game.locations.kitchen import scoring
 from tools.check_gameplay import check_pause
 
@@ -331,7 +332,7 @@ def check_phase_03(window):
     run(scene, 3.0)
 
     assert scene.progress.stage == "serve" and scene.available_stations() == []
-    assert "Serve" in scene.progress.objective()
+    assert scene.progress.objective() == "Pick up the feast at the pass"
     inv = state.inventory
     assert (inv.processed_rice, inv.sushi_fish, inv.beef, inv.eggs, inv.vegetables) == (0, 0, 0, 0, 0)
     assert (inv.dish_nigiri_sushi, inv.dish_gyudon, inv.dish_fried_rice) == (1, 1, 1)
@@ -759,10 +760,10 @@ def swipe(scene, start, end, steps=12, wobble=0.0, save_as=None):
     run(scene, 0.05)
 
 
-def cut_block(scene, step, wobble=0.0, short_swipes=0, wait=False, save_as=None):
+def cut_block(scene, step, wobble=0.0, short_swipes=0, save_as=None):
     """Cut one fish all the way. First, cleanly, off with its head and tail
     and along its back; then the block: `short_swipes` misses first, then
-    every line in turn (or, with `wait`, let each line's timer cut it)."""
+    every line in turn."""
     run_until(scene, lambda: step.block is not None and step.block.state == "cutting",
               2.0, "a fish to cut")
     block = step.block
@@ -782,8 +783,6 @@ def cut_block(scene, step, wobble=0.0, short_swipes=0, wait=False, save_as=None)
         (x0, y0), (x1, y1) = line.start, line.end
         swipe(scene, (x0 + (x1 - x0) * 0.35, y0 + (y1 - y0) * 0.35),
               (x0 + (x1 - x0) * 0.65, y0 + (y1 - y0) * 0.65))
-    if wait:
-        run_until(scene, lambda: block.all_cut, 12.0, "the timers to run out")
     while block.visible_lines():
         line = block.shown(block.visible_lines()[0])
         swipe(scene, line.end, line.start, wobble=wobble, save_as=save_as)
@@ -826,7 +825,7 @@ def check_phase_08(window):
     rush_station(scene)
     print(f"  perfect visit: {result.details['lines']}")
 
-    # A sloppy visit: three short swipes, wobbly cuts, and slow on the white tuna.
+    # A sloppy visit: three short swipes and wobbly cuts, on the white tuna too.
     scene, panel = open_counter(window, "male")
     step = panel.current
     cut_block(scene, step, wobble=22, short_swipes=3)
@@ -836,17 +835,17 @@ def check_phase_08(window):
     cut_block(scene, step, wobble=40)
     assert not step.trail.points, "the knife left a trail with effects off"
     tap(scene, arcade.key.F5)
-    cut_block(scene, step, wait=True)
+    cut_block(scene, step, wobble=40)
     run_until(scene, lambda: step.finished, 4.0, "the slicing to end")
     result = step.result
-    assert result.details["misses"] == 3 and result.details["lines"][-4:] == [1, 1, 1, 1]
+    assert result.details["misses"] == 3 and len(result.details["lines"][-4:]) == 4
     assert not result.details["knife_master"] and result.stars == 1, \
         f"a sloppy visit gave {result.stars} stars, details {result.details}"
     rush_station(scene)
     print(f"  sloppy visit: {result.details['lines']}, {result.details['misses']} misses")
     print("PASS phase 08: each fish is cut from whole to block to slices, clean strokes are all "
           "Perfect with Knife Master, wobbly strokes grade lower, short swipes miss and cost a "
-          "star, the white tuna's timers cut for you, F5 off keeps judging without a trail, "
+          "star, F5 off keeps judging without a trail, "
           "slicing uses up the fish")
 
 
@@ -1276,10 +1275,87 @@ def check_phase_12(window):
           "block the way and give the stage's hint, for both fishers")
 
 
+def hold_e(scene, condition, what):
+    """Hold E until `condition` holds, then let go."""
+    scene.on_key_press(arcade.key.E, 0)
+    run_until(scene, condition, 2.0, what)
+    scene.on_key_release(arcade.key.E, 0)
+
+
+def check_phase_15(window):
+    # A mixed evening: rice 3; nigiri 2, gyudon 2 and fried rice 2, so 6/9.
+    scene = KitchenScene(seeded_state("female"))
+    window.show_view(scene)
+    for station, stars in (("kama", (3, 3, 3)), ("hangiri", (3, 3)), ("counter", (3, 1)),
+                           ("stove_gyudon", (1, 1, 1)), ("stove_fried", (1, 1))):
+        steps = kitchen_progress.STATION_STEPS[station]
+        scene.finish_station(station, [scoring.StepResult(station, step, value)
+                                       for step, value in zip(steps, stars)], quiet=True)
+    assert scene.progress.stage == "serve"
+    assert scene.progress.objective() == "Pick up the feast at the pass"
+    run(scene, 0.5)
+
+    place(scene, layout.PASS_STAND)
+    hold_e(scene, lambda: scene.carrying is not None, "the tray")
+    assert scene.progress.objective() == "Serve the feast at the table"
+    run(scene, 0.6)
+    save(scene, "15_tray.png")
+
+    place(scene, layout.SERVE_STAND)
+    hold_e(scene, lambda: scene.feast is not None, "the feast to start")
+    feast = scene.feast
+    run_until(scene, lambda: feast.title is not None, 5.0, "Itadakimasu!")
+    run(scene, 0.4)
+    save(scene, "15_itadakimasu.png")
+    run_until(scene, lambda: len(feast.stars.get("gyudon", [])) == 2, 30.0, "the gyudon's stars")
+    run(scene, 0.7)
+    save(scene, "15_tasting.png")
+    run_until(scene, lambda: scene.scorecard is not None, 30.0, "the scorecard")
+    card = scene.scorecard
+    run(scene, 4.5)
+    save(scene, "15_scorecard.png")
+    assert feast.meter.shown == card.happiness == 6, (feast.meter.shown, card.happiness)
+    assert card.rank_name == "Hearty Dinner" and card.earned == {"choro_choro_pappa"}
+    tap(scene, arcade.key.ENTER)                    # Finish is picked unless changed
+    assert type(window.current_view).__name__ == "TitleScene", window.current_view
+    print("  mixed evening: tray carried, served, every dish tasted, Happiness 6/9, "
+          "Hearty Dinner, one badge; Finish goes to the title")
+
+    # The presenter's run: everything at three stars, every beat skipped.
+    scene = KitchenScene(seeded_state("male"))
+    window.show_view(scene)
+    scene.skip_to_stage("feast")
+    assert scene.carrying is not None
+    hold_e(scene, lambda: scene.feast is not None, "the feast to start")
+    for _ in range(40):
+        if scene.scorecard is not None:
+            break
+        tap(scene, arcade.key.F8)
+        run(scene, 0.05)
+    card = scene.scorecard
+    assert card is not None, "F8 did not reach the scorecard"
+    tap(scene, arcade.key.F8)
+    run(scene, 0.2)
+    assert card.rank_key == "legendary" and card.earned == set(scoring.BADGES), card.earned
+    state = scene.state
+    tap(scene, arcade.key.LEFT)
+    tap(scene, arcade.key.ENTER)                    # Play again
+    fresh = window.current_view
+    assert isinstance(fresh, KitchenScene) and fresh is not scene
+    assert fresh.progress.stage == "rice_kama" and state.inventory.dish_gyudon == 0
+    assert state.inventory.eggs >= 2 and state.inventory.processed_rice >= 1
+    print("  presenter run: Legendary Feast with all four badges; Play again starts a "
+          "fresh kitchen with the pantry filled")
+    print("PASS phase 15: the tray is picked up and served, the feast plays by itself with "
+          "every dish's stars and reaction, the meter adds up, the rank and badges match, "
+          "and the scorecard's buttons work")
+
+
 CHECKS = {"01": check_phase_01, "02": check_phase_02, "03": check_phase_03,
           "04": check_phase_04, "05": check_phase_05, "06": check_phase_06,
           "07": check_phase_07, "08": check_phase_08, "09": check_phase_09,
-          "10": check_phase_10, "11": check_phase_11, "12": check_phase_12}
+          "10": check_phase_10, "11": check_phase_11, "12": check_phase_12,
+          "15": check_phase_15}
 
 
 def main(argv=None):

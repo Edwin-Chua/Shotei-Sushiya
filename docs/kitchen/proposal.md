@@ -310,7 +310,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 | --- | :-: | --- |
 | Salmon | 3 | All lines visible, relaxed |
 | Red tuna | 3 | Lines appear one at a time |
-| White tuna | 4 | Each line has a 2.5 s timer ring; an expired line is cut automatically and scores Good |
+| White tuna | 4 | Lines appear one at a time, like the red tuna's, with more of them (no timer) |
 
 - **Lines:** evenly spaced between 20 % and 80 % of the block length, tilted 12–18° from vertical, extending 12 px past the block edges, dashed and pulsing.
 - **Judging a swipe:** press, drag, release. The stroke is matched to the nearest visible uncut line.

@@ -89,6 +89,11 @@ KITCHEN_IMAGES = {
     "mum_sheet": os.path.join(str(CHARACTERS_DIR), "parents", "mum_sheet.png"),
     "dad_sheet": os.path.join(str(CHARACTERS_DIR), "parents", "dad_sheet.png"),
     "emotes": os.path.join(str(ASSETS_DIR), "effects", "kitchen", "emotes.png"),
+    # Serving and the scorecard: the tray the feast is carried on, the rank
+    # stamp, and the four badges (a 2 x 2 sheet in scoring.BADGES order).
+    "tray": os.path.join(KITCHEN_ITEMS_DIR, "tray.png"),
+    "rank_stamp": os.path.join(KITCHEN_ITEMS_DIR, "ui", "rank_stamp.png"),
+    "badges": os.path.join(KITCHEN_ITEMS_DIR, "ui", "badges.png"),
 }
 
 # A missing picture is a plain black box with its name on it until the real

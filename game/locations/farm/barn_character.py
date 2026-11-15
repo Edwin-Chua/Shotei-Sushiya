@@ -48,8 +48,16 @@ class BarnCharacter(DirectionalCharacter):
 
     Draw its SpriteList with pixelated=True so the pixel art stays crisp."""
 
-    SCALE = 1.5   # the same enlargement the kitchen uses, asked for "like in
-                  # the kitchen scene"
+    SCALE = 1.85  # bumped again from 1.5 ("can we make the character
+                  # bigger?") - checked against the room's own furniture at
+                  # the new size (see barn.py's wall-cut comments for the
+                  # measurements that check): at 1.85 he still reads smaller
+                  # than the Barn Keeper (HEIGHT=180 vs. the shared art's
+                  # ~86px frame * 1.85 =~159px here), and the stalls' fence
+                  # rails and hay piles he walks past are measured in
+                  # WALK_AREA/LEFT_STALL/RIGHT_STALL independently of his own
+                  # size, so growing him again does not need any of those
+                  # rectangles to move.
     # A little quicker than on the islands, so crossing the room does not
     # drag. The bob and the hop grow with the sprite.
     WALK_SPEED = DirectionalCharacter.WALK_SPEED * 1.25

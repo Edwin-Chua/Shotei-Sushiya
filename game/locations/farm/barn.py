@@ -77,6 +77,14 @@ class BarnInteriorScene(GameplayScene):
     # both counts so the walls still read as solid at the floor's edges.
     WALK_AREA = (330, 100, 1590, 640)
 
+    # Re-checked WALK_AREA's own top edge (the back wall, behind the hay
+    # stack/window/barrel+pitchfork) the same way: at y=640 the hay bale and
+    # the barrel both sample as still-above-the-line wood planking (e.g.
+    # (217,141,97) a few pixels below the bale's own base at x=730) rather
+    # than the floor already running under them, so nothing there needs its
+    # own exclusion - the props sit entirely on the far side of this edge,
+    # the same way the Barn Keeper's own footprint already does.
+
     # WALK_AREA's own left/right edges, re-checked against the current
     # inside_barn.png: the back wall's top corners angle inward (the room is
     # drawn as an octagon, matching the exterior roofline), and that angle
@@ -85,6 +93,14 @@ class BarnInteriorScene(GameplayScene):
     # wall for WALK_AREA's whole height, not just a sliver at the very top
     # corners, so these two cuts span WALK_AREA[1]-WALK_AREA[3] rather than a
     # small triangle at the top alone.
+    #
+    # Re-verified fresh against the current art rather than trusted from the
+    # prior pass: at x=420/1500 (just outside each cut) the stretched canvas
+    # still reads as grass or the exterior corner post's cream trim the
+    # whole way up (e.g. (235,174,128) at x=420,y=440), and at x=440/1480
+    # (just inside) it reads as the stall's own fence/hay or the open aisle,
+    # never grass or trim - so 430/1490 are still the right lines, neither
+    # too conservative nor too lax.
     LEFT_WALL_CUT = (WALK_AREA[0], WALK_AREA[1], 430, WALK_AREA[3])
     RIGHT_WALL_CUT = (1490, WALK_AREA[1], WALK_AREA[2], WALK_AREA[3])
 
@@ -98,6 +114,29 @@ class BarnInteriorScene(GameplayScene):
     # Barn Keeper's own footprint already is.
     LEFT_STALL = (410, 410, 790, 640)
     RIGHT_STALL = (1130, 410, 1510, 640)
+
+    # Below each stall (y < 410, down to the door threshold at the bottom
+    # of WALK_AREA) is that same stall's own closed front door, seen from
+    # outside - a solid wall, not floor, flanked by grass that is visible
+    # through the gap where the double doors stand open (the room is drawn
+    # as if looked at from in front of those open doors, so the ground
+    # either side of the doorway is still outside, not the barn's own
+    # floor). Measured the same way as the rest of this file's cuts -
+    # stretch inside_barn.png to the full 1920x1080 canvas and sample it
+    # back - stepping a canvas-pixel grid down from y=410 (where LEFT_STALL/
+    # RIGHT_STALL already take over) to WALK_AREA's own bottom edge: at
+    # arcade y=100-220, x 330-800 (left) and 1120-1590 (right) read as grass
+    # (green dominant, e.g. (96,155,13) at x=1100,y=100) rather than floor,
+    # and from about y=220 up to 410 the same x columns read as the closed
+    # door's red planks/cream cross-brace (e.g. (188,11,2) at x=420,y=400) -
+    # never the open aisle's warm wood brown. The open aisle itself (the
+    # door threshold EXIT_ZONE sits in) measures as real floor the whole way
+    # down to y=100 inside roughly x 830-1090, comfortably either side of
+    # EXIT_ZONE's own 840-1080 span, which is why these two cuts stop at
+    # x=830/1090 rather than meeting in the middle - closing in any further
+    # would start eating into EXIT_ZONE/ENTRY_AT.
+    LEFT_DOOR_CUT = (410, WALK_AREA[1], 830, 410)
+    RIGHT_DOOR_CUT = (1090, WALK_AREA[1], 1510, 410)
 
     # The doorway home, at the south wall - the same edge the player walks in
     # through, so leaving retraces the way in. The new double doors are still
@@ -230,7 +269,9 @@ class BarnInteriorScene(GameplayScene):
         if (self._inside(self.LEFT_STALL, x, y)
                 or self._inside(self.RIGHT_STALL, x, y)
                 or self._inside(self.LEFT_WALL_CUT, x, y)
-                or self._inside(self.RIGHT_WALL_CUT, x, y)):
+                or self._inside(self.RIGHT_WALL_CUT, x, y)
+                or self._inside(self.LEFT_DOOR_CUT, x, y)
+                or self._inside(self.RIGHT_DOOR_CUT, x, y)):
             return False
         return self._inside(self.WALK_AREA, x, y)
 

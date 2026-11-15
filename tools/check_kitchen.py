@@ -32,7 +32,7 @@ from game.locations.kitchen.stations import base as station_base
 from game.locations.kitchen.stations import kama_rules
 from game.locations.kitchen.stations.demo import ClickTargetStep, PracticeStation
 from game.locations.kitchen.stations.counter import BOARD, SLOTS, MouldStep, SliceStep
-from game.locations.kitchen.stations.fried_rice import TossStep
+from game.locations.kitchen.stations.fried_rice import PlateStep, TossStep
 from game.locations.kitchen.stations.gyudon import BEEF_PLATE, SPOTS, EggStep, SlideStep
 from game.locations.kitchen.stations.hangiri import SeasonStep
 from game.locations.kitchen.stations.kama import SCOOP_REST, HeatStep, RestStep
@@ -1095,8 +1095,31 @@ def add_ingredients(scene, step, items, save_as=None):
         if save_as and index == len(items) - 1:
             save(scene, save_as)
         drag(scene, step._slot(item), step.wok.home, steps=8)
-        run(scene, 0.5)
+        run_until(scene, lambda: step.pour is None, 4.0, f"the {item} to finish pouring")
     run_until(scene, lambda: step.finished, 3.0, "the adding to end")
+
+
+def tip_onto_plate(scene, step, tilt, save_as=None):
+    """Drag the pan over the plate, hold until it is tipped to `tilt`, and
+    let go."""
+    run_until(scene, lambda: step.stage == step.READY, 3.0, "the plate")
+    wok = step.wok
+    start = (wok.x, wok.y)
+    target_x, target_y = step.target
+    x, y = start
+    scene.on_mouse_press(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    for index in range(1, 13):
+        nx = start[0] + (target_x - start[0]) * index / 12
+        ny = start[1] + (target_y - start[1]) * index / 12
+        scene.on_mouse_drag(nx, ny, nx - x, ny - y, arcade.MOUSE_BUTTON_LEFT, 0)
+        x, y = nx, ny
+        scene.on_update(STEP)
+    run_until(scene, lambda: step.tilt.amount >= tilt, 3.0, "the pan to tip")
+    scene.on_mouse_release(x, y, arcade.MOUSE_BUTTON_LEFT, 0)
+    if save_as:
+        run(scene, 0.95)                        # landed, and the dish popped in
+        save(scene, save_as)
+    run_until(scene, lambda: step.finished, 3.0, "the fried rice")
 
 
 def toss_on_beats(scene, step, offsets, save_as=None):
@@ -1114,7 +1137,7 @@ def toss_on_beats(scene, step, offsets, save_as=None):
             run(scene, 0.08)                    # the flare in the air
             save(scene, save_as)
             save_as = None
-    run_until(scene, lambda: step.plating is not None, 3.0, "the last beat")
+    run_until(scene, lambda: step.finished, 3.0, "the last beat")
     lags = [played - beat for beat, played in step.drum_log]
     assert len(lags) == 16 and all(-1e-9 <= lag <= STEP + 1e-9 for lag in lags), step.drum_log
     print(f"  drums: 16 played, the latest {max(lags) * 1000:.1f} ms after its beat")
@@ -1132,16 +1155,16 @@ def check_phase_11(window):
     toss = wait_for_step(scene, panel, TossStep)
     assert not scene.fx.hitstop.enabled, "hit-stop is still on during the toss"
     toss_on_beats(scene, toss, [0.0] * 12, save_as="11_toss_flare.png")
-    run_until(scene, lambda: toss.landed, 2.0, "the plate")
-    run(scene, 0.15)
-    save(scene, "11_fried_done.png")
     run_until(scene, lambda: toss.finished, 3.0, "the toss to end")
     details = toss.result.details
     assert details["hits"] == [3] * 12 and details["full_combo"], details
     assert toss.result.stars == 3 and scene.fx.hitstop.enabled
+    plate = wait_for_step(scene, panel, PlateStep)
+    tip_onto_plate(scene, plate, 0.65, save_as="11_fried_done.png")
+    assert plate.result.stars == 3 and not plate.result.details["splashed"], plate.result.details
     run_until(scene, lambda: scene.panel is None, 6.0, "the stove to close")
     stars = scene.progress.dish_stars("fried_rice")
-    assert stars == scoring.round_half_up((3 + 2 + 3) / 3) == 3, stars
+    assert stars == scoring.round_half_up((3 + 2 + 3 + 3) / 4) == 3, stars
     assert "golden_touch" in scoring.badges(scene.progress.results)
     assert (inventory.eggs, inventory.vegetables, inventory.dish_fried_rice) == (
         eggs - 1, vegetables - 3, 1)

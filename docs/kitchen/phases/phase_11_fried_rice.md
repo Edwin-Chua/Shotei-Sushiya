@@ -17,6 +17,7 @@
 > - **The practice station** (`stations/demo.py`) is no longer at any spot, but it is kept: the Phase 02, 04 and 05 checks use it to test the station framework on its own.
 > - **Sounds.** `taiko_ka`, `taiko_don`, `pan_toss` and `flame_burst` are in `sounds.py`; all start with no silence. The jingle J1 waits for the audio pass (Phase 17), as for the other dishes.
 > - **The pass.** The fried rice waits on the counter behind the gyudon with a thin wisp of steam.
+> - **Later change: pouring and plating.** The oil, egg and rice are no longer dropped in with a burst (the vegetables still are). A right one flies over the pan, tips and pours a stream into it (`AddStep._update_pour`; `POURS` holds each one's tilt, spout, stream and length), and nothing else can be picked up meanwhile. The toss now ends after the last beat, and the plating is a third step, `PlateStep` (`fried_plate`): drag the pan over the plate and hold to tip it, judged by `gyudon_rules.Tilt` like the gyudon's slide. The fried rice's dish stars now average the rice with all three steps.
 
 ## Read first
 

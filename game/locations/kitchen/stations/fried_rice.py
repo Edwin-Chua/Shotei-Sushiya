@@ -1,12 +1,15 @@
 """The stove: golden fried rice.
 
-Two steps around one pan:
-    AddStep    drag the ingredients into the pan in the order on the recipe
-               card: oil, egg, rice, then the vegetables, which burst into
-               dice as they go in
+Three steps around one pan:
+    AddStep    drag the ingredients over the pan in the order on the recipe
+               card: oil, egg, rice, then the vegetables. The oil, egg and
+               rice fly over the pan and are poured in or cracked; the
+               vegetables drop straight in
     TossStep   toss the pan on the beat: markers slide to a line beside the
                pan and SPACE (or a click) tosses it; good tosses turn the
                rice golden and Perfect ones throw up a flare of flame
+    PlateStep  drag the pan over the plate and hold to tip it; let go when
+               the tilt is in the gold and the rice slides onto the plate
 
 The adding rules and the toss's scoring live in fried_rice_rules.py, and the
 beat in rhythm.py. This file draws the pan, the rice and the markers, turns
@@ -30,8 +33,11 @@ from game.locations.kitchen.panel import AQUA, BAND, CREAM, GOLD, GRADE_COLOURS,
 from game.locations.kitchen.rhythm import BeatClock
 from game.locations.kitchen.scoring import GRADES
 from game.locations.kitchen.stations import fried_rice_rules as rules
+from game.locations.kitchen.stations import gyudon_rules
 from game.locations.kitchen.stations.base import StationPanel, Step
-from game.locations.kitchen.stations.gyudon import BURNER, PAN_LIFT, bezier, pop_scale, rotate
+from game.locations.kitchen.stations.gyudon import (BURNER, PAN_LIFT, SAUCE_DROP, SHELL_BITS,
+                                                    FriedEgg, bezier, picture, pop_scale,
+                                                    rotate, shell_textures)
 from game.locations.kitchen.stations.hangiri import rice_image
 from game.locations.kitchen.stations.kama import Trickle
 
@@ -50,6 +56,10 @@ SPILL = replace(presets.GRAINS, speed=(90, 170), angle=150, spread=20, jitter=6)
 FLARE = replace(presets.FLAME, speed=(90, 200), spread=35, count=22, jitter=60)
 FLARE_SPARKS = replace(presets.SPARKS, spread=70, count=14)
 GOLD_GLINT = replace(presets.GLINTS, tint=(255, 212, 110), count=1, jitter=70)
+# The streams poured into the pan, one particle at a time.
+OIL_DROP = replace(SAUCE_DROP, tint=(255, 205, 90))
+RICE_STREAM = replace(presets.GRAINS, speed=(30, 70), angle=-90, spread=6, count=1, jitter=4)
+PLATE_SPLASH = replace(presets.GRAINS, count=16)
 
 # Where things sit in the panel, as fractions of its area. The pan sits on
 # the burner painted into the backdrop, as at the gyudon stove.
@@ -70,6 +80,12 @@ PAN_HEIGHT = 300
 PAN_INSIDE = (-0.098, -0.153)
 PAN_INSIDE_HALF = (0.316, 0.264)
 PAN_BOTTOM = -0.49
+# The ring that marks the pan as a place to drop things: the whole opening of
+# the pan, a little inside its rim. Measured on pan.png as fractions of its
+# picture: where its middle is from the point above (y up; that point is on
+# the pan's floor, where the rice lies), and half its width and height.
+PAN_RING_SHIFT = (-0.007, 0.12)
+PAN_RING_HALF = (0.33, 0.30)
 FIRE_DROP = 10              # px the flames start below the pan
 # The rice in the pan: a mound this share of the inside, lying this many px
 # below the rim, in chunky pixels.
@@ -83,6 +99,16 @@ PICTURES = {"oil": "vinegar_bottle", "egg": "icon_egg", "rice": "bowl_rice",
             "carrot": "carrot", "onion": "onion", "corn": "corn"}
 LABELS = {"oil": "Oil", "egg": "Egg", "rice": "Rice", "vegetables": "Vegetables"}
 OIL_TINT = (255, 214, 120)      # the vinegar bottle, tinted to read as oil
+# How each ingredient is poured into the pan: the degrees it tips (negative
+# turns the top to the left, down over the pan), where its spout is as
+# fractions of its picture from its middle (y up), the stream that comes out
+# of it and particles a second, and the seconds the pouring lasts. The egg is
+# cracked rather than poured, so it has no stream.
+POURS = {
+    "oil": (-105, (0.0, 0.5), OIL_DROP, 70, 0.7),
+    "rice": (-75, (-0.5, 0.3), RICE_STREAM, 110, 0.9),
+    "egg": (0, (0.0, -0.4), None, 0, 0.6),
+}
 # The colours things are diced into in the pan.
 BITS = {"egg": (250, 214, 90), "carrot": (240, 104, 16), "onion": (236, 214, 160),
         "corn": (250, 205, 60)}
@@ -112,6 +138,35 @@ def _mix(a, b, t):
 # ==========================================================================
 def pan_texture():
     return art.prop_texture("pan", PAN_HEIGHT)
+
+
+def inside_half():
+    """Half the width and height of the pan's inside, px."""
+    texture = pan_texture()
+    return PAN_INSIDE_HALF[0] * texture.width, PAN_INSIDE_HALF[1] * texture.height
+
+
+def pan_ring(wok):
+    """(x, y, half width, half height) of the ring round the pan's opening."""
+    texture = pan_texture()
+    return (wok.x + PAN_RING_SHIFT[0] * texture.width,
+            wok.y + wok.lift + PAN_RING_SHIFT[1] * texture.height,
+            PAN_RING_HALF[0] * texture.width, PAN_RING_HALF[1] * texture.height)
+
+
+def over_pan(x, y, wok, slack=1.25):
+    """Whether (x, y) is over the pan's opening, with a little slack. The
+    ring drawn on screen is the opening, so what the player sees counts."""
+    ring_x, ring_y, half_w, half_h = pan_ring(wok)
+    return ((x - ring_x) / half_w) ** 2 + ((y - ring_y) / half_h) ** 2 <= slack ** 2
+
+
+def within_ring(x, y, centre, slack=1.25):
+    """Whether (x, y) is inside the pan-sized ring round `centre`, with a
+    little slack. The ring drawn on screen is the pan's inside, so what the
+    player sees is what counts."""
+    half_w, half_h = inside_half()
+    return ((x - centre[0]) / half_w) ** 2 + ((y - centre[1]) / half_h) ** 2 <= slack ** 2
 
 
 def mound_size():
@@ -163,11 +218,11 @@ def bits_texture(items):
     return _textures[key]
 
 
-def draw_item(item, x, y, height=TRAY_HEIGHT, alpha=255):
+def draw_item(item, x, y, height=TRAY_HEIGHT, alpha=255, angle=0.0):
     texture = art.prop_texture(PICTURES[item], height)
     tint = arcade.types.Color(*OIL_TINT, 255) if item == "oil" else arcade.types.Color(255, 255, 255, 255)
     arcade.draw_texture_rect(texture, arcade.XYWH(x, y, texture.width, texture.height),
-                             color=tint, alpha=alpha, pixelated=True)
+                             color=tint, alpha=alpha, angle=angle, pixelated=True)
 
 
 # ==========================================================================
@@ -183,6 +238,8 @@ class Wok:
         self.x, self.y = self.home
         self.angle = 0.0            # degrees clockwise; tipping it out is negative
         self.lift = 0.0             # px it is jerked up by a toss
+        self.lean = 0.0             # px the food has slid towards the lip
+        self.rice_fill = 1.0        # 0-1, the rice filling up as it is poured in
         texture = pan_texture()
         middle_y = self.home[1] - PAN_INSIDE[1] * texture.height
         self.fire_at = (burner_x, middle_y + PAN_BOTTOM * texture.height - FIRE_DROP)
@@ -197,6 +254,12 @@ class Wok:
     def update(self, dt):
         self.boost = max(0.0, self.boost - 1.5 * dt)
         self.fire.update(dt, min(1.0, self.flame + self.boost))
+
+    def food_centre(self):
+        """The middle of the food: the middle of the pan's inside, less the
+        slide towards the lip when it is tipped."""
+        dx, dy = rotate(-self.lean, 0.0, self.angle)
+        return self.x + dx, self.y + self.lift + dy
 
     @property
     def floor(self):
@@ -225,7 +288,7 @@ class Wok:
             # In front of the pan's base: the flames lick up round it.
             self.fire.draw(*self.fire_at)
         if self.food_in:
-            self.draw_food(self.x, self.y + self.lift, angle=self.angle)
+            self.draw_food(*self.food_centre(), angle=self.angle)
 
     def draw_food(self, x, y, scale=1.0, angle=0.0):
         """The rice and what is mixed into it, the middle of the pan's inside
@@ -235,9 +298,12 @@ class Wok:
         # The mound's far edge lies MOUND_DEPTH below the inside's far edge.
         middle_y = y + (half_h - MOUND_DEPTH - mound.height / 2) * scale
         rect = arcade.XYWH(x, middle_y, mound.width * scale, mound.height * scale)
-        if "rice" in self.added:
+        if "rice" in self.added and self.rice_fill > 0:
             tint = _mix(WHITE_RICE, GOLDEN_RICE, self.gold)
-            arcade.draw_texture_rect(mound, rect, color=arcade.types.Color(*tint, 255),
+            # Poured in, the mound grows up from the bottom of the pan.
+            grown = arcade.XYWH(x, rect.y - rect.height * (1 - self.rice_fill) / 2,
+                                rect.width, rect.height * self.rice_fill)
+            arcade.draw_texture_rect(mound, grown, color=arcade.types.Color(*tint, 255),
                                      angle=angle, pixelated=True)
         bits = tuple(item for item in ("egg", *VEGETABLES) if item in self.added)
         if bits:
@@ -281,16 +347,28 @@ class AddStep(FriedStep):
     title = "Add the ingredients"
     instruction = "Drag the ingredients into the pan in the order on the recipe card"
     GRAB = 60               # px from an ingredient that picks it up
-    REACH = 170             # px from the pan's middle it may be let go
     BOUNCE_SECONDS = 0.45   # a wrong ingredient flying back to the tray
     END_SECONDS = 0.7       # after the last one goes in, before the stars
+    MOVE_SECONDS = 0.3      # a right ingredient flying over the pan
+    TIP_SECONDS = 0.2       # tipping over the pan
+    BACK_SECONDS = 0.25     # tipping back and fading away
+    POUR_HEIGHT = 100       # px tall it is drawn while it pours
+    POUR_ABOVE = 140        # px above the pan's middle its spout is held
+    EGG_FALL = 0.25         # the cracked egg dropping into the pan
+    SHELL_SECONDS = 0.8     # the shell halves flying apart and fading
+    SHELL_GRAVITY = 1400
 
     def on_start(self):
         self.order = rules.AddOrder()
         self.carrying = None        # [item, x, y] while one is dragged
         self.bouncing = {}          # item -> [seconds, where it was let go]
+        self.pour = None            # [item, seconds, where let go, started, landed] while one pours
+        self.stream = Trickle()
+        self.shells = []            # [x, y, vx, vy, angle, spin] for each half of the egg shell
+        self.crack_point = (0.0, 0.0)
         self.ending = None
         self.wok.added = []
+        self.wok.rice_fill = 1.0
         self.wok.flame = 0.75
 
     @property
@@ -302,6 +380,8 @@ class AddStep(FriedStep):
 
     # -- input ---------------------------------------------------------------
     def on_mouse_press(self, x, y, button, modifiers):
+        if self.pour is not None:
+            return          # wait for the one that is pouring
         for item in TRAY:
             if item in self.order.added or item in self.bouncing:
                 continue
@@ -319,10 +399,15 @@ class AddStep(FriedStep):
             return
         item = self.carrying[0]
         self.carrying = None
-        if math.hypot(x - self.wok.x, y - self.wok.y) > self.REACH:
+        if not over_pan(x, y, self.wok):
             return          # let go off the pan: back to the tray
         if self.order.drop(item):
-            self._added(item, x, y)
+            if item in VEGETABLES:
+                self._added(item, x, y)     # they drop straight in and burst into dice
+            else:
+                # It flies over the pan and pours; _added() runs as the pour starts.
+                self.pour = [item, 0.0, (x, y), False, False]
+                self.stream = Trickle()
         else:
             self.bouncing[item] = [0.0, (x, y)]
             sounds.play("wood_thunk", 1.3)
@@ -332,9 +417,11 @@ class AddStep(FriedStep):
     def _added(self, item, x, y):
         wok, fx = self.wok, self.fx
         wok.added.append(item)
+        if item == "rice":
+            wok.rice_fill = 0.0         # it fills up as it is poured
         sounds.play("sizzle_burst", random.uniform(0.95, 1.05))
-        if item == "egg":
-            sounds.play("egg_crack")
+        if item == "rice":
+            sounds.play("rice_pour")
         if fx is None:
             return
         if item == "oil":
@@ -344,7 +431,6 @@ class AddStep(FriedStep):
             fx.screen.burst(EGG_SPLAT, wok.x, wok.y + 10)
             fx.screen.burst(EGG_BITS, wok.x, wok.y + 20, floor=wok.floor)
         elif item == "rice":
-            fx.screen.burst(RICE_POUR, wok.x, wok.y + 120, floor=wok.floor)
             fx.screen.burst(presets.STEAM, wok.x, wok.y + 20, count=6)
         else:
             # The vegetable bursts into dice of its colour, which settle in the pan.
@@ -353,9 +439,83 @@ class AddStep(FriedStep):
 
     def force_perfect(self):
         """The presenter's skip: everything in, in order."""
-        self.carrying, self.bouncing = None, {}
+        self.carrying, self.bouncing, self.pour = None, {}, None
         self.wok.added = ["oil", "egg", "rice", *VEGETABLES]
+        self.wok.rice_fill = 1.0
         self.finish(3, mistakes=0, presenter=True)
+
+    # -- pouring ---------------------------------------------------------------
+    def _aim(self):
+        """Where the spout of the ingredient being poured is held: above the
+        pan."""
+        wok = self.wok
+        return wok.x - 6, wok.y + wok.lift + self.POUR_ABOVE
+
+    def _pour_pose(self):
+        """(x, y, degrees tipped, alpha) of the ingredient being poured. Its
+        spout stays on the aim point while it tips."""
+        item, seconds, (start_x, start_y) = self.pour[:3]
+        angle_to, (spout_x, spout_y), _stream, _rate, run = POURS[item]
+        texture = art.prop_texture(PICTURES[item], self.POUR_HEIGHT)
+        tipped = self.MOVE_SECONDS + self.TIP_SECONDS
+        angle = angle_to * _smooth((seconds - self.MOVE_SECONDS) / self.TIP_SECONDS)
+        back = (seconds - tipped - run) / self.BACK_SECONDS
+        angle *= 1.0 - _smooth(back)
+        aim_x, aim_y = self._aim()
+        offset_x, offset_y = rotate(spout_x * texture.width, spout_y * texture.height, angle)
+        x, y = aim_x - offset_x, aim_y - offset_y
+        move = _smooth(seconds / self.MOVE_SECONDS)
+        x, y = start_x + (x - start_x) * move, start_y + (y - start_y) * move
+        if item == "egg" and self.MOVE_SECONDS <= seconds < tipped:
+            x += 4 * math.sin(seconds * 70)         # the egg shakes before it cracks
+        return x, y, angle, int(255 * (1.0 - _clamp(back)))
+
+    def _crack_egg(self):
+        """The egg cracks open over the pan: the two halves of the shell fly
+        apart and the egg inside drops."""
+        x, y, _angle, _alpha = self._pour_pose()
+        self.crack_point = (x, y)
+        self.shells = [[x - 12, y, -170.0, 260.0, 0.0, -420.0],
+                       [x + 12, y, 170.0, 240.0, 0.0, 380.0]]
+        sounds.play("egg_crack")
+        if self.fx is not None:
+            self.fx.screen.burst(SHELL_BITS, x, y, floor=self.wok.y - 40)
+
+    def _update_egg(self, dt):
+        for shell in self.shells:
+            shell[3] -= self.SHELL_GRAVITY * dt
+            shell[0] += shell[2] * dt
+            shell[1] += shell[3] * dt
+            shell[4] += shell[5] * dt
+        pour = self.pour
+        if not pour[4] and pour[1] >= self.MOVE_SECONDS + self.TIP_SECONDS + self.EGG_FALL:
+            pour[4] = True
+            self._added("egg", self.wok.x, self.wok.y + 10)
+
+    def _update_pour(self, dt):
+        pour = self.pour
+        item = pour[0]
+        _angle, _spout, stream, rate, run = POURS[item]
+        pour[1] += dt
+        start = self.MOVE_SECONDS + self.TIP_SECONDS
+        if not pour[3] and pour[1] >= start:
+            pour[3] = True
+            if item == "egg":
+                self._crack_egg()       # it lands in the pan a moment later
+            else:
+                self._added(item, *self._aim())
+        if item == "egg" and pour[3]:
+            self._update_egg(dt)
+        if pour[3] and pour[1] < start + run:
+            if item == "rice":
+                self.wok.rice_fill = _clamp((pour[1] - start) / run)
+            if stream is not None and self.fx is not None:
+                x, y = self._aim()
+                for _ in range(self.stream.take(rate, dt)):
+                    self.fx.screen.burst(stream, x, y, floor=self.wok.floor)
+        if pour[1] >= start + run + self.BACK_SECONDS:
+            self.wok.rice_fill = 1.0
+            self.pour = None
 
     # -- the frame ---------------------------------------------------------------
     def on_update(self, dt):
@@ -366,7 +526,9 @@ class AddStep(FriedStep):
             self.bouncing[item][0] += dt
             if self.bouncing[item][0] >= self.BOUNCE_SECONDS:
                 del self.bouncing[item]
-        if self.order.done:
+        if self.pour is not None:
+            self._update_pour(dt)
+        if self.order.done and self.pour is None:
             self.ending = (self.ending or 0.0) + dt
             if self.ending >= self.END_SECONDS:
                 self.finish(self.order.score(), mistakes=self.order.mistakes)
@@ -378,8 +540,36 @@ class AddStep(FriedStep):
         if self.carrying is not None:
             # The pan lights up while there is something to drop in it.
             pulse = int(110 + 90 * math.sin(self.elapsed * 6))
-            arcade.draw_ellipse_outline(self.wok.x, self.wok.y, 300, 170, (*GOLD, pulse), 4)
+            ring_x, ring_y, half_w, half_h = pan_ring(self.wok)
+            arcade.draw_ellipse_outline(ring_x, ring_y, 2 * half_w, 2 * half_h,
+                                        (*GOLD, pulse), 4)
         self._draw_tray()
+        if self.pour is not None:
+            self._draw_pour()
+
+    def _draw_pour(self):
+        item, seconds = self.pour[0], self.pour[1]
+        cracked = seconds - (self.MOVE_SECONDS + self.TIP_SECONDS)
+        if item == "egg" and cracked >= 0:
+            self._draw_cracked_egg(cracked)
+            return
+        x, y, angle, alpha = self._pour_pose()
+        draw_item(item, x, y, self.POUR_HEIGHT, alpha, angle)
+
+    def _draw_cracked_egg(self, since):
+        """The egg dropping from its shell into the pan, and the two halves of
+        the shell flying apart."""
+        if since < self.EGG_FALL:
+            t = _clamp(since / self.EGG_FALL) ** 2
+            start_x, start_y = self.crack_point
+            end_x, end_y = self.wok.x, self.wok.y + 10
+            FriedEgg(False, 0).draw(start_x + (end_x - start_x) * t,
+                                    start_y + (end_y - start_y) * t, 0.35 + 0.65 * t)
+        if since < self.SHELL_SECONDS:
+            alpha = int(255 * (1 - since / self.SHELL_SECONDS))
+            for texture, (x, y, _vx, _vy, angle, _spin) in zip(shell_textures(), self.shells):
+                arcade.draw_texture_rect(texture, arcade.XYWH(x, y, texture.width, texture.height),
+                                         angle=angle, alpha=alpha, pixelated=True)
 
     def _draw_tray(self):
         left_x, y = self.context.at(TRAY_X[0], TRAY_Y)
@@ -434,18 +624,13 @@ class TossStep(FriedStep):
     JUMP_SECONDS = 0.12
     MARKER = 22             # a toss marker's radius
     WOK_HEI_EVERY = 3       # Perfects in a row for a "Wok hei!"
-    TIP_SECONDS = 0.4       # plating: the pan tipping out
-    FLY_SECONDS = 0.45      # the rice flying onto the plate
-    END_SECONDS = 2.0       # plating over, before the stars
+    END_DELAY = 0.25        # after the last beat, before the stars
 
     def on_start(self):
         self.clock = BeatClock()
         self.ticked = time.perf_counter()
         self.jump = 0.0
         self.perfect_run = 0
-        self.plating = None         # seconds since the beats ended
-        self.flight = None          # the rice's arc onto the plate
-        self.landed = False
         self.rhythm_over = False
         self.drum_log = []          # (beat time, clock time its drum was played)
         self.glints = Trickle()
@@ -481,7 +666,7 @@ class TossStep(FriedStep):
         self._press(self._now())
 
     def _press(self, at):
-        if self.plating is not None:
+        if self.rhythm_over:
             return
         judged = self.clock.judge(at)
         if judged is not None:
@@ -532,15 +717,12 @@ class TossStep(FriedStep):
         fx.pop("Miss", hit_x, hit_y + 110, WARNING)
 
     def force_perfect(self):
-        """The presenter's skip: every beat Perfect, the rice golden and plated."""
+        """The presenter's skip: every beat Perfect and the rice golden."""
         clock = self.clock
         clock.results = [3] * clock.beats
         clock.combo = clock.max_combo = clock.beats
         self.wok.gold = 1.0
-        self.wok.food_in = False
         self.wok.angle = self.wok.lift = 0.0
-        self.landed = True
-        self.plating = self.END_SECONDS
         self._finish(presenter=True)
 
     def _finish(self, **extra):
@@ -569,62 +751,13 @@ class TossStep(FriedStep):
             # Golden sparkles over the rice, more the more golden it is.
             for _ in range(self.glints.take(0.4 + 7 * wok.gold, dt)):
                 fx.screen.burst(GOLD_GLINT, wok.x, wok.y + wok.lift + 10)
-        if self.plating is None:
-            if clock.finished and clock.time >= clock.times[-1] + 0.25:
-                self._end_rhythm()
-                self.plating = 0.0
-        else:
-            self._plate(dt)
-
-    def _plate(self, dt):
-        """The pan tips, the rice flies onto the plate and the plate pops."""
-        wok = self.wok
-        before = self.plating
-        self.plating += dt
-        t = self.plating
-        flown = self.TIP_SECONDS + self.FLY_SECONDS
-        if t < flown:
-            wok.angle = -30 * _smooth(t / self.TIP_SECONDS)
-        else:
-            wok.angle = -30 * (1 - _smooth((t - flown) / 0.35))
-        if before < self.TIP_SECONDS <= t:
-            wok.food_in = False
-            start = wok.rim(-1)
-            plate_x, plate_y = self.context.at(*PLATE)
-            end = (plate_x, plate_y + 10)
-            self.flight = (start, ((start[0] + end[0]) / 2, max(start[1], end[1]) + 90), end)
-        if before < flown <= t:
-            self._land()
-        if t >= self.END_SECONDS:
+        if not self.rhythm_over and clock.finished and clock.time >= clock.times[-1] + self.END_DELAY:
             self._finish()
-
-    def _land(self):
-        self.landed = True
-        sounds.play("plate_place")
-        self.flash(0.4, 0.3)
-        if self.fx is not None:
-            x, y = self.context.at(*PLATE)
-            self.fx.screen.burst(GOLD_GLINT, x, y + 20, count=18)
-            self.fx.screen.burst(presets.STEAM, x, y + 40, count=10)
-            self.fx.shake_screen(2)
 
     # -- drawing -------------------------------------------------------------------
     def draw(self):
-        wok = self.wok
-        if self.landed:
-            dish = art.prop_texture("dish_fried_rice", DISH_HEIGHT)
-            x, y = self.context.at(*PLATE)
-            since = self.plating - self.TIP_SECONDS - self.FLY_SECONDS
-            scale = pop_scale(since / 0.4)
-            width, height = dish.width * scale, dish.height * scale
-            arcade.draw_texture_rect(dish, arcade.LBWH(x - width / 2, y - DISH_HEIGHT / 2,
-                                                       width, height), pixelated=True)
-        wok.draw(self.fx is not None)
-        if self.flight is not None and not self.landed:
-            t = _clamp((self.plating - self.TIP_SECONDS) / self.FLY_SECONDS)
-            x, y = bezier(*self.flight, t * t)
-            wok.draw_food(x, y, 1.0 - 0.4 * t)
-        if self.plating is None:
+        self.wok.draw(self.fx is not None)
+        if not self.rhythm_over:
             self._draw_track()
             self._draw_count()
 
@@ -668,6 +801,215 @@ class TossStep(FriedStep):
             draw_label(label, x, y + 240, GOLD, 48)
 
 
+class PlateStep(FriedStep):
+    id = "fried_plate"
+    title = "Onto the plate"
+    instruction = "Drag the pan over the plate and hold - let go when the tilt is in the gold"
+    OVER = (150, 120)       # px from the plate's middle the pan's middle goes to tip onto it
+    GRAB = 170              # px from the pan's middle that picks it up
+    TILT_DEGREES = 38       # the pan at full tilt
+    LEAN = 26               # px the rice slides towards the lip at full tilt
+    SLIDE_SECONDS = 0.5     # the rice flying onto the plate
+    POP_SECONDS = 0.4
+    END_SECONDS = 1.1       # the dish on show, before the stars
+    READY, SLIDING, DONE = "ready", "sliding", "done"
+
+    def on_start(self):
+        self.clock = 0.0
+        self.stage, self.stage_time = self.READY, 0.0
+        self.tilt = gyudon_rules.Tilt()
+        self.grab = None            # the pan's middle less the pointer, while held
+        self.over = False
+        self.flight = None          # (start, control, end, angle) of the rice's arc
+        self.stars = 0
+        self.splashed = False
+        wok = self.wok
+        wok.x, wok.y = wok.home
+        wok.angle = wok.lean = wok.lift = 0.0
+        wok.rice_fill = 1.0
+        wok.food_in = True
+        wok.flame = 0.5
+
+    @property
+    def plate(self):
+        return self.context.at(*PLATE)
+
+    @property
+    def target(self):
+        """Where the pan's middle goes to tip the rice onto the plate."""
+        x, y = self.plate
+        return x + self.OVER[0], y + self.OVER[1]
+
+    @property
+    def demo(self):
+        target_x, target_y = self.target
+        return ("drag", [self._fraction(*self.wok.home), self._fraction(target_x, target_y)])
+
+    def _set_stage(self, stage):
+        self.stage, self.stage_time = stage, self.clock
+
+    # -- input ---------------------------------------------------------------
+    def on_mouse_press(self, x, y, button, modifiers):
+        wok = self.wok
+        if self.stage == self.READY and math.hypot(x - wok.x, (y - wok.y) * 1.4) <= self.GRAB:
+            self.grab = (wok.x - x, wok.y - y)
+
+    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        if self.grab is not None:
+            left, bottom, right, top = self.context.area
+            self.wok.x = min(max(x + self.grab[0], left + 160), right - 160)
+            self.wok.y = min(max(y + self.grab[1], bottom + 140), top - 180)
+
+    def on_mouse_release(self, x, y, button, modifiers):
+        if self.grab is None:
+            return
+        self.grab = None
+        if self.over:
+            self._slide()
+        # Let go anywhere else and the pan goes back on the burner.
+
+    def _slide(self):
+        """Let go over the plate: the rice flies along an arc onto it."""
+        wok = self.wok
+        self.stars = self.tilt.judge()
+        self.splashed = self.tilt.splash
+        start = wok.food_centre()
+        plate_x, plate_y = self.plate
+        end = (plate_x, plate_y + 10)
+        control = ((start[0] + end[0]) / 2, max(start[1], end[1]) + 70)
+        self.flight = (start, control, end, wok.angle)
+        wok.food_in = False
+        self.over = False
+        self._set_stage(self.SLIDING)
+        if self.fx is not None:
+            self.fx.pop(f"{GRADES[self.stars]}!", plate_x, plate_y + 140,
+                        GOLD if self.stars == 3 else CREAM)
+        if self.stars == 3:
+            self.context.events.emit(ev.PERFECT, station=self.context.station_id,
+                                     step=self.id, kind="plate")
+
+    def _land(self):
+        """The rice lands and the plate becomes the golden fried rice."""
+        x, y = self.plate
+        self._set_stage(self.DONE)
+        sounds.play("plate_place")
+        self.flash(0.4, 0.3)
+        if self.fx is not None:
+            self.fx.screen.burst(GOLD_GLINT, x, y + 20, count=18)
+            self.fx.screen.burst(presets.STEAM, x, y + 40, count=10)
+            if self.splashed:
+                self.fx.screen.burst(PLATE_SPLASH, x, y + 40, floor=y - 10)
+                self.fx.pop("Splash!", x + 90, y + 100, WARNING)
+            self.fx.shake_screen(2)
+
+    def force_perfect(self):
+        """The presenter's skip: tipped just right, the rice on the plate."""
+        wok = self.wok
+        self.tilt.amount, self.stars, self.splashed = 0.65, 3, False
+        self.grab = None
+        wok.food_in = False
+        wok.x, wok.y = wok.home
+        wok.angle = wok.lean = 0.0
+        self.stage, self.stage_time = self.DONE, self.clock - self.POP_SECONDS
+        self.finish(3, perfect=True, tilt=0.65, splashed=False, presenter=True)
+
+    # -- the frame ---------------------------------------------------------------
+    def on_update(self, dt):
+        self.clock += dt
+        wok = self.wok
+        waited = self.clock - self.stage_time
+        self.context.heat = [wok.heat_region()]
+        wok.sizzle.set(0.3 if wok.food_in else 0.0)
+        if self.stage == self.READY:
+            if self.grab is not None:
+                self.over = within_ring(wok.x, wok.y, self.target, slack=1.0)
+            else:
+                self.over = False
+                self._settle(dt)
+            self.tilt.held = self.over
+            self.tilt.update(dt)
+            wok.angle = -self.TILT_DEGREES * self.tilt.amount
+            wok.lean = self.LEAN * self.tilt.amount
+        elif self.stage == self.SLIDING:
+            if waited >= self.SLIDE_SECONDS:
+                self._land()
+        elif self.stage == self.DONE:
+            self._settle(dt)
+            wok.angle += (0.0 - wok.angle) * min(1.0, dt * 10)
+            wok.lean += (0.0 - wok.lean) * min(1.0, dt * 10)
+            if waited >= self.END_SECONDS:
+                self.finish(self.stars, perfect=self.stars == 3,
+                            tilt=round(self.tilt.amount, 3), splashed=self.splashed)
+
+    def _settle(self, dt):
+        """Ease the pan back onto the burner."""
+        wok = self.wok
+        home_x, home_y = wok.home
+        wok.x += (home_x - wok.x) * min(1.0, dt * 12)
+        wok.y += (home_y - wok.y) * min(1.0, dt * 12)
+        if math.dist((wok.x, wok.y), wok.home) < 1:
+            wok.x, wok.y = wok.home
+
+    # -- drawing -------------------------------------------------------------------
+    def draw(self):
+        x, y = self.plate
+        dish = art.prop_texture("dish_fried_rice", DISH_HEIGHT)
+        if self.stage == self.DONE:
+            scale = pop_scale((self.clock - self.stage_time) / self.POP_SECONDS)
+            width, height = dish.width * scale, dish.height * scale
+            arcade.draw_texture_rect(dish, arcade.LBWH(x - width / 2, y - DISH_HEIGHT / 2,
+                                                       width, height), pixelated=True)
+        else:
+            # The empty plate, the same width as the finished dish.
+            plate = picture("plate_empty", width=dish.width)
+            arcade.draw_texture_rect(plate, arcade.LBWH(x - plate.width / 2, y - DISH_HEIGHT / 2,
+                                                        plate.width, plate.height),
+                                     pixelated=True)
+        if self.stage == self.READY:
+            self._draw_target()
+        self.wok.draw(self.fx is not None)
+        if self.stage == self.SLIDING:
+            start, control, end, angle = self.flight
+            t = _clamp((self.clock - self.stage_time) / self.SLIDE_SECONDS)
+            self.wok.draw_food(*bezier(start, control, end, t * t), 1.0 - 0.45 * t,
+                               angle * (1.0 - t))
+        if self.stage == self.READY and (self.grab is not None or self.tilt.amount > 0):
+            self._draw_gauge()
+
+    def _draw_target(self):
+        """A gold ring on top of the plate, filled in while the pan is over it,
+        as round the gyudon's bowl."""
+        x, y = self.plate
+        width = art.prop_texture("dish_fried_rice", DISH_HEIGHT).width * 0.95
+        pulse = 0.5 + 0.5 * math.sin(self.clock * 6)
+        if self.over:
+            arcade.draw_ellipse_filled(x, y + 10, width, width * 0.38,
+                                       (*GOLD, int(60 + 50 * pulse)))
+        arcade.draw_ellipse_outline(x, y + 10, width, width * 0.38,
+                                    (*GOLD, int(140 + 100 * pulse)), 4)
+
+    def _draw_gauge(self):
+        """How far the pan is tipped: gold for just right, blue either side,
+        red where the rice spills."""
+        plate_x, plate_y = self.plate
+        x, bottom, height = plate_x - 140, plate_y - 60, 200
+
+        def at(amount):
+            return bottom + height * amount
+
+        (low3, high3, _), (low2, high2, _) = gyudon_rules.TILT_WINDOWS
+        arcade.draw_lrbt_rectangle_filled(x - 22, x + 22, bottom - 12, bottom + height + 12, BAND)
+        arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(0.0), at(1.0), (*CREAM, 50))
+        arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(low2), at(high2), (*AQUA, 170))
+        arcade.draw_lrbt_rectangle_filled(x - 12, x + 12, at(low3), at(high3), GOLD)
+        arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(gyudon_rules.SPLASH_ABOVE),
+                                          at(1.0), (*WARNING, 190))
+        marker = at(self.tilt.amount)
+        arcade.draw_lrbt_rectangle_filled(x - 26, x + 26, marker - 5, marker + 5, INK)
+        arcade.draw_lrbt_rectangle_filled(x - 24, x + 24, marker - 3, marker + 3, CREAM)
+        draw_label("TILT", x, bottom + height + 32, CREAM, 16)
+
+
 # ==========================================================================
 # The station
 # ==========================================================================
@@ -677,7 +1019,7 @@ class FriedRiceStation(StationPanel):
 
     def make_steps(self):
         self.wok = Wok(self.context)
-        return [AddStep(self.wok), TossStep(self.wok)]
+        return [AddStep(self.wok), TossStep(self.wok), PlateStep(self.wok)]
 
     def update(self, dt):
         super().update(dt)

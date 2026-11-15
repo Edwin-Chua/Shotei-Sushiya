@@ -73,13 +73,15 @@ KITCHEN_IMAGES = {
     # Fried-rice stove: the pan (its spatula suits tossing) and the farm's
     # vegetables.
     "pan": os.path.join(KITCHEN_ITEMS_DIR, "pan.png"),
+    "plate_empty": os.path.join(KITCHEN_ITEMS_DIR, "plate_empty.png"),
     "carrot": os.path.join(str(ITEMS_DIR), "plant", "carrot.png"),
     "onion": os.path.join(str(ITEMS_DIR), "plant", "onion.png"),
     "corn": os.path.join(str(ITEMS_DIR), "plant", "corn.png"),
     "icon_rice": os.path.join(str(ITEMS_DIR), "plant", "rice.png"),
     "icon_fish": os.path.join(KITCHEN_ITEMS_DIR, "salmon_slices.png"),
     "icon_beef": os.path.join(KITCHEN_ITEMS_DIR, "beef.png"),
-    "icon_egg": os.path.join(str(ITEMS_DIR), "animal", "egg.png"),
+    # The kitchen's own egg, not the farm's: assets/items/kitchen/egg.png.
+    "icon_egg": os.path.join(KITCHEN_ITEMS_DIR, "egg.png"),
     "icon_veg": os.path.join(str(ITEMS_DIR), "plant", "carrot.png"),
 }
 

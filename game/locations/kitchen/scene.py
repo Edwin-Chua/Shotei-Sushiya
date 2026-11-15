@@ -77,10 +77,6 @@ class KitchenScene(GameplayScene):
     # How blurred the room gets behind an open panel (0-1, with shaders).
     PANEL_BLUR = 0.85
 
-    # Heat shimmer (left, bottom, width, height, strength) over the stove row
-    # on the map. Inside a panel, the station says where its heat is.
-    STOVE_HEAT = (1225, 790, 320, 150, 0.35)
-
     # Which station opens at each spot.
     STATIONS = {"kama": KamaStation, "hangiri": HangiriStation, "counter": CounterStation,
                 "stove_gyudon": GyudonStation, "stove_fried": FriedRiceStation}

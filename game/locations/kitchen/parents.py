@@ -22,7 +22,6 @@ from game.shared.world.npc import NPC
 ACTIONS = ("idle", "eat", "happy")      # the sheet's columns; its rows are frames A and B
 FRAME_SECONDS = {"idle": 0.6, "eat": 0.25, "happy": 0.3}
 PARENT_HEIGHT = 104                     # px, seated
-STAND_IN_SIZE = (80, PARENT_HEIGHT)
 TALK_REACH = 130                        # px from a parent, or the serve spot, to talk
 
 _frames = {}
@@ -32,31 +31,25 @@ def parent_frames(who):
     """{action: [frame A, frame B]} for "mum" or "dad", cut from their 3 x 2
     sheet. Every cell is cropped to the same box (the one round all six
     pictures), so the body stays put from frame to frame and every frame
-    sits on the same seat line. A black box while the sheet is missing."""
+    sits on the same seat line."""
     if who not in _frames:
         name = f"{who}_sheet"
-        if art.exists(name):
-            sheet = Image.open(art.path(name)).convert("RGBA")
-            cell_w, cell_h = sheet.width // 3, sheet.height // 2
-            cells = {(col, row): sheet.crop((col * cell_w, row * cell_h,
-                                             (col + 1) * cell_w, (row + 1) * cell_h))
-                     for col in range(3) for row in range(2)}
-            boxes = [box for box in (cell.getchannel("A").getbbox() for cell in cells.values())
-                     if box]
-            union = ((min(b[0] for b in boxes), min(b[1] for b in boxes),
-                      max(b[2] for b in boxes), max(b[3] for b in boxes))
-                     if boxes else (0, 0, cell_w, cell_h))
-            scale = PARENT_HEIGHT / (union[3] - union[1])
-            size = (max(1, round((union[2] - union[0]) * scale)), PARENT_HEIGHT)
-            frames = {action: [arcade.Texture(cells[(col, row)].crop(union).resize(size, Image.NEAREST),
-                                              hash=f"kitchen-{who}-{action}-{row}")
-                               for row in range(2)]
-                      for col, action in enumerate(ACTIONS)}
-        else:
-            art._report_missing(name)
-            box = arcade.Texture(art.stand_in_image(name, STAND_IN_SIZE),
-                                 hash=f"kitchen-{who}-stand-in")
-            frames = {action: [box, box] for action in ACTIONS}
+        sheet = Image.open(art.path(name)).convert("RGBA")
+        cell_w, cell_h = sheet.width // 3, sheet.height // 2
+        cells = {(col, row): sheet.crop((col * cell_w, row * cell_h,
+                                         (col + 1) * cell_w, (row + 1) * cell_h))
+                 for col in range(3) for row in range(2)}
+        boxes = [box for box in (cell.getchannel("A").getbbox() for cell in cells.values())
+                 if box]
+        union = ((min(b[0] for b in boxes), min(b[1] for b in boxes),
+                  max(b[2] for b in boxes), max(b[3] for b in boxes))
+                 if boxes else (0, 0, cell_w, cell_h))
+        scale = PARENT_HEIGHT / (union[3] - union[1])
+        size = (max(1, round((union[2] - union[0]) * scale)), PARENT_HEIGHT)
+        frames = {action: [arcade.Texture(cells[(col, row)].crop(union).resize(size, Image.NEAREST),
+                                          hash=f"kitchen-{who}-{action}-{row}")
+                           for row in range(2)]
+                  for col, action in enumerate(ACTIONS)}
         _frames[who] = frames
     return _frames[who]
 

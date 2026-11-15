@@ -10,8 +10,6 @@ from game.locations.kitchen.panel import draw_label
 from game.shared.text import label
 from game.shared.widgets import panel as ui
 
-TEXT = (240, 236, 224)
-
 DISH_ICONS = {"nigiri": "dish_nigiri", "gyudon": "dish_gyudon",
               "fried_rice": "dish_fried_rice"}
 

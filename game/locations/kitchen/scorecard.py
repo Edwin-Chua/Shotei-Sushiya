@@ -52,13 +52,9 @@ def _frame_art():
 
 
 def stamp_texture():
-    """The rank stamp, or a black box with its name while it is missing."""
+    """The rank stamp."""
     if "stamp" not in _textures:
-        if art.exists("rank_stamp"):
-            image = art.trimmed_image("rank_stamp").resize((STAMP_SIZE, STAMP_SIZE), Image.NEAREST)
-        else:
-            art._report_missing("rank_stamp")
-            image = art.stand_in_image("rank_stamp", (STAMP_SIZE, STAMP_SIZE))
+        image = art.trimmed_image("rank_stamp").resize((STAMP_SIZE, STAMP_SIZE), Image.NEAREST)
         _textures["stamp"] = arcade.Texture(image, hash="kitchen-rank-stamp")
     return _textures["stamp"]
 
@@ -75,23 +71,18 @@ def _hint_lines(text, limit=22):
 
 
 def badge_texture(key):
-    """One badge from the 2 x 2 sheet, or a black box with its name."""
+    """One badge from the 2 x 2 sheet."""
     if key not in _textures:
-        name = scoring.BADGES[key][0]
-        if art.exists("badges"):
-            sheet = Image.open(art.path("badges")).convert("RGBA")
-            index = BADGE_KEYS.index(key)
-            cell_w, cell_h = sheet.width // 2, sheet.height // 2
-            left, top = (index % 2) * cell_w, (index // 2) * cell_h
-            image = sheet.crop((left, top, left + cell_w, top + cell_h))
-            box = image.getchannel("A").getbbox()
-            image = image.crop(box) if box else image
-            # By its height, so the medal and its ribbon keep their shape.
-            width = max(1, round(image.width * BADGE_SIZE / image.height))
-            image = image.resize((width, BADGE_SIZE), Image.NEAREST)
-        else:
-            art._report_missing("badges")
-            image = art.stand_in_image(name, (BADGE_SIZE, BADGE_SIZE))
+        sheet = Image.open(art.path("badges")).convert("RGBA")
+        index = BADGE_KEYS.index(key)
+        cell_w, cell_h = sheet.width // 2, sheet.height // 2
+        left, top = (index % 2) * cell_w, (index // 2) * cell_h
+        image = sheet.crop((left, top, left + cell_w, top + cell_h))
+        box = image.getchannel("A").getbbox()
+        image = image.crop(box) if box else image
+        # By its height, so the medal and its ribbon keep their shape.
+        width = max(1, round(image.width * BADGE_SIZE / image.height))
+        image = image.resize((width, BADGE_SIZE), Image.NEAREST)
         _textures[key] = arcade.Texture(image, hash=f"kitchen-badge-{key}")
     return _textures[key]
 
@@ -243,7 +234,7 @@ class Scorecard:
         words = self.rank_name.split(" ", 1)
         lines = list(zip(words, (30, 21))) if len(words) == 2 else [(words[0], 28)]
         rises = (16, -20) if len(lines) == 2 else (0,)
-        colour = STAMP_INK if art.exists("rank_stamp") else (236, 96, 80)
+        colour = STAMP_INK
         tilt = math.radians(STAMP_TILT)
         for (word, size), rise in zip(lines, rises):
             # Each line's middle, turned with the stamp (arcade turns clockwise).

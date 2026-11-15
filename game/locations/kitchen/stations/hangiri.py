@@ -107,10 +107,7 @@ def bowl_offset(texture, angle=0.0):
 def fan_texture():
     """The uchiwa, mirrored so it leans in towards the tub from the right."""
     if "fan" not in _textures:
-        if art.exists("uchiwa"):
-            image = ImageOps.mirror(art.trimmed_image("uchiwa"))
-        else:
-            image = art.stand_in_image("uchiwa", (FAN_HEIGHT, FAN_HEIGHT))
+        image = ImageOps.mirror(art.trimmed_image("uchiwa"))
         width = max(1, round(image.width * FAN_HEIGHT / image.height))
         _textures["fan"] = arcade.Texture(image.resize((width, FAN_HEIGHT), Image.NEAREST),
                                           hash="kitchen-hangiri-fan")
@@ -180,10 +177,7 @@ def draw_rice(x, y, half_w, half_h, depth, pixel=4, tint=(255, 255, 255)):
 def rice_ready_icon():
     """The "Rice ready!" banner's icon: the hangiri with its rice in it."""
     if "icon" not in _textures:
-        if art.exists("hangiri"):
-            image = art.trimmed_image("hangiri")
-        else:
-            image = art.stand_in_image("hangiri", (222, 222))
+        image = art.trimmed_image("hangiri")
         width, height = image.size
         rise, half_w, half_h, deep = OPENINGS["hangiri"]
         half_w, half_h, depth = half_w * width, half_h * height, deep * height * 0.25

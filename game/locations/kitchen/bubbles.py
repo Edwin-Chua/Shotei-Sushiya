@@ -145,22 +145,17 @@ class SpeechBubble:
 
 
 def emote_texture(kind):
-    """One emote from the 3 x 2 sheet, trimmed and scaled; a black box with
-    its name while the sheet is missing."""
+    """One emote from the 3 x 2 sheet, trimmed and scaled."""
     if kind not in _textures:
-        if art.exists("emotes"):
-            sheet = Image.open(art.path("emotes")).convert("RGBA")
-            index = EMOTES.index(kind)
-            cell_w, cell_h = sheet.width // 3, sheet.height // 2
-            left, top = (index % 3) * cell_w, (index // 3) * cell_h
-            image = sheet.crop((left, top, left + cell_w, top + cell_h))
-            box = image.getchannel("A").getbbox()
-            image = image.crop(box) if box else image
-            width = max(1, round(image.width * EMOTE_HEIGHT / image.height))
-            image = image.resize((width, EMOTE_HEIGHT), Image.NEAREST)
-        else:
-            art._report_missing("emotes")
-            image = art.stand_in_image(kind, (EMOTE_HEIGHT, EMOTE_HEIGHT))
+        sheet = Image.open(art.path("emotes")).convert("RGBA")
+        index = EMOTES.index(kind)
+        cell_w, cell_h = sheet.width // 3, sheet.height // 2
+        left, top = (index % 3) * cell_w, (index // 3) * cell_h
+        image = sheet.crop((left, top, left + cell_w, top + cell_h))
+        box = image.getchannel("A").getbbox()
+        image = image.crop(box) if box else image
+        width = max(1, round(image.width * EMOTE_HEIGHT / image.height))
+        image = image.resize((width, EMOTE_HEIGHT), Image.NEAREST)
         _textures[kind] = arcade.Texture(image, hash=f"kitchen-emote-{kind}")
     return _textures[kind]
 

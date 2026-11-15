@@ -215,7 +215,7 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
   - **Game feel:** every cut has juice droplets in the fish's colour, the knife sound pitched a few percent up or down, and a 3 px shake for 0.12 s. A Perfect adds a 50 ms freeze-frame (hit-stop), a glint and a "Perfect!" pop.
   - **The block is really cut:** the block picture is split along the cut lines with polygon masks (Pillow), and the strips slide 8 px apart with an ease-out, so the cut you made is the cut you see.
   - **Food transformation, twice:** after the head, tail and back cuts, the head and tail slide away while the body crossfades into a clean block (whole fish to saku); a fully cut block then crossfades into its plate of slices, which slides into its place in a row.
-  - **Difficulty ramp:** relaxed (every line shown), then sequential (one line at a time), then timed (a ring per line; a line left to run out is cut for you and only scores Good).
+  - **Difficulty ramp:** relaxed (every line shown), then sequential (one line at a time), then sequential with more lines (the white tuna). A timer ring per line was tried on the white tuna and removed, since it was the only block that had one.
   - **Scoring:** the line grades averaged, one star off for three or more misses; Knife Master needs every line Perfect and no miss.
 - **Effect → brief category:** particles (juice droplets, glints), motion (slash trail, strips sliding, block arriving, slices moving), game feel (shake, hit-stop, pop text), transformation (block to slices), sound (pitched knife slice).
 - **Files:**
@@ -319,4 +319,27 @@ Screenshots referenced here live in `generated_assets/kitchen-preview/`. That fo
 - **Problems and fixes:**
   - **Lines with nobody to say them:** the kama and the gyudon drew their own stand-in bubbles; once the parents existed these were removed, so each line is said once, by the right parent.
   - **A drifting body:** trimming each frame to its own picture would shift the body whenever an arm moved, so all six frames are cropped to the same box.
+  - **Progress lost by walking out:** the kitchen's progress lives in the scene, and the front door builds a new kitchen each time, so leaving mid-evening would have thrown it away. Once cooking has started the door stays shut instead, and the parents call the player back with a different joke each try ("If you go out now, I'm eating the soy sauce. Straight from the bottle.").
 - **Numbers:** the greeting fires 1.5 s after arriving, emotes last 1.5 s, a bubble stays 2.5 s after its line has typed out, a three-star step gets a note half the time, and the hungry look comes after 30–45 s with nothing happening.
+
+## Phase 15 — Serving, feast and scorecard (2026-11-15)
+
+- **What was built:** the evening's payoff. With the three dishes cooked, the player picks them up from the pass on a tray held over their head and carries it to the table. Holding E there starts the meal, which plays by itself: the dishes pop onto the table, "Itadakimasu!", then for each dish the camera pans over, the parents eat, its stars pop up one by one with rising dings, a parent reacts to how good it is, hearts rise and the Happiness meter fills. After "Gochisōsama deshita!" the scorecard shows each dish's stars and the Happiness, stamps the Feast Rank on with a thump and turns over the four hidden badges, and Finish, which ends the game.
+- **Techniques:**
+  - **The dining experience as the reward:** every result from the evening is played back to the player in a short scene instead of a table of numbers; the reactions are chosen by each dish's stars, so a burnt gyudon gets Dad's "Crispy edges! I, uh, like it crispy."
+  - **A camera tour:** the camera eases in to the table (zoom 1.0 → 1.4 over 0.8 s, smoothstep) and pans to each dish in 0.6 s, by tweening the target and the zoom of the room's camera.
+  - **Staged reveals:** stars popping in one at a time with dings at 1.0 / 1.12 / 1.26 speed, a meter filling a segment every 0.25 s with a sparkle, the rank stamp falling from twice its size (accelerating, then a 6 px shake, a dust puff and a fanfare), badges turning over by scaling x from 0 to 1, 0.2 s apart, with a shine sweeping across the earned ones.
+  - **A timeline of cues:** the meal is a list of beats, each with timed cues; F8 fires a beat's remaining cues at once, so skipping keeps every result.
+  - **Variable rewards:** the four badges stay hidden as "???" with a hint until earned; the game is played once through, so a missed badge is a reason to play the whole game again.
+  - **Carrying with depth:** the tray is drawn as part of the player, anchored to the boots and the sprite's height rather than the walking bob, so furniture in front of the player covers it too; the hot dishes on it steam.
+- **Effect → brief category:** animated transitions (camera tour, pops, the stamp drop, badge flips), particles (petals, hearts, sparkles, steam, dust), sound (dings rising in pitch, the dish jingle, the stamp and fanfare), UI (the meter and the scorecard).
+- **Files:**
+  - `game/locations/kitchen/feast.py`, `scorecard.py` (new)
+  - `scene.py`, `progress.py`, `camera.py`, `presenter.py`, `banner.py`, `sounds.py`, `art.py`, `dev/run_kitchen.py` (updated)
+  - `tests/test_kitchen_progress.py`, `tools/check_kitchen.py` (phase 15 check)
+- **Screenshots:** `15_tray.png`, `15_itadakimasu.png`, `15_tasting.png`, `15_scorecard.png`
+- **Problems and fixes:**
+  - **Badges never earned on a skipped evening:** the presenter's shortcuts used to record one made-up step per station, which matches no badge rule; they now record every real step, so the presenter run shows all four badges.
+  - **Two sounds for one banner:** the shared banner plays an item chime, which would clash with the dish jingle, so the kitchen's banner plays only the jingle.
+  - **Dishes under the table:** the table is redrawn over anyone behind it, which would cover the dishes on it, so the dishes are drawn again after it.
+- **Numbers:** rice 3 with nigiri, gyudon and fried rice at 2 stars each gives Happiness 6/9, a Hearty Dinner; three-star everything gives 9/9, Legendary Feast and all four badges. The meal takes about 33 s.

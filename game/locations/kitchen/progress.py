@@ -20,25 +20,41 @@ DISH_OF_STATION = {station: dish for dish, station in scoring.DISH_STATIONS.item
 DISH_NAMES = {"nigiri": "Nigiri Sushi", "gyudon": "Gyudon", "fried_rice": "Golden Fried Rice"}
 SHORT_NAMES = {"nigiri": "Nigiri", "gyudon": "Gyudon", "fried_rice": "Fried Rice"}
 
-# Enough of each ingredient for one full feast.
+# Enough of each ingredient for one full feast: the same kinds and amounts
+# as the ingredient checklist (game/shared/journal/documents.py). The kitchen
+# counts the fish and the vegetables by kind, not by the combined
+# sushi_fish and vegetables counts.
 PANTRY_MINIMUMS = {
     "processed_rice": 1,
-    "sushi_fish": 3,
+    "salmon": 1,
+    "red_tuna": 1,
+    "white_tuna": 1,
     "beef": 1,
     "eggs": 2,
-    "vegetables": 3,
+    "carrot": 1,
+    "onion": 1,
+    "corn": 1,
 }
 # What each station uses up, and the dish it puts in the inventory. "slice"
-# is the counter's first step: it turns the fish into sashimi slices, which
-# the rest of the counter visit then makes into the nigiri.
+# is the counter's first step: it turns one of each fish into sashimi slices,
+# which the rest of the counter visit then makes into the nigiri.
 USES = {
     "kama": {"processed_rice": 1},
-    "slice": {"sushi_fish": 3},
+    "slice": {"salmon": 1, "red_tuna": 1, "white_tuna": 1},
     "stove_gyudon": {"beef": 1, "eggs": 1},
-    "stove_fried": {"eggs": 1, "vegetables": 3},
+    "stove_fried": {"eggs": 1, "carrot": 1, "onion": 1, "corn": 1},
 }
 MAKES = {"counter": "dish_nigiri_sushi", "stove_gyudon": "dish_gyudon",
          "stove_fried": "dish_fried_rice"}
+# Every station's steps, by id: the presenter's shortcuts record a result
+# for each, so the badges can be earned on a skipped evening too.
+STATION_STEPS = {
+    "kama": ("kama_pour", "kama_heat", "kama_rest"),
+    "hangiri": ("hangiri_split", "hangiri_season"),
+    "counter": ("counter_slice", "counter_mould"),
+    "stove_gyudon": ("gyudon_sear", "gyudon_egg", "gyudon_slide"),
+    "stove_fried": ("fried_add", "fried_toss"),
+}
 
 
 class KitchenProgress:
@@ -47,6 +63,7 @@ class KitchenProgress:
     def __init__(self, stage=RICE_KAMA):
         self.stage = stage
         self.results = {}       # station id -> [StepResult]
+        self.tray_taken = False     # the feast picked up from the pass
 
     # -- stations ------------------------------------------------------------
     def available_stations(self):
@@ -60,6 +77,12 @@ class KitchenProgress:
 
     def is_done(self, station):
         return station in self.results
+
+    @property
+    def cooking_started(self):
+        """Whether any station has been finished: from then on the kitchen's
+        door stays shut until the meal is over."""
+        return bool(self.results)
 
     def complete_station(self, station, results):
         """Record a finished visit and move the evening on. Returns the stage."""
@@ -107,7 +130,9 @@ class KitchenProgress:
             left = [SHORT_NAMES[d] for d in scoring.DISHES if not self.dish_done(d)]
             return "Cook the dishes: " + ", ".join(left)
         if self.stage == SERVE:
-            return "Serve the feast at the table"
+            if self.tray_taken:
+                return "Serve the feast at the table"
+            return "Pick up the feast at the pass"
         return ""
 
 
@@ -118,7 +143,10 @@ class Pantry:
         self.inventory = state.inventory
 
     def top_up(self):
-        """Raise every ingredient to its minimum. Returns {field: amount added}."""
+        """Raise every ingredient to its minimum. Returns {field: amount added}.
+
+        The game itself never calls this (the ingredients come from the
+        islands); the developer launcher and the tests do."""
         added = {}
         for field, minimum in PANTRY_MINIMUMS.items():
             have = getattr(self.inventory, field)
@@ -142,7 +170,10 @@ class Pantry:
             setattr(self.inventory, field, getattr(self.inventory, field) + 1)
 
     def reset_for_replay(self):
-        """Clear the cooked dishes and refill the pantry for another go."""
+        """Clear the cooked dishes and refill the pantry for another go.
+
+        Not used by the game, which is played once through; kept for
+        developers."""
         for field in MAKES.values():
             setattr(self.inventory, field, 0)
         self.inventory.hangiri_cooled_rice = False

@@ -21,9 +21,10 @@ class Inventory:
     eggs: int = 0               # Collected from the chicken coop
     beef: int = 0               # Reward from the barn keeper
 
-    # Collected by kind, for the ingredient checklist. The combined counts
-    # above (sushi_fish, vegetables) stay what the kitchen cooks from; these
-    # only remember which kinds were brought in. Use add_fish / add_crop.
+    # Collected by kind, for the ingredient checklist and the kitchen, which
+    # cooks from these (one of each fish, one of each vegetable). The combined
+    # counts above (sushi_fish, vegetables) are kept by the islands as they
+    # were. Use add_fish / add_crop.
     salmon: int = 0
     red_tuna: int = 0
     white_tuna: int = 0

@@ -28,6 +28,21 @@ LID_BAIT = {1: (MUM, "Just a little peek?"), 2: (DAD, "Is it ready yet? It smell
 LID_LIFTED = (MUM, "Oops! Grandma would be shaking her head~")
 CHARRED = (DAD, "*cough* ...smoky!")
 
+# -- trying to go out once cooking has started (one line per try, in turn) ----
+LEAVING = (
+    (MUM, "{name}! Where are you going? The rice won't cook itself!"),
+    (DAD, "Don't leave us! I've been smelling rice for an hour. I can taste it in my dreams."),
+    (MUM, "We're SO hungry~ My tummy is rumbling louder than Dad's snoring!"),
+    (DAD, "If you go out now, I'm eating the soy sauce. Straight from the bottle."),
+    (MUM, "Nobody leaves this kitchen until we eat! ...Please? Pretty please?"),
+    (DAD, "I've started looking at the cushions. They look a bit like mochi..."),
+)
+# The same, with the feast cooked and waiting.
+LEAVING_WITH_FOOD_READY = (
+    (DAD, "The feast is RIGHT THERE! Bring it over before I faint!"),
+    (MUM, "Food first, adventures later! We're wasting away over here~"),
+)
+
 # -- the feast (used when the food is served) -----------------------------------
 ITADAKIMASU = ("Itadakimasu!", "Let's eat!")
 GOCHISOSAMA = ("Gochisōsama deshita!", "Thank you for the meal!")
@@ -94,6 +109,13 @@ def dishes_hint(missing):
     parts = [f"{' and '.join(dishes)} at {place}" for place, dishes in by_place.items()]
     text = ", ".join(parts)
     return MUM, f"{text[0].upper()}{text[1:]} - any order you like!"
+
+
+def leaving_line(stage, tries):
+    """(speaker, line) when the player tries to go out for the `tries`-th
+    time (from 0) once cooking has started."""
+    lines = LEAVING_WITH_FOOD_READY if stage == "serve" else LEAVING
+    return lines[tries % len(lines)]
 
 
 def hint(stage, missing_dishes=()):

@@ -15,6 +15,7 @@
 > - **Talking.** "Hold E - Talk" appears within 130 px of the serve spot or a parent, when no station is nearer. The hint's speaker follows proposal §10.3 (Mum, Dad, Mum, Mum) rather than alternating.
 > - **Placeholders removed.** The kama's temptation bubble and the gyudon's cough bubble are gone; the stations only emit `lid_bait`, `lid_lifted_early` and `beef_charred`, and the parents answer.
 > - **Feast lines.** The feast reactions, rank lines, Itadakimasu and Gochisōsama are already in `story.py`, ready for Phase 15.
+> - **The door stays shut (added 2026-11-15).** Once the first station is finished (`progress.cooking_started`), holding E at the entrance no longer leaves: a hungry parent calls the player back with the next line of `story.LEAVING` (six lines, taking turns, getting hungrier), or of `LEAVING_WITH_FOOD_READY` once the feast is waiting to be served. Before any cooking the door works as before. The kitchen's progress lives only in the scene, so leaving would have lost it.
 
 ## Read first
 

@@ -2,18 +2,11 @@
 
 Everything the kitchen scene shows, where each file goes, and how to make the ones that do not exist yet. Audio is in [audio_needed.md](audio_needed.md). The design reasons are in [proposal.md](proposal.md) §7 and §12.
 
-## Still to make (2026-11-14)
+## Still to make (2026-11-15)
 
-**Needed (10):**
+**Needed:** nothing. Every picture the kitchen uses is delivered: the gyudon pictures, the fried-rice plate, the parents and their emotes, the tray, the rank stamp and the badges all arrived on 2026-11-15.
 
-- Gyudon, first (the stove shows black boxes for them now; full prompts under *Wanted first*, #19–24): `frying_pan_empty`, `beef_slice_raw`, `sauce_jug`, `eggshell_halves`, `bowl_empty`, `bowl_rice`
-- Fried rice plate (the plating step shows a black box for it now; full prompt under *Wanted first*, #25): `plate_empty`
-- Characters (the parents and their emotes show as black boxes at the table now): `assets/characters/parents/mum_sheet.png`, `assets/characters/parents/dad_sheet.png`, `assets/effects/kitchen/emotes.png` — prompts CH-MUM, CH-DAD and FX-EMOTES under B2
-- Serving: `tray`
-
-The gyudon and serving files go in `assets/items/kitchen/`. The fish blocks, the knife, the three whole fish and the geta board are all in (the whole fish are the fishing scene's pictures in `assets/items/fish/`).
-
-**Nice to have (4):** `wok`, `ui/badges`, `ui/rank_stamp`, `assets/backgrounds/feast_ending`. The game draws a stand-in without them.
+**Nice to have (1):** `wok` (the fried-rice stove uses `pan.png` without it). `feast_ending` is no longer used, since the credits were dropped.
 
 **Not needed:** `kama_rice_raw` and `kama_rice_cooked` (the rice in the pot is drawn in code, so these are optional), `shamoji` (the scoop doubles as the paddle), `ui/gas_knob` and `ui/stars` (both are drawn in code).
 
@@ -61,13 +54,13 @@ These replace the objects the kama panel draws in code today, biggest improvemen
 | 16 | FI-RED-WHOLE | `assets/items/fish/red_tuna.png` | The whole red (bluefin) tuna | ✅ (the fishing scene's own fish picture, head to the left; no new file needed) |
 | 17 | FI-WHITE-WHOLE | `assets/items/fish/white_tuna.png` | The whole white tuna (albacore) | ✅ (the fishing scene's own fish picture, head to the left; no new file needed) |
 | 18 | SV-GETA | `assets/items/kitchen/sushi_geta.png` | The wooden board the three nigiri are served on | ✅ |
-| 19 | GY-PAN | `assets/items/kitchen/frying_pan_empty.png` | The frying pan on the stove's burner (a black box now) | ☐ |
-| 20 | GY-BEEF | `assets/items/kitchen/beef_slice_raw.png` | One raw slice of beef: dragged into the pan, browned and flipped | ☐ |
-| 21 | GY-SAUCE | `assets/items/kitchen/sauce_jug.png` | The jug that pours the sauce into the pan | ☐ |
-| 22 | GY-SHELL | `assets/items/kitchen/eggshell_halves.png` | The two halves of the cracked egg flying apart | ☐ |
-| 23 | GY-BOWL | `assets/items/kitchen/bowl_empty.png` | The empty donburi bowl that pops onto the worktop | ☐ |
-| 24 | GY-BOWL-RICE | `assets/items/kitchen/bowl_rice.png` | The same bowl filled with rice, before the toppings slide in | ☐ |
-| 25 | FR-PLATE | `assets/items/kitchen/plate_empty.png` | The empty plate the fried rice is tipped onto | ☐ |
+| 19 | GY-PAN | `assets/items/kitchen/frying_pan_empty.png` | The frying pan on the stove's burner | ✅ |
+| 20 | GY-BEEF | `assets/items/kitchen/beef_slice_raw.png` | One raw slice of beef: dragged into the pan, browned and flipped | ✅ |
+| 21 | GY-SAUCE | `assets/items/kitchen/sauce_jug.png` | The jug that pours the sauce into the pan | ✅ |
+| 22 | GY-SHELL | `assets/items/kitchen/eggshell_halves.png` | The two halves of the cracked egg flying apart | ✅ |
+| 23 | GY-BOWL | `assets/items/kitchen/bowl_empty.png` | The empty donburi bowl that pops onto the worktop | ✅ |
+| 24 | GY-BOWL-RICE | `assets/items/kitchen/bowl_rice.png` | The same bowl filled with rice, before the toppings slide in | ✅ |
+| 25 | FR-PLATE | `assets/items/kitchen/plate_empty.png` | The empty plate the fried rice is tipped onto | ✅ |
 
 Everything delivered is wired in (2026-11-14). The pot stands on the burner painted in the backdrop, the lid sits on its rim, and a pointer that turns is drawn on the backdrop's painted brass knob, so UI-KNOB is not needed. The drawn stars are kept, so N-STARS is not needed either. The scoop arrived as an empty wooden scoop; the heap of rice in it is drawn in code. RT-RICE-RAW and RT-RICE-COOKED are optional: the rice inside the pot is drawn in code (raw grains under water, turning glossy white at the reveal), and those images would only replace that.
 
@@ -258,9 +251,9 @@ Use case: style-matched game background. Asset: a close-up pixel-art BACKGROUND 
 
 | ID | Path | Layout | Status |
 | --- | --- | --- | :-: |
-| CH-MUM | `assets/characters/parents/mum_sheet.png` | 3 columns × 2 rows | ☐ |
-| CH-DAD | `assets/characters/parents/dad_sheet.png` | 3 columns × 2 rows | ☐ |
-| FX-EMOTES | `assets/effects/kitchen/emotes.png` | 3 columns × 2 rows | ☐ |
+| CH-MUM | `assets/characters/parents/mum_sheet.png` | 3 columns × 2 rows | ✅ |
+| CH-DAD | `assets/characters/parents/dad_sheet.png` | 3 columns × 2 rows | ✅ |
+| FX-EMOTES | `assets/effects/kitchen/emotes.png` | 3 columns × 2 rows | ✅ |
 
 Columns are **idle**, **eating** and **happy**; rows are **frame A** and **frame B**. Attach `assets/characters/female_fisher_man/female_fisher_man.png` (the player sheet — style, proportions, outline) and `assets/backgrounds/kitchen.jpg` (so they fit the dining table and cushions).
 
@@ -333,13 +326,13 @@ Each has a full prompt under *Wanted first* (#19–24).
 
 | ID | Path | `{SUBJECT}` | Status |
 | --- | --- | --- | :-: |
-| GY-PAN | `assets/items/kitchen/frying_pan_empty.png` | full prompt under *Wanted first* (#19) | ☐ |
-| GY-BEEF | `assets/items/kitchen/beef_slice_raw.png` | full prompt under *Wanted first* (#20) | ☐ |
-| GY-SAUCE | `assets/items/kitchen/sauce_jug.png` | full prompt under *Wanted first* (#21) | ☐ |
-| GY-SHELL | `assets/items/kitchen/eggshell_halves.png` | full prompt under *Wanted first* (#22) | ☐ |
-| GY-BOWL | `assets/items/kitchen/bowl_empty.png` | full prompt under *Wanted first* (#23) | ☐ |
-| GY-BOWL-RICE | `assets/items/kitchen/bowl_rice.png` | full prompt under *Wanted first* (#24) | ☐ |
-| FR-PLATE | `assets/items/kitchen/plate_empty.png` | full prompt under *Wanted first* (#25) | ☐ |
+| GY-PAN | `assets/items/kitchen/frying_pan_empty.png` | full prompt under *Wanted first* (#19) | ✅ |
+| GY-BEEF | `assets/items/kitchen/beef_slice_raw.png` | full prompt under *Wanted first* (#20) | ✅ |
+| GY-SAUCE | `assets/items/kitchen/sauce_jug.png` | full prompt under *Wanted first* (#21) | ✅ |
+| GY-SHELL | `assets/items/kitchen/eggshell_halves.png` | full prompt under *Wanted first* (#22) | ✅ |
+| GY-BOWL | `assets/items/kitchen/bowl_empty.png` | full prompt under *Wanted first* (#23) | ✅ |
+| GY-BOWL-RICE | `assets/items/kitchen/bowl_rice.png` | full prompt under *Wanted first* (#24) | ✅ |
+| FR-PLATE | `assets/items/kitchen/plate_empty.png` | full prompt under *Wanted first* (#25) | ✅ |
 
 ### B6. Serving (2)
 
@@ -348,7 +341,7 @@ Same prop prompt frame. Attach `assets/items/kitchen/salmon_sushi.png` and `asse
 | ID | Path | `{SUBJECT}` | Status |
 | --- | --- | --- | :-: |
 | SV-GETA | `assets/items/kitchen/sushi_geta.png` | full prompt under *Wanted first* (#18) | ✅ |
-| SV-TRAY | `assets/items/kitchen/tray.png` | an empty rectangular lacquered wooden serving tray (obon) in deep red-brown lacquer with a black rim, wide enough to carry three dishes, seen from the same angle | ☐ |
+| SV-TRAY | `assets/items/kitchen/tray.png` | an empty rectangular lacquered wooden serving tray (obon) in deep red-brown lacquer with a black rim, wide enough to carry three dishes, seen from the same angle | ✅ |
 
 ### B7. Kama panel controls (2)
 
@@ -371,9 +364,9 @@ Without these the game shows a black box with the name (the wok borrows the exis
 | N-JUG | `assets/items/kitchen/water_jug.png` | full prompt under *Wanted first* (#6) | Black box | ✅ |
 | N-WOK | `assets/items/kitchen/wok.png` | a round carbon-steel wok with one long wooden handle on the right and a dark seasoned interior | Existing `pan.png` | ☐ |
 | N-STARS | `assets/items/kitchen/ui/stars.png` | full prompt under *Wanted first* (#10) | Drawn pixel stars | not needed |
-| N-BADGES | `assets/items/kitchen/ui/badges.png` | see the prompt below | Black box | ☐ |
-| N-STAMP | `assets/items/kitchen/ui/rank_stamp.png` | see the prompt below | Black box | ☐ |
-| N-ENDING | `assets/backgrounds/feast_ending.png` | see the prompt below | Black box | ☐ |
+| N-BADGES | `assets/items/kitchen/ui/badges.png` | see the prompt below | Black box | ✅ |
+| N-STAMP | `assets/items/kitchen/ui/rank_stamp.png` | see the prompt below | Black box | ✅ |
+| N-ENDING | `assets/backgrounds/feast_ending.png` | see the prompt below | Black box | not needed (the credits were dropped) |
 
 **N-BADGES**
 ```text
@@ -410,13 +403,13 @@ The particle sheet is committed as a real asset. The depth pieces are re-cut fro
 | Group | Items | Delivered |
 | --- | --- | :-: |
 | Backdrops | BG-RICE, BG-COUNTER, BG-STOVE | 3 / 3 |
-| Characters | CH-MUM, CH-DAD, FX-EMOTES | 0 / 3 |
+| Characters | CH-MUM, CH-DAD, FX-EMOTES | 3 / 3 |
 | Rice tools | RT-KAMA-OPEN, RT-KAMA-LID, RT-RICE-RAW, RT-RICE-COOKED, RT-SHAMOJI, RT-UCHIWA, RT-VINEGAR, RT-OHITSU-OPEN, RT-OHITSU-LID | 6 / 6 (raw and cooked rice optional; RT-SHAMOJI not needed) |
 | Kama controls | UI-KNOB, UI-FINGER | 1 / 1 (UI-KNOB not needed) |
 | Fish | FI-SALMON, FI-RED, FI-WHITE, FI-KNIFE, FI-SALMON-WHOLE, FI-RED-WHOLE, FI-WHITE-WHOLE | 7 / 7 |
-| Gyudon | GY-PAN, GY-BEEF, GY-SAUCE, GY-SHELL, GY-BOWL, GY-BOWL-RICE | 0 / 6 |
-| Fried rice | FR-PLATE | 0 / 1 |
-| Serving | SV-GETA, SV-TRAY | 1 / 2 |
-| Nice to have | N-SCOOP, N-JUG, N-WOK, N-STARS, N-BADGES, N-STAMP, N-ENDING | 2 / 6 (N-STARS not needed) |
+| Gyudon | GY-PAN, GY-BEEF, GY-SAUCE, GY-SHELL, GY-BOWL, GY-BOWL-RICE | 6 / 6 |
+| Fried rice | FR-PLATE | 1 / 1 |
+| Serving | SV-GETA, SV-TRAY | 2 / 2 |
+| Nice to have | N-SCOOP, N-JUG, N-WOK, N-STARS, N-BADGES, N-STAMP, N-ENDING | 4 / 5 (N-STARS not needed, N-ENDING dropped with the credits) |
 
 When you add a generated file, note the tool, date and prompt in the asset folder (as `assets/characters/team/README.md` does) — useful evidence for the report.

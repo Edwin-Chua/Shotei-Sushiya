@@ -63,7 +63,7 @@ class Fish:
     slices: str     # picture of its slices
     flesh: tuple    # the colour of the juice when it is cut
     lines: int      # lines across the block
-    twist: str      # "all" show at once, "one by one", or "timed" one by one
+    twist: str      # "all" show at once, or "one by one"
 
 
 # In the order they are cut, each one harder to slice than the last.
@@ -73,10 +73,9 @@ FISH = {
     "red_tuna": Fish("red_tuna_whole", "red_tuna_block", "red_tuna_slices",
                      (190, 36, 48), 3, "one by one"),
     "white_tuna": Fish("white_tuna_whole", "white_tuna_block", "white_tuna_slices",
-                       (240, 212, 198), 4, "timed"),
+                       (240, 212, 198), 4, "one by one"),
 }
 FILLET_CUTS = 3         # head, tail and along the back
-LINE_SECONDS = 2.5      # the white tuna block's timer for each line
 GAP = 8                 # px the strips slide apart at each cut
 MIN_STROKE = 20         # px: anything shorter is a click, not a swipe
 
@@ -270,7 +269,6 @@ class Block:
             self.lines = sorted(rules.make_lines(self.rect, self.kind.lines, self.rng),
                                 key=lambda line: line.middle[0])
         self.offsets = [0.0]        # each strip's slide, px, left to right
-        self.timer = LINE_SECONDS   # the timed line's time left
 
     @property
     def all_cut(self):
@@ -305,7 +303,6 @@ class Block:
             index = self.strip_of(line)
             self.offsets.insert(index, self.offsets[index])
         line.cut = True
-        self.timer = LINE_SECONDS
 
     def slide_strips(self, dt):
         middle = (len(self.offsets) - 1) / 2
@@ -367,8 +364,6 @@ class SliceStep(Step):
             if any(line.upright and not line.cut for line in block.lines):
                 return "Cut off the head and the tail - one smooth stroke each"
             return "Now slice along its back to fillet it"
-        if block.kind.twist == "timed":
-            return "Quick! Cut each line before its timer runs out"
         if block.kind.twist == "one by one":
             return "The lines appear one at a time - swipe along each"
         return "Swipe the knife along each dashed line in one smooth stroke"
@@ -429,15 +424,15 @@ class SliceStep(Step):
             if self.fx is not None:
                 self.fx.pop("Try again", *target.middle, WARNING)
             return
-        self._cut(line, stars, grade, swiped=True)
+        self._cut(line, stars, grade)
 
-    def _cut(self, line, stars, grade, swiped):
+    def _cut(self, line, stars, grade):
         block = self.block
         drawn = block.shown(line)
         block.cut(line)
         self.score.cut(stars)
         sounds.play("knife_slice", random.uniform(0.96, 1.04))
-        perfect = swiped and stars == 3
+        perfect = stars == 3
         fx = self.fx
         if fx is not None:
             for share in (0.25, 0.5, 0.75):
@@ -501,13 +496,7 @@ class SliceStep(Step):
         if block.state in (CUTTING, BREAKING, TURNING):
             block.slide_strips(dt)      # the last cut still opens up as it fades
         if block.state == ARRIVING and block.clock >= ARRIVE_SECONDS:
-            block.state, block.clock, block.timer = CUTTING, 0.0, LINE_SECONDS
-        elif block.state == CUTTING:
-            if block.stage == BLOCK and block.kind.twist == "timed":
-                block.timer -= dt
-                if block.timer <= 0:
-                    # Too slow: the line is cut for you, and only scores Good.
-                    self._cut(block.visible_lines()[0], 1, "Good", swiped=False)
+            block.state, block.clock = CUTTING, 0.0
         elif block.state == BREAKING and block.clock >= BREAK_SECONDS:
             block.set_stage(BLOCK)
             block.state, block.clock = CUTTING, 0.0
@@ -566,8 +555,6 @@ class SliceStep(Step):
         for line in block.visible_lines():
             drawn = block.shown(line)
             draw_dashed(drawn.start, drawn.end, pulse)
-            if block.stage == BLOCK and block.kind.twist == "timed":
-                self._draw_timer(drawn.end, block.timer)
 
     def _draw_new_block(self, block):
         """The block fading in where the fish's body was."""
@@ -592,15 +579,6 @@ class SliceStep(Step):
         arcade.draw_texture_rect(texture, arcade.XYWH(x, y, texture.width * scale,
                                                       texture.height * scale),
                                  alpha=int(255 * alpha), pixelated=True)
-
-    def _draw_timer(self, at, left):
-        """A ring over the top of the line, running out."""
-        x, y = at[0], at[1] + 26
-        colour = WARNING if left < 1.0 else GOLD
-        arcade.draw_circle_filled(x, y, 18, (24, 16, 12, 205))
-        share = max(0.0, left / LINE_SECONDS)
-        if share > 0:
-            arcade.draw_arc_outline(x, y, 32, 32, colour, 90 - 360 * share, 90, 6)
 
     def _draw_knife(self):
         texture = knife_texture()

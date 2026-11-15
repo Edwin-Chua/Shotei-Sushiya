@@ -39,8 +39,13 @@ class Presenter:
             self.jump_to_next_station()
             return True
         if key == self.FINISH_KEY:
-            if self.scene.panel is not None:
-                self.scene.panel.force_perfect()
+            scene = self.scene
+            if scene.panel is not None:
+                scene.panel.force_perfect()
+            elif scene.feast is not None and not scene.feast.done:
+                scene.feast.skip()
+            elif scene.scorecard is not None:
+                scene.scorecard.skip()
             return True
         return False
 

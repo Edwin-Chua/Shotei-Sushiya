@@ -45,7 +45,7 @@
      - `sizzle_burst`
      - an `oil_splatter` burst and a `smoke` puff
      - `sizzle_loop` starts, with volume ∝ the number of slices cooking
-   - **Doneness ring:** around each slice, with the gold zone marked.
+   - **Doneness ring:** around each slice, with the green zone marked.
    - **Browning:** a colour multiply lerps from (255, 255, 255) to (150, 95, 70) as `d` goes from 0 to 0.85, and to (60, 40, 35) when charred. This is the food-transformation effect.
    - **Click a slice to flip it:**
      - `scale_y` goes 1 → 0 → 1 over 0.25 s, switching to the browned tint at the midpoint

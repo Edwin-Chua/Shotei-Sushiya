@@ -9,7 +9,7 @@ Three steps around one pan:
                pan and SPACE (or a click) tosses it; good tosses turn the
                rice golden and Perfect ones throw up a flare of flame
     PlateStep  drag the pan over the plate and hold to tip it; let go when
-               the tilt is in the gold and the rice slides onto the plate
+               the tilt is in the green and the rice slides onto the plate
 
 The adding rules and the toss's scoring live in fried_rice_rules.py, and the
 beat in rhythm.py. This file draws the pan, the rice and the markers, turns
@@ -29,7 +29,8 @@ from game.locations.kitchen import events as ev
 from game.locations.kitchen.fire import jet_cells
 from game.locations.kitchen.fx import presets
 from game.locations.kitchen.fx.fire import PixelFire
-from game.locations.kitchen.panel import AQUA, BAND, CREAM, GOLD, GRADE_COLOURS, INK, draw_label
+from game.locations.kitchen.panel import (AQUA, BAND, CREAM, GOLD, GRADE_COLOURS, INK, RANGE_BAD,
+                                          RANGE_BEST, RANGE_OKAY, draw_label)
 from game.locations.kitchen.rhythm import BeatClock
 from game.locations.kitchen.scoring import GRADES
 from game.locations.kitchen.stations import fried_rice_rules as rules
@@ -594,7 +595,7 @@ def draw_recipe(context, order):
     """The recipe card: the four things to add, in order, ticked off as they
     go in, with the one wanted now in gold."""
     x, y = context.at(*RECIPE)
-    left, right, top = x - 150, x + 150, y + 170
+    left, right, top = x - 175, x + 175, y + 170
     arcade.draw_lrbt_rectangle_filled(left, right, y - 170, top, BAND)
     arcade.draw_lrbt_rectangle_outline(left, right, y - 170, top, GOLD, 3)
     draw_label("Recipe", x, top - 30, GOLD, 24)
@@ -804,7 +805,7 @@ class TossStep(FriedStep):
 class PlateStep(FriedStep):
     id = "fried_plate"
     title = "Onto the plate"
-    instruction = "Drag the pan over the plate and hold - let go when the tilt is in the gold"
+    instruction = "Drag the pan over the plate and hold - let go when the tilt is in the green"
     OVER = (150, 120)       # px from the plate's middle the pan's middle goes to tip onto it
     GRAB = 170              # px from the pan's middle that picks it up
     TILT_DEGREES = 38       # the pan at full tilt
@@ -989,7 +990,7 @@ class PlateStep(FriedStep):
                                     (*GOLD, int(140 + 100 * pulse)), 4)
 
     def _draw_gauge(self):
-        """How far the pan is tipped: gold for just right, blue either side,
+        """How far the pan is tipped: green for just right, yellow either side,
         red where the rice spills."""
         plate_x, plate_y = self.plate
         x, bottom, height = plate_x - 140, plate_y - 60, 200
@@ -999,11 +1000,11 @@ class PlateStep(FriedStep):
 
         (low3, high3, _), (low2, high2, _) = gyudon_rules.TILT_WINDOWS
         arcade.draw_lrbt_rectangle_filled(x - 22, x + 22, bottom - 12, bottom + height + 12, BAND)
-        arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(0.0), at(1.0), (*CREAM, 50))
-        arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(low2), at(high2), (*AQUA, 170))
-        arcade.draw_lrbt_rectangle_filled(x - 12, x + 12, at(low3), at(high3), GOLD)
+        arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(0.0), at(1.0), (*RANGE_BAD, 110))
+        arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(low2), at(high2), RANGE_OKAY)
+        arcade.draw_lrbt_rectangle_filled(x - 12, x + 12, at(low3), at(high3), RANGE_BEST)
         arcade.draw_lrbt_rectangle_filled(x - 10, x + 10, at(gyudon_rules.SPLASH_ABOVE),
-                                          at(1.0), (*WARNING, 190))
+                                          at(1.0), RANGE_BAD)
         marker = at(self.tilt.amount)
         arcade.draw_lrbt_rectangle_filled(x - 26, x + 26, marker - 5, marker + 5, INK)
         arcade.draw_lrbt_rectangle_filled(x - 24, x + 24, marker - 3, marker + 3, CREAM)

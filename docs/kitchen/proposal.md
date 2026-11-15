@@ -310,7 +310,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 | --- | :-: | --- |
 | Salmon | 3 | All lines visible, relaxed |
 | Red tuna | 3 | Lines appear one at a time |
-| White tuna | 4 | Each line has a 2.5 s timer ring; an expired line is cut automatically and scores Good |
+| White tuna | 4 | Lines appear one at a time, like the red tuna's, with more of them (no timer) |
 
 - **Lines:** evenly spaced between 20 % and 80 % of the block length, tilted 12–18° from vertical, extending 12 px past the block edges, dashed and pulsing.
 - **Judging a swipe:** press, drag, release. The stroke is matched to the nearest visible uncut line.
@@ -333,7 +333,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 - **Assets:**
   - Existing: `salmon_slices.png`, `red_tuna_slices.png`, `white_tuna_slices.png`.
   - New: `salmon_block`, `red_tuna_block`, `white_tuna_block`, `knife`, the `closeup_counter` backdrop.
-- **Inventory:** `sushi_fish −3`, `sashimi_slices = 3`.
+- **Inventory:** `salmon −1`, `red_tuna −1`, `white_tuna −1`, `sashimi_slices = 3`.
 
 ### 7.4 Cutting counter — Mould
 
@@ -368,9 +368,9 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 
 **Step 1 — `gyudon_sear`**
 - Drag 3 single raw slices into three spots in the pan. Each landing makes a sizzle burst.
-- Doneness `d` rises by 0.22 per second. A ring around each slice shows `d`, with a gold zone at 0.70–0.88.
+- Doneness `d` rises by 0.22 per second. A ring around each slice shows `d`, with a green zone at 0.70–0.88 (gauges and bars use green for the best range, yellow for the next and red for too far).
 - Click a slice to flip it:
-  - inside the gold zone → 3
+  - inside the green zone → 3
   - 0.55–0.70 or 0.88–0.95 → 2
   - otherwise → 1
 - If `d` reaches 1.0 before the flip, the slice is **charred**:
@@ -454,7 +454,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
   - music ducks to 30 %
 
 **Step 3 — `fried_plate`**
-- Drag the pan over the plate on the left worktop. While it is over the plate and the mouse is held, it tips; let go when the tilt is in the gold (the same tilt rules as `gyudon_slide`).
+- Drag the pan over the plate on the left worktop. While it is over the plate and the mouse is held, it tips; let go when the tilt is in the green (the same tilt rules as `gyudon_slide`).
 - Let go anywhere else and the pan goes back on the burner.
 - The rice flies onto the plate and `fried_rice.png` pops in with a golden glow. Tipped too far, the rice splashes. Banner: "Golden Fried Rice complete!".
 
@@ -469,7 +469,7 @@ Panel positions are given as a percentage of the panel's inner area (x from the 
 - New, already listed for other stations: `vinegar_bottle`, `bowl_rice`.
 - Nice to have: `wok`. The burner flames use the same code-simulated pixel fire as the kama.
 
-**Inventory:** `eggs −1`, `vegetables −3`, one plain-rice portion, `dish_fried_rice += 1`.
+**Inventory:** `eggs −1`, `carrot −1`, `onion −1`, `corn −1`, one plain-rice portion, `dish_fried_rice += 1`.
 
 ### 7.7 Common panel behaviour
 
@@ -566,17 +566,15 @@ Results produced by presenter key F8 count as Perfect, so a demo run can show ev
 
 ### 9.1 Pantry minimums and top-up
 
-When the scene starts (and on Play again), the kitchen tops up the **real** `GameState.inventory` to these minimums. It never uses a mock state.
+The kitchen counts the fish and the vegetables by kind, matching the ingredient checklist, not by the combined `sushi_fish` and `vegetables` counts. As built (2026-11-15) the scene itself never tops the inventory up: the ingredients come from the islands, and the kitchen will be locked until they are done. Only the developer launcher fills the pantry to these minimums (`Pantry.top_up`).
 
 | Field | Minimum |
 | --- | :-: |
 | `processed_rice` | 1 |
-| `sushi_fish` | 3 |
+| `salmon`, `red_tuna`, `white_tuna` | 1 each |
 | `beef` | 1 |
 | `eggs` | 2 |
-| `vegetables` | 3 |
-
-The top-up prints one console line listing what it added. If anything was added during a normal playthrough, Mum explains it in the intro: "We brought a few extra ingredients from home, just in case!" The developer launcher seeds these values itself, so it never triggers the line.
+| `carrot`, `onion`, `corn` | 1 each |
 
 ### 9.2 Rice portions
 
@@ -590,10 +588,10 @@ After the hangiri visit the HUD shows `Sushi rice ✓ · Plain rice ●●`:
 | --- | --- |
 | Kama visit complete | `processed_rice −1` |
 | Hangiri visit complete | `hangiri_cooled_rice = True` |
-| Slice complete | `sushi_fish −3`, `sashimi_slices = 3` |
+| Slice complete | `salmon −1`, `red_tuna −1`, `white_tuna −1`, `sashimi_slices = 3` |
 | Mould complete | `sashimi_slices = 0`, `dish_nigiri_sushi += 1` |
 | Gyudon complete | `beef −1`, `eggs −1`, `dish_gyudon += 1` |
-| Fried rice complete | `eggs −1`, `vegetables −3`, `dish_fried_rice += 1` |
+| Fried rice complete | `eggs −1`, `carrot −1`, `onion −1`, `corn −1`, `dish_fried_rice += 1` |
 | Play again | `dish_* = 0`, `hangiri_cooled_rice = False`, `sashimi_slices = 0`, then top-up |
 
 ### 9.4 GameState fields used

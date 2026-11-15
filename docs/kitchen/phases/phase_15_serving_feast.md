@@ -5,6 +5,19 @@
 **Depends on:** Phases 01–14.
 **Requirement IDs:** S4-F19, S4-F20, S4-F21, S4-G03, S4-G04, S4-V13 (feast camera), S4-V17.
 
+> **As built (2026-11-15).**
+> - **Files.** `feast.py` (`Tray`, `HappinessMeter`, `FeastSequence`) and `scorecard.py` (`Scorecard`); the scene wires them in. There is no `sequence.py` (Phase 13 was dropped): the feast is a list of beats, each a few timed cues, and F8 skips a beat by firing the rest of its cues at once, so no star or reaction is lost.
+> - **No dusk.** The `serve` stage comes straight after the dishes. Its objective reads "Pick up the feast at the pass" until the tray is taken, then "Serve the feast at the table"; glowing rings mark the pass and then the table.
+> - **Camera.** `WorldCamera` gained a settable `zoom_in`, so the feast can ease in to the table at 1.4 and pan from dish to dish.
+> - **Stars to the scorecard.** Read from `scoring.py` (`dish_stars`, `happiness`, `feast_rank`, `badges`); there is no `dish_results()`.
+> - **Presenter run.** The stage shortcuts now record a three-star result for every real step id (`progress.STATION_STEPS`), so `--stage feast` (the tray in hand at the table) ends in Legendary Feast with all four badges.
+> - **Sounds.** The dish banner plays `jingle_dish_complete` in place of the shared item chime; the stamp plays `stamp_thump` and `fanfare_feast_rank`; earned badges play `badge_reveal`; the stars pop with `star_ding` at 1.0, 1.12 and 1.26.
+> - **Stand-ins.** The tray, the rank stamp and the badges are black boxes with their names until delivered; the rank name is written on the stamp either way.
+> - **Length.** The meal itself takes about 33 s (each tasting 8 s), then the scorecard reveals over about 3 s; F8 shortens both.
+> - **The rank line** appears as a speech bubble on the scorecard, under the stamp, so it is not hidden behind the card.
+> - **Finish** goes back to the title. That is the ending: Phase 16 (credits) was dropped.
+> - **No Play again (the user's call).** The game is played once through: the kitchen will be locked until the islands before it are done, so replaying it on its own is not allowed. The scorecard has only Finish, and the kitchen no longer tops up the pantry when entered. `Pantry.top_up` and `Pantry.reset_for_replay` stay in `progress.py` for developers (the launcher fills the pantry with `top_up`).
+
 ## Read first
 
 - `docs/kitchen/README.md`

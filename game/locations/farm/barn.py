@@ -35,7 +35,10 @@ from game.gameplay import GameplayScene
 from game.app.travel import leave_barn
 from game.shared.art import make_sprite
 from game.shared.audio import get_barn_door_sound, get_click_sound, get_farm_music
-from game.app.constants import BACKGROUNDS_DIR, SCREEN_HEIGHT, SCREEN_WIDTH
+from game.app.constants import (
+    BACKGROUNDS_DIR, COW_BROWN_FRAMES, COW_HOLSTEIN_FRAMES, SCREEN_HEIGHT,
+    SCREEN_WIDTH,
+)
 from game.app.render import make_canvas_camera
 from game.shared.player.controls import JUMP, ROD
 from game.shared.player.art import get_character_art
@@ -45,6 +48,7 @@ from game.shared.journal.hotkeys import Journal
 from game.shared.text import draw_location_title
 from game.shared.widgets.hints import draw_key_hints
 
+from game.locations.farm.animals import WanderingAnimal, action_set
 from game.locations.farm.barn_character import BarnCharacter
 from game.locations.farm.barn_keeper import (
     ACCEPT_OPTION, BEEF_LABEL, DECLINE_OPTION, OFFER, REPEAT, SPEAKER,
@@ -188,6 +192,20 @@ class BarnInteriorScene(GameplayScene):
     FOOT_AHEAD = 9
     FOOT_BEHIND = 4
 
+    # The two stall cows, one per LEFT_STALL/RIGHT_STALL (see that pair's own
+    # comment above). Tall enough to read as a big, solid animal next to the
+    # 1.85x-scaled player (~159px) and the Barn Keeper (NPC HEIGHT=180),
+    # clearly bigger than the coop's own chickens (FarmIslandScene's
+    # CHICKEN_HEIGHT=52/ROOSTER_HEIGHT=60) - but still well short of either
+    # stall's ~380x230px floor, so it can wander about inside one without
+    # forever clipping the fence rails.
+    COW_HEIGHT = 120
+
+    # Canvas pixels a second - slower than either chicken (CHICKEN_SPEED=26,
+    # ROOSTER_SPEED=32): a cow pacing a small pen reads as shifting its
+    # weight and grazing, not striding somewhere.
+    COW_SPEED = 12.0
+
     # Matches the shared canvas camera's own zoom (1.0). The barn's own camera
     # still exists as a separate instance (see the class docstring) so it can
     # pan if a future background needs it to, but zooming in was tried and did
@@ -246,6 +264,30 @@ class BarnInteriorScene(GameplayScene):
                                lines=(), texture=get_barn_keeper_texture(),
                                interact_radius=TALK_RADIUS)
         self.cattle_prompt = HoldPrompt(label="Hold E to see the Barn Keeper")
+
+        # Two cows, one per stall - the same WanderingAnimal state machine
+        # the farm's own hens and rooster already use (game/locations/farm/animals.py),
+        # confined to each stall's own fenced floor (LEFT_STALL/RIGHT_STALL,
+        # already excluded from the player's own _can_stand) so neither cow
+        # can ever collide with the player - no can_stand callback is needed
+        # the way the farm's coop yard needs one, since the player can never
+        # set foot in either stall to begin with.
+        self.cows = []
+        missing = []
+        for root, stall, name in (
+            (COW_HOLSTEIN_FRAMES, self.LEFT_STALL, "cow"),
+            (COW_BROWN_FRAMES, self.RIGHT_STALL, "cow"),
+        ):
+            frames = action_set(root, WanderingAnimal.TIMINGS, report=missing)
+            if not frames.actions:
+                print(f"no animation frames under {root} - expected "
+                      "<action>/<action>_<facing>_<n>.png")
+                continue
+            left, bottom, right, top = stall
+            start_x, start_y = (left + right) / 2, (bottom + top) / 2
+            self.cows.append(WanderingAnimal(
+                frames, start_x, start_y, self.COW_HEIGHT, stall,
+                can_stand=None, speed=self.COW_SPEED, name=name))
         self.collection_popup = CollectionPopup()
         # self.dialogue is None exactly when nobody is talking - the same
         # convention farm/scene.py's own self.dialogue/talking uses, newly needed
@@ -265,6 +307,8 @@ class BarnInteriorScene(GameplayScene):
 
     def _can_stand(self, x, y):
         if self.barn_keeper.blocks(x, y):
+            return False
+        if any(cow.blocks(x, y) for cow in self.cows):
             return False
         if (self._inside(self.LEFT_STALL, x, y)
                 or self._inside(self.RIGHT_STALL, x, y)
@@ -424,6 +468,8 @@ class BarnInteriorScene(GameplayScene):
         if self.talking:
             self.dialogue.update(dt)
             self.barn_keeper.update(dt)        # he still breathes while spoken to
+            for cow in self.cows:
+                cow.update(dt)                 # ...and the cows keep wandering/grazing
             self.collection_popup.update(dt)   # ...and the banner keeps playing
             self.character.walk(0, 0, dt)
             self.character.update_animation(dt)
@@ -436,6 +482,8 @@ class BarnInteriorScene(GameplayScene):
         # already updates its own dependents in after moving the character.
         self._update_barn_camera()
         self.barn_keeper.update(dt)
+        for cow in self.cows:
+            cow.update(dt)
         self.collection_popup.update(dt)   # keep the banner playing out here too
 
         near = self._at_exit(*self.character.feet)
@@ -455,8 +503,12 @@ class BarnInteriorScene(GameplayScene):
             if self.background:
                 self.background.draw()
             self.barn_keeper.draw_shadow()
+            for cow in self.cows:
+                cow.draw_shadow()
             self.character.draw_shadow()
             self.barn_keeper.draw()
+            for cow in self.cows:
+                cow.draw()
             self.characters.draw()
 
         # UI goes through the shared, always-zoom-1, always-centred canvas

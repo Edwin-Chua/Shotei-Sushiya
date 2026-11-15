@@ -170,6 +170,11 @@ RICE_MILL_OVERLAY = os.path.join(str(OVERLAYS_DIR), "rice_mill_overlay.png")
 HEN_FRAMES = os.path.join(str(ITEMS_DIR), "chicken", "white")
 ROOSTER_FRAMES = os.path.join(str(ITEMS_DIR), "chicken", "rooster")
 
+# The barn's own cattle, cut from two source sheets the same way - see
+# game/locations/farm/barn.py's two wandering cows in the fenced stalls.
+COW_HOLSTEIN_FRAMES = os.path.join(str(ITEMS_DIR), "animal", "cow_holstein")
+COW_BROWN_FRAMES = os.path.join(str(ITEMS_DIR), "animal", "cow_brown")
+
 # Scene 3's static obstacles - tree trunks, fence sections, loose props -
 # as editable data rather than a hardcoded list. Written by the in-game
 # collider editor (F4) and read at scene load. See game/shared/world/collision.py.

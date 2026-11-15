@@ -819,7 +819,7 @@ class KitchenScene(GameplayScene):
         post = self.post
         post.blur = self.PANEL_BLUR * self.panel.zoom_amount if self.panel else 0.0
         if self.panel is None:
-            post.heat = [self.STOVE_HEAT]
+            post.heat = []
         else:
             post.heat = list(self.panel.context.heat)
 

@@ -244,15 +244,19 @@ class BarnInteriorScene(GameplayScene):
 
         # If the zoomed view is wider/taller than the room along an axis,
         # min ends up past max - rather than let that inverted clamp fight
-        # itself, just centre the camera on the room along that axis.
+        # itself, centre the camera on the canvas's own middle along that
+        # axis, matching where the background art and the shared
+        # canvas_camera are both centred. WALK_AREA isn't necessarily
+        # centred on the canvas itself, so centring on it instead would
+        # leave the camera off from where the room is actually drawn.
         if min_x <= max_x:
             cam_x = min(max(target_x, min_x), max_x)
         else:
-            cam_x = (left + right) / 2
+            cam_x = SCREEN_WIDTH / 2
         if min_y <= max_y:
             cam_y = min(max(target_y, min_y), max_y)
         else:
-            cam_y = (bottom + top) / 2
+            cam_y = SCREEN_HEIGHT / 2
 
         self.barn_camera.position = (cam_x, cam_y)
 

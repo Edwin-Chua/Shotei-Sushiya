@@ -109,7 +109,8 @@ Shotei-Sushiya/
 │       │   │                       # delivery movement, effects, interactions
 │       │   ├── story.py            # Dialogue and document beat definitions
 │       │   ├── art.py              # Postman, boat, waterfall sheet slicing
-│       │   └── backdrop.py         # Restaurant terrain configuration
+│       │   ├── lighting.py         # Morning wash and moving sunbeams
+│       │   └── backdrop.py         # Restaurant terrain configuration and wave settings
 │       ├── fishing/
 │       │   ├── scene.py            # FishIslandScene: walking, casting, shoal,
 │       │   │                       # day loop, inventory on landing a fish
@@ -171,6 +172,7 @@ Shotei-Sushiya/
 │   ├── run_farm.py                 # Direct farm launcher
 │   ├── run_fishing.py              # Direct fishing island launcher
 │   ├── run_travel.py               # Sailing cutscene test (default Scene 1 -> farm)
+│   ├── scene1_lab.py               # Scene 1 with every visual effect on a switch
 │   └── run_kitchen.py              # Direct kitchen launcher (seeded pantry, --stage, --station, --male)
 ├── tools/
 │   ├── slice_settings_sheet.py     # CLI wrapper around settings_art

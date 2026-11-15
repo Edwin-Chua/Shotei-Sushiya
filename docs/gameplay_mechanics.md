@@ -157,6 +157,12 @@ The active boat sheet is the original `assets/characters/postman/postman-boat-sh
 
 Scene 1 also slices `assets/effects/boat-water-sheet.png` into six-frame bow, wake and docking clips in `game/locations/restaurant/art.py`. The scene draws sailing effects below the hull, mirrors them on departure, and plays the docking splash once. Shared `Clip` timing stops naturally with pause/editor/dialogue updates.
 
+Scene 1's morning light lives in `game/locations/restaurant/lighting.py` (`Sunbeams`): a warm wash over the scene, a soft glow in the top-left where the sun is, and five soft light shafts drawn from a pre-painted gradient texture with additive blending, so they brighten what is under them. Each beam sways, drifts sideways and brightens and dims on its own rhythm; a slow cloud shadow passes over them in turn, and dust motes float down inside them. Strength and speed are `STRENGTH` / `SPEED` at the top of the file.
+
+Scene 1's sea foam uses the shared surf in `game/shared/world/backdrop.py` with three settings on `RestaurantBackdrop`: stronger, quicker waves (`SURF_ALPHA`, `SURF_SPEED`) and `SURF_AVOID_LEAVES`. The surf is cut along every edge of the sea, and the north shore's tree tops are painted over the water, so without that setting foam rings every tree. With it, the foam fades out within `LEAF_CLEARANCE` pixels of leafy green (green clearly above red and blue); rock, sand and the teal sea never count as leaves. It is off by default, so the other islands are unchanged.
+
+`dev/scene1_lab.py` runs the real Scene 1 with each of these effects (waves, sunbeams, wash, lantern glow, waterfalls, mist, footstep dust, beam motes, clouds) on a number key or a click, for checking them one at a time.
+
 Scene 1 waterfall overlays use `assets/effects/waterfall-sheet.png`. `game/locations/restaurant/art.py` extracts bright aqua/white highlights from the generated coloured matte and slices four six-frame clips with consistent bounds: small/tall flow and small/large foam. `game/locations/restaurant/scene.py` positions them over both painted waterfalls and advances shared `Clip` playback with environment effects. Existing mist and saved collision data are preserved.
 
 Shared player movement plays `assets/audio/footstep_grass.mp3` through `game/shared/audio.py` on successful grounded steps at the walking stride cadence. Blocked movement, idle and jumping do not trigger footsteps. Short playback segments avoid a continuing walking loop during menus or dialogue and follow the Sound settings volume.

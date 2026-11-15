@@ -15,6 +15,11 @@ class RestaurantBackdrop(Backdrop):
     CACHE = "restaurant_island"
     LAND_OUTLINE = os.path.join(PROJECT_DIR, "assets", "data", "scene1_outline.json")
     START = (1190, 560)  # gravel in front of the restaurant (canvas, y up)
+    # The north shore's tree tops are painted over the sea: keep foam off them.
+    SURF_AVOID_LEAVES = True
+    # Stronger, quicker waves than the default (tuned in dev/scene1_lab.py).
+    SURF_ALPHA = 110     # 92 x 1.2
+    SURF_SPEED = 2.625   # 1.5 x 1.75
 
 
 _RESTAURANT_BACKDROP = None

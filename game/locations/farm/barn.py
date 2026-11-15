@@ -66,13 +66,22 @@ class BarnInteriorScene(GameplayScene):
 
     FLOOR = (58, 44, 30)      # shown if the background art is missing
 
-    # Where the boots may go, inset from the canvas edges so the walls read as
-    # solid even though there is no painted mask to derive them from.
-    WALK_AREA = (260, 140, 1660, 900)
+    # Where the boots may go. Re-measured against the current
+    # inside_barn.png (a wider room with two fenced hay stalls flanking an
+    # open centre aisle) by stretching the art to the full 1920x1080 canvas
+    # exactly as __init__ does below, overlaying a canvas-pixel grid, and
+    # colour-thresholding the warm wood-plank brown to read its actual
+    # bounds - the floor runs from the back wall (behind the hay stack/
+    # window/barrel) down to the double-door threshold, inset a little on
+    # both counts so the walls still read as solid at the floor's edges.
+    WALK_AREA = (330, 100, 1590, 640)
 
     # The doorway home, at the south wall - the same edge the player walks in
-    # through, so leaving retraces the way in. Sized like FarmIslandScene's own
-    # BARN_DOOR_ZONE so the "Hold E" gesture feels identical on both sides.
+    # through, so leaving retraces the way in. The new double doors are still
+    # centred on SCREEN_WIDTH / 2 and a similar width to the old art's, so this
+    # keeps the same relative-to-WALK_AREA formula rather than hard-coding a
+    # new rectangle; sized like FarmIslandScene's own BARN_DOOR_ZONE so the
+    # "Hold E" gesture feels identical on both sides.
     EXIT_ZONE = (SCREEN_WIDTH / 2 - 120, WALK_AREA[1] - 20,
                  SCREEN_WIDTH / 2 + 120, WALK_AREA[1] + 60)
 
@@ -81,15 +90,17 @@ class BarnInteriorScene(GameplayScene):
     ENTRY_AT = (SCREEN_WIDTH / 2, WALK_AREA[1] + 40)
 
     # Where he stands: to one side of the room, clear of the doorway the player
-    # walks in through (EXIT_ZONE) and the spot he appears at (ENTRY_AT) - over
-    # towards the west wall, the way a farmhand would stand out of the main
-    # walking line rather than square in the middle of the room. This is the
-    # only Barn-Keeper-related constant BarnInteriorScene itself declares: his
-    # interaction radius (TALK_RADIUS) is a property of the character, not the
-    # room, so it lives in barn_keeper.py next to his other lookup constants
-    # and is imported from there (see the __init__ additions below) - the same
-    # split captain.py/FishIslandScene keep for JETTY_SPOT vs. TALK_RADIUS.
-    BARN_KEEPER_AT = (480, 560)
+    # walks in through (EXIT_ZONE) and the spot he appears at (ENTRY_AT) - just
+    # past the right-hand stall's fence post, on the open aisle floor rather
+    # than inside its fenced hay pen, the way a farmhand would stand out of
+    # the main walking line rather than square in the middle of the room.
+    # This is the only Barn-Keeper-related constant BarnInteriorScene itself
+    # declares: his interaction radius (TALK_RADIUS) is a property of the
+    # character, not the room, so it lives in barn_keeper.py next to his
+    # other lookup constants and is imported from there (see the __init__
+    # additions below) - the same split captain.py/FishIslandScene keep for
+    # JETTY_SPOT vs. TALK_RADIUS.
+    BARN_KEEPER_AT = (1150, 430)
 
     FOOT_HALF_WIDTH = 15
     FOOT_AHEAD = 9

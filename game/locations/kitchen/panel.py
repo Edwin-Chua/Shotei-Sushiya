@@ -28,6 +28,11 @@ FOOTER_HEIGHT = 56
 CREAM = (250, 238, 210)
 GOLD = (247, 205, 70)
 AQUA = (120, 220, 230)
+# Gauges and bars with a range to hit: green is the best range, yellow still
+# counts, red is too far.
+RANGE_BEST = (104, 208, 118)
+RANGE_OKAY = (250, 214, 80)
+RANGE_BAD = (232, 92, 80)
 INK = (60, 36, 18)
 BAND = (24, 16, 12, 205)
 GRADE_COLOURS = {3: GOLD, 2: AQUA, 1: CREAM}

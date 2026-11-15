@@ -2,17 +2,11 @@
 
 Everything the kitchen scene shows, where each file goes, and how to make the ones that do not exist yet. Audio is in [audio_needed.md](audio_needed.md). The design reasons are in [proposal.md](proposal.md) §7 and §12.
 
-## Still to make (2026-11-14)
+## Still to make (2026-11-15)
 
-**Needed (11):**
+**Needed:** nothing. Every picture the kitchen uses is delivered: the gyudon pictures, the fried-rice plate, the parents and their emotes, the tray, the rank stamp and the badges all arrived on 2026-11-15.
 
-- Characters: `assets/characters/parents/mum_sheet.png`, `assets/characters/parents/dad_sheet.png`, `assets/effects/kitchen/emotes.png`
-- Gyudon: `frying_pan_empty`, `beef_slice_raw`, `sauce_jug`, `eggshell_halves`, `bowl_empty`, `bowl_rice`
-- Serving: `sushi_geta`, `tray`
-
-The gyudon and serving files go in `assets/items/kitchen/`. The fish blocks, the knife and the three whole fish are all in (the whole fish are the fishing scene's pictures in `assets/items/fish/`).
-
-**Nice to have (4):** `wok`, `ui/badges`, `ui/rank_stamp`, `assets/backgrounds/feast_ending`. The game draws a stand-in without them.
+**Nice to have (1):** `wok` (the fried-rice stove uses `pan.png` without it). `feast_ending` is no longer used, since the credits were dropped.
 
 **Not needed:** `kama_rice_raw` and `kama_rice_cooked` (the rice in the pot is drawn in code, so these are optional), `shamoji` (the scoop doubles as the paddle), `ui/gas_knob` and `ui/stars` (both are drawn in code).
 
@@ -59,11 +53,20 @@ These replace the objects the kama panel draws in code today, biggest improvemen
 | 15 | FI-SALMON-WHOLE | `assets/items/fish/salmon.png` | The whole salmon that arrives on the board (a black box now) | ✅ (the fishing scene's own fish picture, head to the left; no new file needed) |
 | 16 | FI-RED-WHOLE | `assets/items/fish/red_tuna.png` | The whole red (bluefin) tuna | ✅ (the fishing scene's own fish picture, head to the left; no new file needed) |
 | 17 | FI-WHITE-WHOLE | `assets/items/fish/white_tuna.png` | The whole white tuna (albacore) | ✅ (the fishing scene's own fish picture, head to the left; no new file needed) |
-| 18 | SV-GETA | `assets/items/kitchen/sushi_geta.png` | The wooden board the three nigiri are served on (a black box now) | ☐ |
+| 18 | SV-GETA | `assets/items/kitchen/sushi_geta.png` | The wooden board the three nigiri are served on | ✅ |
+| 19 | GY-PAN | `assets/items/kitchen/frying_pan_empty.png` | The frying pan on the stove's burner | ✅ |
+| 20 | GY-BEEF | `assets/items/kitchen/beef_slice_raw.png` | One raw slice of beef: dragged into the pan, browned and flipped | ✅ |
+| 21 | GY-SAUCE | `assets/items/kitchen/sauce_jug.png` | The jug that pours the sauce into the pan | ✅ |
+| 22 | GY-SHELL | `assets/items/kitchen/eggshell_halves.png` | The two halves of the cracked egg flying apart | ✅ |
+| 23 | GY-BOWL | `assets/items/kitchen/bowl_empty.png` | The empty donburi bowl that pops onto the worktop | ✅ |
+| 24 | GY-BOWL-RICE | `assets/items/kitchen/bowl_rice.png` | The same bowl filled with rice, before the toppings slide in | ✅ |
+| 25 | FR-PLATE | `assets/items/kitchen/plate_empty.png` | The empty plate the fried rice is tipped onto | ✅ |
 
 Everything delivered is wired in (2026-11-14). The pot stands on the burner painted in the backdrop, the lid sits on its rim, and a pointer that turns is drawn on the backdrop's painted brass knob, so UI-KNOB is not needed. The drawn stars are kept, so N-STARS is not needed either. The scoop arrived as an empty wooden scoop; the heap of rice in it is drawn in code. RT-RICE-RAW and RT-RICE-COOKED are optional: the rice inside the pot is drawn in code (raw grains under water, turning glossy white at the reveal), and those images would only replace that.
 
 11–18 are for the cutting counter (Phases 08–09), which shows a black box in place of each until it exists. Each fish arrives whole (15–17): the player cuts off its head and tail and slices along its back, and it becomes its block (11–13), which is then sliced. The pictures appear as soon as they are saved. The game cuts the whole fish and the blocks into strips along the cut lines, so keep each block looking the same all along its length. Once the whole fish, the knife and the geta are in, say so: the head and tail cuts are lined up with each fish's gills and tail, the knife's tip with the pointer, and the nigiri with the geta's top.
+
+19–24 are for the gyudon stove (Phase 10), which shows a black box in place of each until it exists. The fried egg is drawn in code, so its white can set from clear to white; the whole egg above the pan is the existing `egg.png`. The two bowls and `gyudon.png` are drawn the same width, so keep the bowl the same size in all three. Once they are in, a few numbers at the top of `game/locations/kitchen/stations/gyudon.py` may need measuring on the new pictures: the pan's inside, handle and lowest row (`PAN_INSIDE`, `PAN_HANDLE`, `PAN_BOTTOM`) and the jug's spout (`JUG_SPOUT`).
 
 ### Prompts
 
@@ -158,6 +161,41 @@ Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy
 ```
 
 
+**19. GY-PAN** — save as `assets/items/kitchen/frying_pan_empty.png` · attach `assets/items/kitchen/pan.png`
+```text
+Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference images EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left, the same slightly elevated three-quarter view. Subject: the SAME dark cast-iron frying pan as the attached pan.png, but completely EMPTY: no spatula, no food, nothing inside, only the dark seasoned cooking surface showing as a wide oval. Keep the same round body and rim, the same angle, and the same long dark handle pointing to the UPPER-RIGHT. Single object only, centred, filling about 70% of a square canvas, generous transparent margin. TRUE transparent alpha background (a real transparent PNG, not a painted checkerboard or grey squares). No background, no table or floor, no cast shadow, no text, no letters, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering. A clean usable RGBA sprite, not a presentation mockup.
+```
+
+**20. GY-BEEF** — save as `assets/items/kitchen/beef_slice_raw.png` · attach `assets/items/kitchen/beef_slice.png`
+```text
+Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference images EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left, the same slightly elevated three-quarter view. Subject: ONE single thin slice of raw marbled beef for gyudon, like one of the slices on the attached beef_slice.png but on its own with no plate: lying flat, wavy and slightly folded, about twice as wide as it is tall, bright raw red meat with fine white fat marbling, not cooked. Single object only, centred, filling about 70% of a square canvas, generous transparent margin. TRUE transparent alpha background (a real transparent PNG, not a painted checkerboard or grey squares). No background, no table or floor, no cast shadow, no text, no letters, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering. A clean usable RGBA sprite, not a presentation mockup.
+```
+
+**21. GY-SAUCE** — save as `assets/items/kitchen/sauce_jug.png` · attach `assets/items/kitchen/gyudon.png`
+```text
+Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference images EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left, the same slightly elevated three-quarter view. Subject: a small Japanese ceramic pouring jug (katakuchi) with one lipped spout, glazed dark indigo with a cream rim, dark brown sauce visible at the top, standing upright with its spout pointing to the LEFT. Single object only, centred, filling about 70% of a square canvas, generous transparent margin. TRUE transparent alpha background (a real transparent PNG, not a painted checkerboard or grey squares). No background, no table or floor, no cast shadow, no text, no letters, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering. A clean usable RGBA sprite, not a presentation mockup.
+```
+
+**22. GY-SHELL** — save as `assets/items/kitchen/eggshell_halves.png` · attach `assets/items/animal/egg.png`
+```text
+Use case: style-matched game prop sheet. Asset: a pixel-art sheet of TWO pieces for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference image EXACTLY in style and colour: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left. Layout: exactly 2 columns x 1 row, two equal cells side by side, generous transparent gap between them, no grid lines, no numbers. Left cell: the LEFT half of a cracked brown chicken eggshell, an empty curved cup with a jagged broken edge, its open side facing RIGHT. Right cell: the RIGHT half, the same size, its open side facing LEFT. The same egg colour as the attached egg.png. TRUE transparent alpha background (a real transparent PNG, not a painted checkerboard or grey squares). No yolk, no egg white, no drips, no cast shadow, no text, no letters, no watermark. Hard pixel edges, no blur. A clean usable RGBA sprite sheet, not a presentation mockup.
+```
+
+**23. GY-BOWL** — save as `assets/items/kitchen/bowl_empty.png` · attach `assets/items/kitchen/gyudon.png`
+```text
+Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference images EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left, the same slightly elevated three-quarter view. Subject: the SAME blue-and-white donburi bowl as the attached gyudon.png, at the same size and angle, but EMPTY, showing the clean white glaze inside; keep the same outside pattern and the round cartouche shape on the front, with no readable text. Single object only, centred, filling about 70% of a square canvas, generous transparent margin. TRUE transparent alpha background (a real transparent PNG, not a painted checkerboard or grey squares). No background, no table or floor, no cast shadow, no text, no letters, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering. A clean usable RGBA sprite, not a presentation mockup.
+```
+
+**24. GY-BOWL-RICE** — save as `assets/items/kitchen/bowl_rice.png` · attach `assets/items/kitchen/gyudon.png`
+```text
+Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference images EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left, the same slightly elevated three-quarter view. Subject: the SAME blue-and-white donburi bowl as the attached gyudon.png, at the same size and angle, filled with a smooth mound of plain fluffy white steamed rice and no toppings, a few pixels suggesting grains; keep the same outside pattern and the round cartouche shape on the front, with no readable text. Single object only, centred, filling about 70% of a square canvas, generous transparent margin. TRUE transparent alpha background (a real transparent PNG, not a painted checkerboard or grey squares). No background, no table or floor, no cast shadow, no text, no letters, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering. A clean usable RGBA sprite, not a presentation mockup.
+```
+
+**25. FR-PLATE** — save as `assets/items/kitchen/plate_empty.png` · attach `assets/items/kitchen/fried_rice.png`
+```text
+Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy Japanese restaurant game Shōtei Sushiya. Match the attached reference image EXACTLY in style: crisp chunky pixel clusters, 1-2 px dark brown outline, warm cosy palette, soft light from the top-left, the same slightly elevated three-quarter view. Subject: the SAME wide, shallow beige plate-bowl as the one holding the fried rice in the attached fried_rice.png, at the same size and angle, but completely EMPTY: just the clean inside of the dish with its dark rim and the same small lettering on the front, no rice, no food, no steam. Single object only, centred, filling about 70% of a square canvas, generous transparent margin. TRUE transparent alpha background (a real transparent PNG, not a painted checkerboard or grey squares). No background, no table or floor, no cast shadow, no text other than the lettering already on the dish, no labels, no watermark, no UI, no other objects. Hard pixel edges, no blur, no painterly rendering. A clean usable RGBA sprite, not a presentation mockup.
+```
+
 ---
 
 ## A. Already in the repo (reused as they are)
@@ -176,7 +214,7 @@ Use case: style-matched game prop. Asset: ONE pixel-art prop sprite for the cosy
 | `assets/items/kitchen/{salmon,red_tuna,white_tuna}_sushi.png` | Finished nigiri pieces |
 | `assets/items/kitchen/gyudon.png` | Finished gyudon |
 | `assets/items/kitchen/fried_rice.png` | Finished fried rice |
-| `assets/items/animal/egg.png` | Egg (gyudon, fried rice, pantry icon) |
+| `assets/items/kitchen/egg.png` (the kitchen's own egg, to be added; not the farm's) | Egg (gyudon, fried rice, pantry icon) |
 | `assets/items/plant/rice.png` | Rice sack (kama panel, pantry icon) |
 | `assets/items/plant/{carrot,onion,corn}.png` | Fried-rice vegetables (they burst into dice) |
 | `assets/characters/team/*-poses.png` | Credits portraits |
@@ -213,9 +251,9 @@ Use case: style-matched game background. Asset: a close-up pixel-art BACKGROUND 
 
 | ID | Path | Layout | Status |
 | --- | --- | --- | :-: |
-| CH-MUM | `assets/characters/parents/mum_sheet.png` | 3 columns × 2 rows | ☐ |
-| CH-DAD | `assets/characters/parents/dad_sheet.png` | 3 columns × 2 rows | ☐ |
-| FX-EMOTES | `assets/effects/kitchen/emotes.png` | 3 columns × 2 rows | ☐ |
+| CH-MUM | `assets/characters/parents/mum_sheet.png` | 3 columns × 2 rows | ✅ |
+| CH-DAD | `assets/characters/parents/dad_sheet.png` | 3 columns × 2 rows | ✅ |
+| FX-EMOTES | `assets/effects/kitchen/emotes.png` | 3 columns × 2 rows | ✅ |
 
 Columns are **idle**, **eating** and **happy**; rows are **frame A** and **frame B**. Attach `assets/characters/female_fisher_man/female_fisher_man.png` (the player sheet — style, proportions, outline) and `assets/backgrounds/kitchen.jpg` (so they fit the dining table and cushions).
 
@@ -284,16 +322,17 @@ Each has a full prompt under *Wanted first* (#11–17).
 
 ### B5. Gyudon items (6)
 
-Same prop prompt frame. Attach `assets/items/kitchen/gyudon.png`, `assets/items/kitchen/pan.png`, `assets/items/kitchen/beef_slice.png` and `assets/items/animal/egg.png`.
+Each has a full prompt under *Wanted first* (#19–24).
 
 | ID | Path | `{SUBJECT}` | Status |
 | --- | --- | --- | :-: |
-| GY-PAN | `assets/items/kitchen/frying_pan_empty.png` | the SAME dark frying pan as reference pan.png but EMPTY: no spatula, nothing inside, the same handle pointing to the upper-right | ☐ |
-| GY-BEEF | `assets/items/kitchen/beef_slice_raw.png` | ONE single thin slice of raw marbled beef for gyudon, wavy and slightly folded, red meat with white fat marbling, lying flat, in the style of reference beef_slice.png but just one slice | ☐ |
-| GY-SAUCE | `assets/items/kitchen/sauce_jug.png` | a small ceramic pouring jug (katakuchi) with a lipped spout, glazed dark indigo with a cream rim, filled with dark brown sauce, spout pointing left | ☐ |
-| GY-SHELL | `assets/items/kitchen/eggshell_halves.png` | (sheet) exactly 2 columns x 1 row, two equal cells: left cell the LEFT half of a cracked brown chicken eggshell with a jagged top edge, open side facing right; right cell the RIGHT half, open side facing left; the egg colour of reference egg.png | ☐ |
-| GY-BOWL | `assets/items/kitchen/bowl_empty.png` | the SAME blue-and-white donburi bowl as reference gyudon.png but EMPTY, showing clean white glaze inside; keep the same outside pattern and the round cartouche shape on the front, with no readable text | ☐ |
-| GY-BOWL-RICE | `assets/items/kitchen/bowl_rice.png` | the SAME bowl as reference gyudon.png filled with a smooth mound of plain fluffy white steamed rice and no toppings, a few pixels suggesting grains | ☐ |
+| GY-PAN | `assets/items/kitchen/frying_pan_empty.png` | full prompt under *Wanted first* (#19) | ✅ |
+| GY-BEEF | `assets/items/kitchen/beef_slice_raw.png` | full prompt under *Wanted first* (#20) | ✅ |
+| GY-SAUCE | `assets/items/kitchen/sauce_jug.png` | full prompt under *Wanted first* (#21) | ✅ |
+| GY-SHELL | `assets/items/kitchen/eggshell_halves.png` | full prompt under *Wanted first* (#22) | ✅ |
+| GY-BOWL | `assets/items/kitchen/bowl_empty.png` | full prompt under *Wanted first* (#23) | ✅ |
+| GY-BOWL-RICE | `assets/items/kitchen/bowl_rice.png` | full prompt under *Wanted first* (#24) | ✅ |
+| FR-PLATE | `assets/items/kitchen/plate_empty.png` | full prompt under *Wanted first* (#25) | ✅ |
 
 ### B6. Serving (2)
 
@@ -301,8 +340,8 @@ Same prop prompt frame. Attach `assets/items/kitchen/salmon_sushi.png` and `asse
 
 | ID | Path | `{SUBJECT}` | Status |
 | --- | --- | --- | :-: |
-| SV-GETA | `assets/items/kitchen/sushi_geta.png` | full prompt under *Wanted first* (#18) | ☐ |
-| SV-TRAY | `assets/items/kitchen/tray.png` | an empty rectangular lacquered wooden serving tray (obon) in deep red-brown lacquer with a black rim, wide enough to carry three dishes, seen from the same angle | ☐ |
+| SV-GETA | `assets/items/kitchen/sushi_geta.png` | full prompt under *Wanted first* (#18) | ✅ |
+| SV-TRAY | `assets/items/kitchen/tray.png` | an empty rectangular lacquered wooden serving tray (obon) in deep red-brown lacquer with a black rim, wide enough to carry three dishes, seen from the same angle | ✅ |
 
 ### B7. Kama panel controls (2)
 
@@ -325,9 +364,9 @@ Without these the game shows a black box with the name (the wok borrows the exis
 | N-JUG | `assets/items/kitchen/water_jug.png` | full prompt under *Wanted first* (#6) | Black box | ✅ |
 | N-WOK | `assets/items/kitchen/wok.png` | a round carbon-steel wok with one long wooden handle on the right and a dark seasoned interior | Existing `pan.png` | ☐ |
 | N-STARS | `assets/items/kitchen/ui/stars.png` | full prompt under *Wanted first* (#10) | Drawn pixel stars | not needed |
-| N-BADGES | `assets/items/kitchen/ui/badges.png` | see the prompt below | Black box | ☐ |
-| N-STAMP | `assets/items/kitchen/ui/rank_stamp.png` | see the prompt below | Black box | ☐ |
-| N-ENDING | `assets/backgrounds/feast_ending.png` | see the prompt below | Black box | ☐ |
+| N-BADGES | `assets/items/kitchen/ui/badges.png` | see the prompt below | Black box | ✅ |
+| N-STAMP | `assets/items/kitchen/ui/rank_stamp.png` | see the prompt below | Black box | ✅ |
+| N-ENDING | `assets/backgrounds/feast_ending.png` | see the prompt below | Black box | not needed (the credits were dropped) |
 
 **N-BADGES**
 ```text
@@ -364,12 +403,13 @@ The particle sheet is committed as a real asset. The depth pieces are re-cut fro
 | Group | Items | Delivered |
 | --- | --- | :-: |
 | Backdrops | BG-RICE, BG-COUNTER, BG-STOVE | 3 / 3 |
-| Characters | CH-MUM, CH-DAD, FX-EMOTES | 0 / 3 |
+| Characters | CH-MUM, CH-DAD, FX-EMOTES | 3 / 3 |
 | Rice tools | RT-KAMA-OPEN, RT-KAMA-LID, RT-RICE-RAW, RT-RICE-COOKED, RT-SHAMOJI, RT-UCHIWA, RT-VINEGAR, RT-OHITSU-OPEN, RT-OHITSU-LID | 6 / 6 (raw and cooked rice optional; RT-SHAMOJI not needed) |
 | Kama controls | UI-KNOB, UI-FINGER | 1 / 1 (UI-KNOB not needed) |
 | Fish | FI-SALMON, FI-RED, FI-WHITE, FI-KNIFE, FI-SALMON-WHOLE, FI-RED-WHOLE, FI-WHITE-WHOLE | 7 / 7 |
-| Gyudon | GY-PAN, GY-BEEF, GY-SAUCE, GY-SHELL, GY-BOWL, GY-BOWL-RICE | 0 / 6 |
-| Serving | SV-GETA, SV-TRAY | 0 / 2 |
-| Nice to have | N-SCOOP, N-JUG, N-WOK, N-STARS, N-BADGES, N-STAMP, N-ENDING | 2 / 6 (N-STARS not needed) |
+| Gyudon | GY-PAN, GY-BEEF, GY-SAUCE, GY-SHELL, GY-BOWL, GY-BOWL-RICE | 6 / 6 |
+| Fried rice | FR-PLATE | 1 / 1 |
+| Serving | SV-GETA, SV-TRAY | 2 / 2 |
+| Nice to have | N-SCOOP, N-JUG, N-WOK, N-STARS, N-BADGES, N-STAMP, N-ENDING | 4 / 5 (N-STARS not needed, N-ENDING dropped with the credits) |
 
 When you add a generated file, note the tool, date and prompt in the asset folder (as `assets/characters/team/README.md` does) — useful evidence for the report.

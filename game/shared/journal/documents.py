@@ -32,6 +32,7 @@ from game.app.constants import (
     SCREEN_HEIGHT,
     WOOD,
     WOOD_DARK_PROTOTYPE as WOOD_DARK,
+    FISHERMEN,
     PARCHMENT_BG,
     INK_WARM,
 )
@@ -62,9 +63,16 @@ MAP_ISLANDS = {
     "fishing": (0.19, 0.72, 0.33, 0.37, 0.48),
     "farming": (0.81, 0.67, 0.33, 0.37, 0.43),
 }
-# The family letter, exactly as supplied in docs/Scene1_Req.md.
-LETTER_TEXT = ("Dear Shotei, we're coming to visit you soon! Make sure you "
+# The family letter, as supplied in docs/Scene1_Req.md. {name} is the
+# player's character: Shotei, or the male character's own name.
+LETTER_TEXT = ("Dear {name}, we're coming to visit you soon! Make sure you "
                "prepare plenty of delicious food for us!")
+
+
+def letter_text(character):
+    """The family letter addressed to whichever character is playing."""
+    name = "Shotei" if character == "female" else FISHERMEN.get(character, ("Shotei",))[0]
+    return LETTER_TEXT.format(name=name)
 
 
 class DocumentPopup:
@@ -299,7 +307,8 @@ class DocumentPopup:
 
         self._draw_fancy_title(LETTER, cx, top - 82, top - 104, alpha)
 
-        greeting, _, body = LETTER_TEXT.partition(", ")
+        character = getattr(self.state, "character", "female")
+        greeting, _, body = letter_text(character).partition(", ")
         body = body[:1].upper() + body[1:]
         _draw_text(greeting + ",", left + 110, top - 184, ink, font_size=32,
                          font_name=font)
@@ -628,3 +637,18 @@ class DocumentPopup:
         _draw_text(message, cx, bottom + 82,
                    self._ink(alpha, self.GREEN if have >= need else INK_WARM),
                    font_size=22, anchor_x="center", anchor_y="center")
+
+
+def ingredients_collected(state):
+    """(have, need) across the ingredient checklist, counted the same way as
+    its footer: each row counts up to the amount it needs."""
+    inventory = state.inventory
+    rows = [row for _, section in DocumentPopup.CHECKLIST for row in section]
+    have = sum(min(getattr(inventory, field, 0), need) for field, _, _, need, _ in rows)
+    return have, sum(need for _, _, _, need, _ in rows)
+
+
+def ingredients_ready(state):
+    """Whether every ingredient on the checklist has been collected."""
+    have, need = ingredients_collected(state)
+    return have >= need

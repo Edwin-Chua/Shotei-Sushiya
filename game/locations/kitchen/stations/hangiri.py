@@ -18,7 +18,8 @@ from PIL import Image, ImageOps
 
 from game.locations.kitchen import art, sounds
 from game.locations.kitchen.fx import presets
-from game.locations.kitchen.panel import AQUA, BAND, CREAM, GOLD, INK, draw_label, ease_out_back
+from game.locations.kitchen.panel import (BAND, CREAM, GOLD, INK, RANGE_BAD, RANGE_BEST, RANGE_OKAY,
+                                          draw_label, ease_out_back)
 from game.locations.kitchen.stations import hangiri_rules as rules
 from game.locations.kitchen.stations import kama_rules
 from game.locations.kitchen.stations.base import StationPanel, Step
@@ -106,10 +107,7 @@ def bowl_offset(texture, angle=0.0):
 def fan_texture():
     """The uchiwa, mirrored so it leans in towards the tub from the right."""
     if "fan" not in _textures:
-        if art.exists("uchiwa"):
-            image = ImageOps.mirror(art.trimmed_image("uchiwa"))
-        else:
-            image = art.stand_in_image("uchiwa", (FAN_HEIGHT, FAN_HEIGHT))
+        image = ImageOps.mirror(art.trimmed_image("uchiwa"))
         width = max(1, round(image.width * FAN_HEIGHT / image.height))
         _textures["fan"] = arcade.Texture(image.resize((width, FAN_HEIGHT), Image.NEAREST),
                                           hash="kitchen-hangiri-fan")
@@ -179,10 +177,7 @@ def draw_rice(x, y, half_w, half_h, depth, pixel=4, tint=(255, 255, 255)):
 def rice_ready_icon():
     """The "Rice ready!" banner's icon: the hangiri with its rice in it."""
     if "icon" not in _textures:
-        if art.exists("hangiri"):
-            image = art.trimmed_image("hangiri")
-        else:
-            image = art.stand_in_image("hangiri", (222, 222))
+        image = art.trimmed_image("hangiri")
         width, height = image.size
         rise, half_w, half_h, deep = OPENINGS["hangiri"]
         half_w, half_h, depth = half_w * width, half_h * height, deep * height * 0.25
@@ -558,7 +553,7 @@ class SeasonStep(HangiriStep):
     def instruction(self):
         if self.phase == self.FAN:
             return "Fan with A and D in turn, steadily - SPACE when it is skin-warm"
-        return "Hold the mouse on the vinegar (or SPACE) - let go in the gold zone"
+        return "Hold the mouse on the vinegar (or SPACE) - let go in the green zone"
 
     # -- input ---------------------------------------------------------------
     def on_mouse_press(self, x, y, button, modifiers):
@@ -751,7 +746,7 @@ class SeasonStep(HangiriStep):
 
 
 def draw_vinegar_gauge(context, level):
-    """The vinegar poured, with the gold zone to stop in."""
+    """The vinegar poured, with the green zone to stop in."""
     x, y = context.at(*GAUGE)
     bottom, top = y - 150, y + 150
     left, right = x - 22, x + 22
@@ -762,9 +757,10 @@ def draw_vinegar_gauge(context, level):
     low, high = rules.VINEGAR_ZONE
     near = rules.VINEGAR_NEAR
     arcade.draw_lrbt_rectangle_filled(left - 6, right + 6, bottom - 6, top + 6, BAND)
+    arcade.draw_lrbt_rectangle_filled(left, right, bottom, top, (*RANGE_BAD, 110))
     arcade.draw_lrbt_rectangle_filled(left, right, at_level(low - near), at_level(high + near),
-                                      (*AQUA, 90))
-    arcade.draw_lrbt_rectangle_filled(left, right, at_level(low), at_level(high), (*GOLD, 150))
+                                      (*RANGE_OKAY, 170))
+    arcade.draw_lrbt_rectangle_filled(left, right, at_level(low), at_level(high), RANGE_BEST)
     if level > 0:
         arcade.draw_lrbt_rectangle_filled(left + 6, right - 6, bottom, at_level(level),
                                           (*VINEGAR_COLOUR, 230))
@@ -774,7 +770,7 @@ def draw_vinegar_gauge(context, level):
 
 
 def draw_thermometer(context, temp):
-    """The rice's temperature, with the skin-warm band to stop in."""
+    """The rice's temperature, with the green skin-warm band to stop in."""
     x, y = context.at(*GAUGE)
     bottom, top = y - 150, y + 150
     left, right = x - 16, x + 16
@@ -786,8 +782,8 @@ def draw_thermometer(context, temp):
     low, high = rules.BAND
     warm = low <= temp <= high
     arcade.draw_lrbt_rectangle_filled(left - 6, right + 6, bottom - 6, top + 6, BAND)
-    arcade.draw_lrbt_rectangle_filled(left, right, at_temp(low), at_temp(high),
-                                      (*SKIN_WARM, 170))
+    arcade.draw_lrbt_rectangle_filled(left, right, at_temp(high), top, (*RANGE_BAD, 110))
+    arcade.draw_lrbt_rectangle_filled(left, right, at_temp(low), at_temp(high), RANGE_BEST)
     arcade.draw_lrbt_rectangle_filled(left + 6, right - 6, bottom, at_temp(temp),
                                       SKIN_WARM if warm else HOT)
     arcade.draw_lrbt_rectangle_outline(left, right, bottom, top, CREAM, 2)
@@ -796,7 +792,7 @@ def draw_thermometer(context, temp):
     middle = at_temp((low + high) / 2)
     draw_label("hitohada", right + 14, middle + 11, GOLD, 16, anchor_x="left")
     draw_label("skin-warm", right + 14, middle - 11, CREAM, 14, anchor_x="left")
-    draw_label(f"{temp:.0f}°C", x, top + 26, GOLD if warm else CREAM, 20)
+    draw_label(f"{temp:.0f}°C", x, top + 26, RANGE_BEST if warm else CREAM, 20)
 
 
 # ==========================================================================

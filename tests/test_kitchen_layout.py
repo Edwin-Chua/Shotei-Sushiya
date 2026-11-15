@@ -107,11 +107,11 @@ class KitchenLayoutTests(unittest.TestCase):
                     self.assertTrue(min(xs) - 4 <= x <= max(xs) + 4)
                     self.assertTrue(min(ys) - 4 <= y <= max(ys) + 4)
 
-    def test_counter_hides_the_player_only_from_behind(self):
+    def test_counter_hides_the_player_from_behind(self):
         line = sorted(geometry.flip_points(layout.DEPTH_PIECES["counter"][1]))
         stand_x, stand_y = layout.STAND_SPOTS["counter"]
-        # At the cutting board he is in front: feet below the front line.
-        self.assertLess(stand_y, geometry.line_y_at(line, stand_x))
+        # At the cutting board he is behind the counter: feet above the front line.
+        self.assertGreater(stand_y, geometry.line_y_at(line, stand_x))
         # Between the counter and the stove he is behind it.
         self.assertTrue(self.fits(1250, 560))
         self.assertGreater(560, geometry.line_y_at(line, 1250))

@@ -102,11 +102,13 @@ Put files at the exact paths in `assets_needed.md` / `audio_needed.md`. The mani
 | 10 | [Gyudon](phases/phase_10_gyudon.md) | ☐ |
 | 11 | [Fried rice and rhythm engine](phases/phase_11_fried_rice.md) | ☐ |
 | 12 | [Parents](phases/phase_12_parents.md) | ☐ |
-| 13 | [Intro sequence](phases/phase_13_intro.md) | ☐ |
-| 14 | [Lighting arc and lanterns](phases/phase_14_lighting_lanterns.md) | ☐ |
+| 13 | [Intro sequence](phases/phase_13_intro.md) | dropped |
+| 14 | [Lighting arc and lanterns](phases/phase_14_lighting_lanterns.md) | dropped |
 | 15 | [Serving and feast](phases/phase_15_serving_feast.md) | ☐ |
-| 16 | [Credits and ending](phases/phase_16_credits.md) | ☐ |
-| 17 | [Audio pass](phases/phase_17_audio.md) | ☐ |
-| 18 | [Art swap and tuning](phases/phase_18_art_swap.md) | ☐ |
-| 19 | [Game integration](phases/phase_19_integration.md) | ☐ |
-| 20 | [Demo polish](phases/phase_20_demo_polish.md) | ☐ |
+| 16 | [Credits and ending](phases/phase_16_credits.md) | dropped |
+| 17 | [Audio pass](phases/phase_17_audio.md) | trimmed |
+| 18 | [Art swap and tuning](phases/phase_18_art_swap.md) | as art arrives |
+| 19 | [Game integration](phases/phase_19_integration.md) | dropped |
+| 20 | [Demo polish](phases/phase_20_demo_polish.md) | dropped |
+
+**Scope cut (2026-11-15):** the kitchen keeps one music track all evening and never turns dark, so there is no intro (13), no lighting arc or lanterns (14) and no music crossfades or day-to-night ambience (17). Finishing the three dishes goes straight to serving. What is left of 17 (the dish jingle and the rank fanfare) goes into 15; 18 happens a piece at a time as art is delivered; 19 is already covered by the front-door travel to and from Scene 1, and 20 is not needed. Phase 15 (serving and feast) is built, and 16 (credits) is dropped too: Finish on the scorecard goes back to the title. Nothing is left to build; what remains is fitting delivered art.

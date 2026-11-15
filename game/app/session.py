@@ -20,7 +20,8 @@ class Inventory:
     eggs: int = 0               # Collected from the chicken coop
     beef: int = 0               # Reward from the barn keeper
 
-    # Fish kinds record checklist history; cooking still uses sushi_fish.
+    # Specific fish stock is shared by the checklist and kitchen.
+    # The fishing island also maintains its existing sushi_fish total.
     salmon: int = 0
     red_tuna: int = 0
     white_tuna: int = 0

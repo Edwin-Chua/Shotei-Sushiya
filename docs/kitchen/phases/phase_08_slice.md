@@ -9,7 +9,7 @@
 > - **Whole fish first (the user's addition).** Each fish arrives whole, as caught in the fishing scene, head to the left. Two upright cuts take off the head and the tail, then one flat cut runs along its back (`make_fillet_lines`). The head and tail slide away while the body crossfades into the block, which is then sliced as specified. The three fillet cuts are judged and scored like the block's lines, so a visit has 19 cuts. The white tuna's timers apply only to its block.
 > - **Swipe judging.** A stroke is resampled every 4 px along its length before it is measured, so a slow part of the stroke does not count more than a quick one. Strokes under 20 px are clicks and are ignored.
 > - **Layout.** The block sits in the middle of the cutting board painted into the backdrop; finished slices line up on the clear worktop to its right (there is no plate picture), not along the bottom.
-> - **White tuna.** Its four lines show one at a time, each with its own 2.5 s ring, rather than all four timers at once.
+> - **White tuna.** Its four lines show one at a time. (It first had a 2.5 s timer ring on each line; the timer was removed because only this block had one.)
 > - **Trail.** It is drawn with Pillow into a picture a quarter of the panel's size and shown four times bigger with crisp pixels and additive light, like the gas fire's texture. There is no separate pixel layer.
 > - **Knife.** It replaces the mouse pointer while slicing (the pointer is hidden, and shown again on pause, at the end of the step and on leaving).
 > - **Art.** The whole fish, the blocks and the knife show as black boxes (the art module's stand-in) until `salmon_whole`, `red_tuna_whole`, `white_tuna_whole`, `salmon_block`, `red_tuna_block`, `white_tuna_block` and `knife` exist (prompts #11–17 in `assets_needed.md`). Once the whole fish are in, `HEAD_CUT` and `TAIL_CUT` in `counter_rules.py` may need moving to each picture's gills and tail.
@@ -45,7 +45,7 @@
 3. **Blocks and twists**
    - The salmon block shows all 3 lines.
    - The red tuna block shows 3 lines, each appearing only after the previous cut.
-   - The white tuna block has 4 lines, each with a 2.5 s timer ring. When a ring expires, the line is cut automatically and scores Good, with no trail.
+   - The white tuna block has 4 lines, shown one at a time like the red tuna's. There is no timer.
    - Each block is about 360 px wide and centred on the painted board.
    - The next block slides in from the right (0.4 s, ease-out).
 4. **Knife and trail** — `game/locations/kitchen/fx/trail.py`
@@ -79,7 +79,7 @@
 - [ ] The tests pass.
 - [ ] Swiping feels responsive. The trail follows the actual path, including curves, and fades within about 0.35 s.
 - [ ] Perfect cuts get the freeze-frame and glint; sloppy cuts score lower; short swipes miss.
-- [ ] The red tuna's lines appear one by one, and the white tuna's timer rings work.
+- [ ] The red tuna's and the white tuna's lines appear one by one.
 - [ ] Each block turns into its slices art.
 - [ ] F5 hides the trail and the effects, while the cut lines and judging still work.
 - [ ] The previews are saved.

@@ -14,6 +14,7 @@ class FarmBackdrop(Backdrop):
 
     PATH = FARM_BACKGROUND
     CACHE = "farm_island"
+    SURF_BANDS = 0  # FarmSurf supplies the farm's broken shoreline waves.
 
     # This island's shoreline is a rock face, not a beach: the water mask stops
     # at the waterline and leaves the cliff dry, so without this the player can

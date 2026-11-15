@@ -1,0 +1,13 @@
+{
+  "note": "Canvas coordinates, y UP. area is [left, bottom, right, top] for the visible hoof centre. Adjust each area, start and speed, then re-enter the barn. Bounds crossing gates fall back to safe defaults.",
+  "holstein": {
+    "area": [525, 440, 575, 470],
+    "start": [550, 450],
+    "speed": 9
+  },
+  "brown": {
+    "area": [1330, 440, 1390, 470],
+    "start": [1360, 450],
+    "speed": 9
+  }
+}

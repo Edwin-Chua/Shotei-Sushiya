@@ -674,7 +674,6 @@ class RestStep(KamaStep):
     id = "kama_rest"
     title = "Let it rest"
     instruction = "Never lift the lid! Let the rice rest"
-    LINES = {1: ("Mum", "Just a little peek?"), 2: ("Dad", "Is it ready yet? It smells ready!")}
     EARLY_SECONDS = 1.0     # the lid popping off, before the stars
     REVEAL_SECONDS = 1.6    # the lid sliding away and the rice turning glossy
 
@@ -685,7 +684,6 @@ class RestStep(KamaStep):
     def on_start(self):
         self.rest = rules.RestTemptation()
         self.rattle = 0.0           # seconds of hard rattle left
-        self.bubble = None          # [speaker, line, seconds left]
         self.ending = None          # "early" or "reveal"
         self.ending_time = 0.0
         self.glinted = False
@@ -719,10 +717,6 @@ class RestStep(KamaStep):
 
         self.rattle = max(0.0, self.rattle - dt)
         pot.jitter = 7.0 if self.rattle > 0 else 0.0
-        if self.bubble is not None:
-            self.bubble[2] -= dt
-            if self.bubble[2] <= 0:
-                self.bubble = None
         self.context.heat = ([(pot.x - 170, pot.y - 40, 340, 330, 1.4 * pot.boil)]
                              if pot.boil > 0.05 and self.ending is None else [])
         if fx is not None and self.ending is None:
@@ -731,9 +725,9 @@ class RestStep(KamaStep):
                                 pot.lid_top - 10, count=1)
 
     def _bait(self, number):
-        """The lid rattles hard and someone tempts you to peek."""
+        """The lid rattles hard, and the parents at the table tempt you to
+        peek (they listen for lid_bait)."""
         self.rattle = 0.6
-        self.bubble = [*self.LINES[number], 2.4]
         sounds.play("lid_rattle")
         self.context.events.emit(ev.LID_BAIT, which=number)
         if self.fx is not None:
@@ -742,7 +736,6 @@ class RestStep(KamaStep):
     def _lift_early(self):
         self.rest.lift()
         self.ending, self.ending_time = "early", 0.0
-        self.bubble = None
         self.pot.cooked = 0.45      # not quite done
         sounds.play("steam_hiss")
         self.context.events.emit(ev.LID_LIFTED_EARLY, station=self.context.station_id)
@@ -751,7 +744,6 @@ class RestStep(KamaStep):
 
     def _reveal(self):
         self.ending, self.ending_time = "reveal", 0.0
-        self.bubble = None
         sounds.play("steam_hiss")
         self.context.events.emit(ev.RICE_COOKED, station=self.context.station_id)
         if self.fx is not None:
@@ -780,7 +772,7 @@ class RestStep(KamaStep):
 
     # -- drawing -------------------------------------------------------------------
     def draw(self):
-        pot, context = self.pot, self.context
+        pot = self.pot
         pot.draw(self.fx is not None)
         if self.ending is None:
             self._draw_countdown()
@@ -788,17 +780,6 @@ class RestStep(KamaStep):
                 y = pot.lid_top + 50
                 arcade.draw_lrbt_rectangle_filled(pot.x - 140, pot.x + 140, y - 24, y + 24, BAND)
                 draw_label("[E] Lift lid?", pot.x, y, GOLD, 26)
-        if self.bubble is not None:
-            speaker, line, _left = self.bubble
-            _left_edge, _bottom, right, top = context.area
-            box_right, box_top = right - 40, top - 90
-            box_left, box_bottom = box_right - 640, box_top - 80
-            arcade.draw_triangle_filled(box_left + 60, box_bottom, box_left + 100, box_bottom,
-                                        box_left + 40, box_bottom - 30, CREAM)
-            arcade.draw_lrbt_rectangle_filled(box_left, box_right, box_bottom, box_top, CREAM)
-            arcade.draw_lrbt_rectangle_outline(box_left, box_right, box_bottom, box_top, INK, 3)
-            draw_label(f'{speaker}: "{line}"', (box_left + box_right) / 2,
-                       (box_bottom + box_top) / 2, INK, 20)
 
     def _draw_countdown(self):
         x, y = self.context.at(*COUNTDOWN)

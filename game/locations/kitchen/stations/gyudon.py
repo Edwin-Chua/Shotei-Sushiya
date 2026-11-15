@@ -259,20 +259,6 @@ def draw_doneness_ring(x, y, doneness, clock, radius=22):
         arcade.draw_circle_outline(x, y, radius + 10 + 3 * pulse, (*GOLD, int(120 + 120 * pulse)), 3)
 
 
-def draw_bubble(context, speaker, line):
-    """A speech bubble in the top corner of the panel. It stands in for the
-    parents' own bubbles until they are in the kitchen."""
-    _left, _bottom, right, top = context.area
-    box_right, box_top = right - 40, top - 90
-    box_left, box_bottom = box_right - 560, box_top - 80
-    arcade.draw_triangle_filled(box_left + 60, box_bottom, box_left + 100, box_bottom,
-                                box_left + 40, box_bottom - 30, CREAM)
-    arcade.draw_lrbt_rectangle_filled(box_left, box_right, box_bottom, box_top, CREAM)
-    arcade.draw_lrbt_rectangle_outline(box_left, box_right, box_bottom, box_top, INK, 3)
-    draw_label(f'{speaker}: "{line}"', (box_left + box_right) / 2, (box_bottom + box_top) / 2,
-               INK, 20)
-
-
 # ==========================================================================
 # The pan and what is in it
 # ==========================================================================
@@ -481,7 +467,6 @@ class SearStep(GyudonStep):
     SIMMER_SECONDS = 1.0    # after the pour, before the stars
     SURGE_SECONDS = 1.5     # the sizzle's surge dying back down
     CHAR_SMOKE_SECONDS = 2.5
-    BUBBLE_SECONDS = 2.4
 
     def on_start(self):
         pan = self.pan
@@ -492,7 +477,6 @@ class SearStep(GyudonStep):
         self.pouring = None         # seconds into the pour
         self.simmering = None       # seconds since the pour ended
         self.surge = 0.0
-        self.bubble = None          # [speaker, line, seconds left]
         self.char_smoke = {}        # charred slice -> seconds of black smoke left
         self.spits = Trickle()
         self.stream = Trickle()
@@ -606,11 +590,10 @@ class SearStep(GyudonStep):
                                      step=self.id, kind="flip")
 
     def _char(self, piece):
-        """Left too long: it flips itself, black and smoking."""
+        """Left too long: it flips itself, black and smoking. (Dad coughs at
+        the table: the parents listen for beef_charred.)"""
         piece.start_flip()
         self.char_smoke[piece] = self.CHAR_SMOKE_SECONDS
-        self.bubble = ["Dad", "*cough* ...smoky!", self.BUBBLE_SECONDS]
-        sounds.play("cough")
         self.context.events.emit(ev.BEEF_CHARRED, station=self.context.station_id)
         if self.fx is not None:
             x, y = self._slice_at(piece)
@@ -659,10 +642,6 @@ class SearStep(GyudonStep):
         if fx is not None:
             self._smoke(dt, fx, browning)
         pan.emit_simmer(dt, fx)
-        if self.bubble is not None:
-            self.bubble[2] -= dt
-            if self.bubble[2] <= 0:
-                self.bubble = None
 
         if self.jug is None:
             if len(pan.slices) == len(SPOTS) and all(piece.beef.done for piece in pan.slices):
@@ -738,8 +717,6 @@ class SearStep(GyudonStep):
             texture = slice_texture()
             arcade.draw_texture_rect(texture, arcade.XYWH(*self.carrying, texture.width,
                                                           texture.height), pixelated=True)
-        if self.bubble is not None:
-            draw_bubble(self.context, *self.bubble[:2])
 
     def _draw_plate(self):
         plate = picture("beef_plate", height=PLATE_HEIGHT)

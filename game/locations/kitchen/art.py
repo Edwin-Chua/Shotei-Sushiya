@@ -15,7 +15,7 @@ import random
 import arcade
 from PIL import Image, ImageDraw, ImageFont
 
-from game.app.constants import BACKGROUNDS_DIR, ITEMS_DIR, PROJECT_DIR
+from game.app.constants import ASSETS_DIR, BACKGROUNDS_DIR, CHARACTERS_DIR, ITEMS_DIR, PROJECT_DIR
 
 KITCHEN_ITEMS_DIR = os.path.join(str(ITEMS_DIR), "kitchen")
 
@@ -83,6 +83,12 @@ KITCHEN_IMAGES = {
     # The kitchen's own egg, not the farm's: assets/items/kitchen/egg.png.
     "icon_egg": os.path.join(KITCHEN_ITEMS_DIR, "egg.png"),
     "icon_veg": os.path.join(str(ITEMS_DIR), "plant", "carrot.png"),
+    # The parents at the table (3 x 2 sheets: idle, eat, happy by frames A
+    # and B) and their emotes (3 x 2: heart, exclaim, dots, hungry, note,
+    # sweat).
+    "mum_sheet": os.path.join(str(CHARACTERS_DIR), "parents", "mum_sheet.png"),
+    "dad_sheet": os.path.join(str(CHARACTERS_DIR), "parents", "dad_sheet.png"),
+    "emotes": os.path.join(str(ASSETS_DIR), "effects", "kitchen", "emotes.png"),
 }
 
 # A missing picture is a plain black box with its name on it until the real

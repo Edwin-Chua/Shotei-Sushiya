@@ -1,7 +1,7 @@
 """Developer launcher: boot straight into the kitchen (Scene 4).
 
 Run from the repository root:
-    python -m dev.run_kitchen [--male] [--stage kama|hangiri|dishes|dusk] [--station gyudon|nigiri|...] [--no-shaders]
+    python -m dev.run_kitchen [--male] [--stage kama|hangiri|dishes|serve] [--station gyudon|nigiri|...] [--no-shaders]
 
 Uses the same GameWindow and GameState as the normal game. The state is
 seeded as if the player had finished Scenes 1-3: the family documents are

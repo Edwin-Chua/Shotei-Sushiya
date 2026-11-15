@@ -55,6 +55,7 @@ from game.shared.widgets.hints import draw_key_hints
 from game.locations.farm.animals import WanderingAnimal, action_set
 from game.locations.farm.barn_character import BarnCharacter
 from game.locations.farm.cow_care import CowCarePopup
+from game.locations.farm.objective import FarmObjective
 from game.locations.farm.barn_keeper import (
     ACCEPT_OPTION, BEEF_LABEL, DECLINE_OPTION, OFFER, REPEAT, SPEAKER,
     TALK_RADIUS, THANKS, VOICE, beef_texture, get_barn_keeper_texture,
@@ -443,6 +444,8 @@ class BarnInteriorScene(GameplayScene):
         self.dialogue = None
         self.cow_care = None
         self.beef_pending = False
+        self.objective = FarmObjective()
+        self.objective.update(0, self.state, inside_barn=True)
         self.ambient_moo = LoopingSoundEffect(str(SOUND_EFFECT_DIR / "cow_moo.mp3"), sound_scaled(50))
         self._moo_wait = random.uniform(*self.MOO_FIRST_WAIT)
         self._moo_remaining = 0.0
@@ -665,6 +668,7 @@ class BarnInteriorScene(GameplayScene):
     # -- the frame ------------------------------------------------------------
     def on_update(self, dt):
         self.music.keep_going(dt)
+        self.objective.update(dt, self.state, inside_barn=True, beef_pending=self.beef_pending)
         self._update_ambient_moo(dt)
         if self.cow_care:
             self.cow_care.update(dt)
@@ -735,6 +739,8 @@ class BarnInteriorScene(GameplayScene):
         # camera instead, so it stays a fixed, legible size and position on
         # screen regardless of how the room's own camera is zoomed or panned.
         with self.window.canvas_camera.activate():
+            if not (self.cow_care or self.talking or self.journal.active or self.pause.active):
+                self.objective.draw()
             if not self.journal.active:
                 self.prompt.draw(SCREEN_WIDTH / 2, self.EXIT_ZONE[3] + 30)
                 if not self.talking:

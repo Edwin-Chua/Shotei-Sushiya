@@ -10,11 +10,11 @@ from game.locations.restaurant.lighting import Sunbeams
 
 class FarmSunRays(Sunbeams):
     BEAM_STRENGTHS = (1.15, .70, .95, .55, .80)
-    BEAM_COLOUR = (245, 237, 225)
-    GLOW_COLOUR = (247, 230, 217)
+    BEAM_COLOUR = (255, 239, 197)
+    GLOW_COLOUR = (255, 226, 174)
 
     def __init__(self):
-        super().__init__(strength=.48, speed=.35)
+        super().__init__(strength=.80, speed=.35)
         self.wash = self.dust = self.clouds = False
         self.beam = self._soft_texture(self.beam, self.BEAM_COLOUR, 'farm-soft-sunbeam')
         self.glow = self._soft_texture(self.glow, self.GLOW_COLOUR, 'farm-soft-sunglow')

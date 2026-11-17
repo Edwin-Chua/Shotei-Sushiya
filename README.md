@@ -1,6 +1,6 @@
-<div align="center">
+https://github.com/user-attachments/assets/be1fc4aa-4e97-4bed-91f0-51e0a280f03c
 
-<img src="docs/screenshots/title.jpg" alt="Shōtei Sushiya title screen" width="100%">
+<div align="center">
 
 # 🍣 Shōtei Sushiya
 
@@ -14,18 +14,8 @@ and cook a homecoming feast for Mama and Papa.**
 
 *Imaging and Special Effects · Group Assignment · APU 2026*
 
-[Trailer](#-trailer) · [The journey](#%EF%B8%8F-the-journey) · [Special effects](#-special-effects) · [Run it](#-run-it) · [Team](#-the-team)
+[The journey](#%EF%B8%8F-the-journey) · [Special effects](#-special-effects) · [Run it](#-run-it) · [Team](#-the-team)
 
-</div>
-
----
-
-## 🎬 Trailer
-
-https://github.com/user-attachments/assets/be1fc4aa-4e97-4bed-91f0-51e0a280f03c
-
-<div align="center">
-<sub>From the postman's letter to the feast and its score, with Scene 1's music (52 s).</sub>
 </div>
 
 ---

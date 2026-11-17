@@ -1,4 +1,4 @@
-<div align="center">
+<img width="1280" height="720" alt="trailer_poster" src="https://github.com/user-attachments/assets/ce8c9b0d-b125-4fe9-9310-7a46d706f04b" /><div align="center">
 
 <img src="docs/screenshots/title.jpg" alt="Shōtei Sushiya title screen" width="100%">
 
@@ -30,7 +30,7 @@ and cook a homecoming feast for Mama and Papa.**
 -->
 
 <div align="center">
-<a href="docs/screenshots/trailer.mp4">
+<a href="<img width="1280" height="720" alt="trailer_poster" src="https://github.com/user-attachments/assets/8b3ce0fc-a6b9-4b05-86cc-784349dc0d17" />">
   <img src="docs/screenshots/trailer_poster.jpg" alt="Watch the Shōtei Sushiya trailer" width="85%">
 </a>
 <br><sub>From the postman's letter to the feast and its score, with Scene 1's music. Click to watch (52 s).</sub>

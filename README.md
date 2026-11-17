@@ -1,6 +1,4 @@
-
-https://github.com/user-attachments/assets/be1fc4aa-4e97-4bed-91f0-51e0a280f03c
-<img width="1280" height="720" alt="trailer_poster" src="https://github.com/user-attachments/assets/ce8c9b0d-b125-4fe9-9310-7a46d706f04b" /><div align="center">
+<div align="center">
 
 <img src="docs/screenshots/title.jpg" alt="Shōtei Sushiya title screen" width="100%">
 
@@ -24,19 +22,10 @@ and cook a homecoming feast for Mama and Papa.**
 
 ## 🎬 Trailer
 
-<!--
-  The picture below links to the video file. To make the trailer play right here
-  on the page instead: edit this README on github.com, drag
-  docs/screenshots/trailer.mp4 into the editor on the line below this comment,
-  and GitHub turns it into a video player.
--->
+https://github.com/user-attachments/assets/be1fc4aa-4e97-4bed-91f0-51e0a280f03c
 
 <div align="center">
-<a href="<img width="1280" height="720" alt="trailer_poster" src="
-https://github.com/user-attachments/assets/9d7a50a0-9979-4c8f-b2a8-a2d9f1a9b3c0
-" width="85%">
-</a>
-<br><sub>From the postman's letter to the feast and its score, with Scene 1's music. Click to watch (52 s).</sub>
+<sub>From the postman's letter to the feast and its score, with Scene 1's music (52 s).</sub>
 </div>
 
 ---
